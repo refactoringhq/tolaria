@@ -19,7 +19,7 @@ The earlier [branch audit](Verification.md#branch-audit-after-the-509-handoff) r
 
 From a fresh checkout of `refactoringhq/tolaria`, switch to `mobile-native-ui` and read the repository's `AGENTS.md`. This file is at `apps/ios/Parity/Handoff.md`. All design references and test evidence listed below travel with the branch.
 
-- Open the [iPhone prototype](Prototypes/iPhone.html), [iPad prototype](Prototypes/iPad.html), and [screen flow board](Prototypes/Tolaria-iOS-Flow-Board.html) from the checkout in a browser. They run offline. On GitHub, download the HTML before opening it.
+- Open the [iPhone prototype](Prototypes/iPhone.html), [iPad prototype](Prototypes/iPad.html), [macOS prototype](Prototypes/macOS.html), [iOS screen flow board](Prototypes/Tolaria-iOS-Flow-Board.html), and [macOS screen flow board](Prototypes/Tolaria-macOS-Flow-Board.html) from the checkout in a browser. They run offline. On GitHub, download the HTML before opening it.
 - Compare Personal → Inbox → Launch meeting. Open Properties, close it and edit the note. Treat the later review changes at the end of this document as the current design direction.
 - Extract [Tolaria-iOS-Handoff-509.zip](Tolaria-iOS-Handoff-509.zip) and open `START-HERE.md` for the December snapshot. It includes the same prototypes, the 508 feature inventory, simulator screenshots, test outcomes and motion measurements. Use this branch's [capability map](README.md) for subsequent changes.
 

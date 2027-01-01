@@ -1,0 +1,2128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tolaria for macOS — Interactive Prototype</title>
+<style>
+:root{
+  --mac-bg:#ffffff;
+  --mac-elev:#ffffff;
+  --mac-side:rgba(244,245,248,0.92);
+  --mac-side-solid:#f4f5f8;
+  --mac-list:#fbfbfd;
+  --mac-bar:rgba(250,250,252,0.88);
+  --mac-group:#f2f3f7;
+  --mac-ink:#18191d;
+  --mac-sub:#646772;
+  --mac-dim:#8b8e99;
+  --mac-hair:#e3e5ec;
+  --mac-hair-soft:#eef0f5;
+  --mac-tint:#0867e9;
+  --mac-tint-soft:rgba(8,103,233,0.11);
+  --mac-tint-ring:rgba(8,103,233,0.22);
+  --mac-gold:#d68306;
+  --mac-green:#109369;
+  --mac-violet:#8c52d6;
+  --mac-red:#d94440;
+  --mac-cyan:#0c97a8;
+  --mac-dark-pop:rgba(36,38,44,0.94);
+  --mac-shadow:0 24px 64px rgba(12,18,32,0.18),0 4px 16px rgba(12,18,32,0.08),inset 0 0 0 1px rgba(0,0,0,0.08);
+  --mac-card-shadow:0 20px 50px rgba(10,16,30,0.22),0 2px 10px rgba(10,16,30,0.08);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Monaco,monospace;
+}
+#tolaria-mac.dark{
+  --mac-bg:#16171a;
+  --mac-elev:#1d1f24;
+  --mac-side:rgba(28,29,34,0.94);
+  --mac-side-solid:#1c1d22;
+  --mac-list:#1a1b20;
+  --mac-bar:rgba(26,27,32,0.9);
+  --mac-group:#23252c;
+  --mac-ink:#f4f5f8;
+  --mac-sub:#a7aab6;
+  --mac-dim:#7c808d;
+  --mac-hair:#2e3039;
+  --mac-hair-soft:#252730;
+  --mac-tint:#5aa4ff;
+  --mac-tint-soft:rgba(90,164,255,0.16);
+  --mac-tint-ring:rgba(90,164,255,0.28);
+  --mac-gold:#f7b633;
+  --mac-green:#3dd6a3;
+  --mac-violet:#b68fff;
+  --mac-red:#ff7b76;
+  --mac-cyan:#4ad4e5;
+  --mac-dark-pop:rgba(44,46,54,0.96);
+  --mac-shadow:0 28px 72px rgba(0,0,0,0.52),0 4px 18px rgba(0,0,0,0.34),inset 0 0 0 1px rgba(255,255,255,0.11);
+  --mac-card-shadow:0 24px 60px rgba(0,0,0,0.55),0 2px 12px rgba(0,0,0,0.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .14s,color .14s,transform .12s,opacity .14s}
+button:active{transform:scale(0.97)}
+button:disabled{opacity:.38;cursor:default;transform:none}
+[hidden]{display:none!important}
+
+#tolaria-mac{
+  container-type:inline-size;
+  width:100%;
+  max-width:1340px;
+  margin:0 auto;
+  color:var(--mac-ink);
+  font-size:13px;
+  line-height:1.4;
+}
+
+/* Outer Desktop Window */
+.mac-window{
+  position:relative;
+  width:100%;
+  height:760px;
+  border-radius:16px;
+  background:var(--mac-bg);
+  box-shadow:var(--mac-shadow);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  isolation:isolate;
+}
+
+/* Unified macOS Titlebar + Toolbar */
+.mac-titlebar{
+  height:46px;
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:0 12px 0 14px;
+  background:var(--mac-bar);
+  border-bottom:1px solid var(--mac-hair);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  user-select:none;
+  z-index:20;
+}
+.tb-left,.tb-center,.tb-right{display:flex;align-items:center;gap:6px;min-width:0}
+.tb-center{flex:1;justify-content:center;overflow:hidden}
+.traffic{display:flex;align-items:center;gap:7px;padding-right:6px}
+.dot-win{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
+.dot-win.r{background:#ff5f57}.dot-win.y{background:#febc2e}.dot-win.g{background:#28c840}
+
+.tb-cluster{display:inline-flex;align-items:center;gap:2px;background:var(--mac-group);padding:2px;border-radius:9px;border:1px solid var(--mac-hair-soft)}
+.tb-btn{height:28px;min-width:28px;padding:0 7px;border-radius:7px;color:var(--mac-sub);font-size:12px;font-weight:550;white-space:nowrap}
+.tb-btn:hover{background:color-mix(in srgb,var(--mac-ink) 7%,transparent);color:var(--mac-ink)}
+.tb-btn.active{background:var(--mac-elev);color:var(--mac-tint);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tb-btn.primary{background:var(--mac-tint);color:#fff;padding:0 10px;font-weight:600;box-shadow:0 1px 5px color-mix(in srgb,var(--mac-tint) 35%,transparent)}
+.tb-btn.primary:hover{filter:brightness(1.06);color:#fff;background:var(--mac-tint)}
+.tb-split{display:inline-flex;align-items:center;background:var(--mac-tint);border-radius:8px;overflow:hidden;box-shadow:0 1px 5px color-mix(in srgb,var(--mac-tint) 32%,transparent)}
+.tb-split button{height:28px;color:#fff;font-size:12px;font-weight:600;padding:0 9px;border-radius:0}
+.tb-split button:hover{background:rgba(255,255,255,.12)}
+.tb-split .tb-split-caret{padding:0 6px;border-left:1px solid rgba(255,255,255,.22)}
+
+.vault-pill{height:28px;padding:0 9px;border-radius:8px;font-size:12.5px;font-weight:650;color:var(--mac-ink);background:transparent;max-width:168px}
+.vault-pill:hover{background:var(--mac-group)}
+.vault-dot{width:7px;height:7px;border-radius:50%;background:var(--mac-green);flex:none}
+.vault-dot.warn{background:var(--mac-gold)}
+.crumb{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--mac-sub);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.crumb b{color:var(--mac-ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.seg{display:inline-flex;background:var(--mac-group);padding:2px;border-radius:8px;border:1px solid var(--mac-hair-soft)}
+.seg button{height:24px;padding:0 9px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--mac-sub)}
+.seg button.active{background:var(--mac-elev);color:var(--mac-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* Main Workspace Body */
+.mac-body{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
+
+/* Pane 1: Sidebar */
+.mac-side{
+  width:216px;
+  flex:none;
+  background:var(--mac-side);
+  border-right:1px solid var(--mac-hair);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  transition:width .2s ease,opacity .16s ease;
+}
+.mac-side.collapsed{width:0;border-right:0;opacity:0;pointer-events:none}
+.side-scroll{flex:1;overflow-y:auto;padding:8px 8px 12px}
+.side-group{margin-bottom:10px}
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;font-size:11px;font-weight:700;color:var(--mac-dim);letter-spacing:.2px;user-select:none}
+.side-head-btn{padding:2px 4px;border-radius:5px;color:var(--mac-dim);font-size:11px;font-weight:700}
+.side-head-btn:hover{color:var(--mac-ink);background:color-mix(in srgb,var(--mac-ink) 6%,transparent)}
+.side-head-acts{display:inline-flex;gap:2px}
+.side-mini{width:20px;height:20px;border-radius:5px;color:var(--mac-dim)}
+.side-mini:hover{background:color-mix(in srgb,var(--mac-ink) 8%,transparent);color:var(--mac-ink)}
+.nav-row{
+  width:100%;
+  height:30px;
+  padding:0 9px;
+  border-radius:8px;
+  justify-content:flex-start;
+  gap:8px;
+  font-size:13px;
+  font-weight:500;
+  color:var(--mac-ink);
+  text-align:left;
+}
+.nav-row:hover{background:color-mix(in srgb,var(--mac-ink) 5%,transparent)}
+.nav-row.active{background:var(--mac-tint-soft);color:var(--mac-tint);font-weight:600}
+.nav-row .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-row .cnt{font-size:11.5px;color:var(--mac-dim);font-variant-numeric:tabular-nums}
+.nav-row.active .cnt{color:var(--mac-tint);font-weight:650}
+.nav-row.indent{padding-left:22px}
+.side-foot{padding:8px;border-top:1px solid var(--mac-hair-soft);display:flex;align-items:center;gap:4px}
+.side-foot .nav-row{height:28px;font-size:12px;color:var(--mac-sub)}
+
+/* Pane 2: Note List / Neighborhood / Changes */
+.mac-list{
+  width:274px;
+  flex:none;
+  background:var(--mac-list);
+  border-right:1px solid var(--mac-hair);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  position:relative;
+  transition:width .2s ease,opacity .16s ease;
+}
+.mac-list.collapsed{width:0;border-right:0;opacity:0;pointer-events:none}
+.list-head{padding:11px 12px 8px;border-bottom:1px solid var(--mac-hair-soft);display:flex;flex-direction:column;gap:7px}
+.list-head-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.list-title{font-family:var(--display);font-size:17px;font-weight:750;letter-spacing:-.35px;display:flex;align-items:baseline;gap:6px;min-width:0}
+.list-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-title small{font-size:12.5px;font-weight:500;color:var(--mac-dim);font-variant-numeric:tabular-nums}
+.list-pills{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.pill-sm{height:23px;padding:0 8px;border-radius:99px;font-size:11px;font-weight:600;color:var(--mac-sub);background:var(--mac-group)}
+.pill-sm:hover{color:var(--mac-ink)}
+.pill-sm.active{background:var(--mac-tint-soft);color:var(--mac-tint)}
+.list-filter-box{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:8px;background:var(--mac-group);border:1px solid var(--mac-hair-soft)}
+.list-filter-box input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:12px}
+.list-scroll{flex:1;overflow-y:auto;padding:6px 8px 60px}
+.day-hdr{font-size:11px;font-weight:700;color:var(--mac-dim);padding:9px 8px 4px;letter-spacing:.15px}
+.note-card{
+  width:100%;
+  padding:9px 10px;
+  border-radius:10px;
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  text-align:left;
+  position:relative;
+  margin-bottom:2px;
+  border:1px solid transparent;
+}
+.note-card:hover{background:color-mix(in srgb,var(--mac-ink) 4.5%,transparent)}
+.note-card.active{background:var(--mac-tint-soft);border-color:color-mix(in srgb,var(--mac-tint) 24%,transparent)}
+.note-card .n-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.note-card .n-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.note-card .n-title{font-size:13px;font-weight:650;color:var(--mac-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-card .n-time{font-size:11px;color:var(--mac-dim);display:inline-flex;align-items:center;gap:4px;flex:none;font-variant-numeric:tabular-nums}
+.note-card .n-snip{font-size:12px;color:var(--mac-sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.34}
+.note-card .n-chips{display:flex;align-items:center;gap:4px;margin-top:3px;flex-wrap:wrap}
+.chip-tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--mac-group);color:var(--mac-sub)}
+.note-card.active .chip-tag{background:color-mix(in srgb,var(--mac-tint) 14%,var(--mac-elev));color:var(--mac-tint)}
+.note-thumb{width:42px;height:42px;border-radius:7px;overflow:hidden;flex:none;border:1px solid var(--mac-hair)}
+.note-thumb svg{width:100%;height:100%;display:block}
+.note-chk{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--mac-dim);display:grid;place-items:center;flex:none;margin-top:2px}
+.note-chk.on{background:var(--mac-tint);border-color:var(--mac-tint);color:#fff}
+.bulk-float{
+  position:absolute;left:10px;right:10px;bottom:10px;
+  background:var(--mac-dark-pop);color:#fff;
+  border-radius:12px;padding:7px 10px;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  box-shadow:0 10px 28px rgba(0,0,0,.3);
+  backdrop-filter:blur(16px);
+  z-index:10;
+}
+.bulk-float button{height:26px;padding:0 8px;border-radius:7px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.12)}
+.bulk-float button:hover{background:rgba(255,255,255,.2)}
+.bulk-float button.danger{background:rgba(217,68,64,.82)}
+.pinned-source{
+  margin:4px 0 8px;padding:10px;border-radius:11px;
+  background:var(--mac-elev);border:1.5px solid var(--mac-tint);
+  box-shadow:0 2px 10px var(--mac-tint-soft);
+}
+.pinned-source .ps-kicker{font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.5px;color:var(--mac-tint);display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+
+/* Pane 3: Main Document / Pulse / Sheet / PDF / Diff / Empty Canvas */
+.mac-main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--mac-bg);position:relative;overflow:hidden}
+.banner-strip{
+  padding:8px 16px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-size:12px;
+  border-bottom:1px solid var(--mac-hair);
+}
+.banner-strip.amber{background:color-mix(in srgb,var(--mac-gold) 12%,var(--mac-bg));color:var(--mac-ink)}
+.banner-strip.blue{background:color-mix(in srgb,var(--mac-tint) 10%,var(--mac-bg));color:var(--mac-ink)}
+.banner-strip.red{background:color-mix(in srgb,var(--mac-red) 12%,var(--mac-bg));color:var(--mac-ink)}
+.banner-btn{height:24px;padding:0 10px;border-radius:99px;font-size:11.5px;font-weight:650;background:var(--mac-elev);border:1px solid var(--mac-hair);color:var(--mac-ink)}
+.banner-btn.primary{background:var(--mac-tint);border-color:var(--mac-tint);color:#fff}
+
+.doc-pinned{
+  padding:10px 28px;
+  border-bottom:1px solid var(--mac-hair-soft);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--mac-bg);
+  flex:none;
+}
+.meta-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 9px;border-radius:8px;
+  font-size:12px;font-weight:550;color:var(--mac-sub);
+  background:var(--mac-group);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.meta-pill:hover,.meta-pill.on{background:var(--mac-tint-soft);color:var(--mac-tint)}
+.doc-scroll{flex:1;overflow-y:auto;padding:24px 32px 68px}
+.doc-paper{max-width:660px;margin:0 auto}
+.doc-h1{
+  font-family:var(--display);font-size:30px;font-weight:780;letter-spacing:-.75px;line-height:1.18;
+  margin:0 0 14px;outline:none;color:var(--mac-ink);
+}
+.doc-p{font-size:15.5px;line-height:1.64;margin:0 0 12px;color:var(--mac-ink);outline:none}
+.doc-h2{
+  font-family:var(--display);font-size:19px;font-weight:720;letter-spacing:-.35px;
+  margin:22px 0 8px;display:flex;align-items:center;gap:7px;color:var(--mac-ink);
+}
+.doc-fold{width:22px;height:22px;border-radius:6px;color:var(--mac-dim)}
+.doc-fold:hover{background:var(--mac-group);color:var(--mac-ink)}
+.doc-task{display:flex;align-items:flex-start;gap:9px;margin:0 0 7px;font-size:15.5px;line-height:1.52}
+.doc-task-btn{width:22px;height:22px;margin-top:1px;color:var(--mac-tint);flex:none}
+.doc-task.done .doc-task-txt{text-decoration:line-through;color:var(--mac-dim)}
+.doc-quote{
+  margin:12px 0;padding:4px 0 4px 14px;
+  border-left:3px solid var(--mac-tint);
+  color:var(--mac-sub);font-style:italic;font-size:15px;line-height:1.58;
+}
+.doc-callout{
+  margin:14px 0;padding:12px 14px;border-radius:12px;
+  background:var(--mac-tint-soft);border:1px solid color-mix(in srgb,var(--mac-tint) 22%,transparent);
+  display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;
+}
+.doc-code{
+  margin:14px 0;border-radius:12px;background:var(--mac-group);border:1px solid var(--mac-hair);overflow:hidden;
+}
+.doc-code-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--mac-hair);font-size:11px;font-weight:650;color:var(--mac-sub)}
+.doc-code pre{margin:0;padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.55;overflow-x:auto;color:var(--mac-ink)}
+.doc-art{
+  margin:14px 0;border-radius:14px;overflow:hidden;border:1px solid var(--mac-hair);
+  cursor:zoom-in;position:relative;box-shadow:0 4px 16px rgba(0,0,0,.07);
+}
+.doc-art svg{width:100%;height:210px;display:block}
+.doc-art-cap{position:absolute;right:10px;bottom:10px;background:rgba(20,22,26,.72);color:#fff;font-size:11px;font-weight:600;padding:4px 9px;border-radius:99px;backdrop-filter:blur(8px)}
+.doc-wiki{color:var(--mac-tint);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--mac-tint) 38%,transparent);text-underline-offset:3px;cursor:pointer;font-weight:500}
+.doc-wiki:hover{text-decoration-color:var(--mac-tint)}
+.slash-hint{margin-top:16px;padding-top:12px;border-top:1px dashed var(--mac-hair);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mac-dim)}
+.slash-chip{height:26px;padding:0 9px;border-radius:8px;background:var(--mac-group);color:var(--mac-sub);font-size:12px;font-weight:550}
+.slash-chip:hover{background:var(--mac-tint-soft);color:var(--mac-tint)}
+
+/* Raw Markdown & Diff Views */
+.raw-find{padding:8px 16px;background:var(--mac-group);border-bottom:1px solid var(--mac-hair);display:flex;align-items:center;gap:8px}
+.raw-find input{height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--mac-hair);background:var(--mac-elev);outline:none;font-size:12px;width:200px}
+.raw-editor{width:100%;min-height:520px;border:0;outline:none;resize:none;background:transparent;font-family:var(--mono);font-size:13px;line-height:1.68;color:var(--mac-ink)}
+.diff-wrap{font-family:var(--mono);font-size:12.5px;line-height:1.6;border:1px solid var(--mac-hair);border-radius:12px;overflow:hidden}
+.diff-hdr{padding:8px 12px;background:var(--mac-group);border-bottom:1px solid var(--mac-hair);font-family:var(--sans);font-size:12px;font-weight:650;display:flex;justify-content:space-between}
+.diff-ln{display:grid;grid-template-columns:36px 18px 1fr;padding:1px 10px}
+.diff-ln.add{background:color-mix(in srgb,var(--mac-green) 14%,transparent);color:var(--mac-ink)}
+.diff-ln.del{background:color-mix(in srgb,var(--mac-red) 14%,transparent);color:var(--mac-ink)}
+.diff-ln .no{color:var(--mac-dim);user-select:none;font-size:11px}
+
+/* Spreadsheet Editor */
+.sheet-bar{padding:8px 14px;border-bottom:1px solid var(--mac-hair);display:flex;align-items:center;gap:8px;background:var(--mac-list)}
+.sheet-cell-id{font-family:var(--mono);font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--mac-group);color:var(--mac-tint)}
+.sheet-fx{flex:1;height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--mac-hair);background:var(--mac-elev);font-family:var(--mono);font-size:12px;outline:none}
+.sheet-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.sheet-tbl th{background:var(--mac-group);color:var(--mac-sub);font-weight:650;padding:7px 10px;border:1px solid var(--mac-hair);text-align:left;font-size:11.5px}
+.sheet-tbl td{padding:7px 10px;border:1px solid var(--mac-hair);background:var(--mac-bg);cursor:cell}
+.sheet-tbl td.sel{outline:2px solid var(--mac-tint);outline-offset:-2px;background:var(--mac-tint-soft)}
+.sheet-tbl td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12px;white-space:nowrap}
+
+/* PDF Preview */
+.pdf-stage{max-width:560px;margin:0 auto;background:var(--mac-elev);border:1px solid var(--mac-hair);border-radius:14px;padding:28px 32px;box-shadow:0 8px 28px rgba(0,0,0,.07)}
+
+/* Pulse View */
+.pulse-wrap{max-width:740px;margin:0 auto}
+.pulse-commit{background:var(--mac-elev);border:1px solid var(--mac-hair);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.pulse-file{width:100%;justify-content:flex-start;padding:5px 8px;border-radius:7px;font-size:12.5px;color:var(--mac-ink)}
+.pulse-file:hover{background:var(--mac-group)}
+
+/* Pane 4: Trailing Inspector */
+.mac-insp{
+  width:276px;
+  flex:none;
+  background:var(--mac-side);
+  border-left:1px solid var(--mac-hair);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  transition:width .2s ease,opacity .16s ease;
+}
+.mac-insp.collapsed{width:0;border-left:0;opacity:0;pointer-events:none}
+.insp-head{height:40px;padding:0 12px;border-bottom:1px solid var(--mac-hair-soft);display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700}
+.insp-scroll{flex:1;overflow-y:auto;padding:10px}
+.insp-sec{font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.55px;color:var(--mac-dim);margin:12px 4px 5px}
+.insp-sec:first-child{margin-top:2px}
+.insp-card{background:var(--mac-elev);border:1px solid var(--mac-hair);border-radius:11px;overflow:hidden}
+.insp-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--mac-hair-soft);font-size:12.5px;min-height:36px}
+.insp-row:last-child{border-bottom:0}
+.insp-row .ik{color:var(--mac-sub);min-width:68px;display:inline-flex;align-items:center;gap:7px}
+.insp-row .iv{flex:1;min-width:0;text-align:right;font-weight:550;color:var(--mac-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.insp-row select,.insp-row input{flex:1;min-width:0;text-align:right;border:0;background:none;outline:none;font-weight:550;color:var(--mac-ink)}
+.insp-link-btn{width:100%;justify-content:flex-start;padding:8px 10px;border-bottom:1px solid var(--mac-hair-soft);font-size:12.5px;color:var(--mac-ink)}
+.insp-link-btn:last-child{border-bottom:0}
+.insp-link-btn:hover{background:var(--mac-group)}
+
+/* Docked AI Workspace Drawer */
+.mac-ai{
+  width:308px;
+  flex:none;
+  background:var(--mac-elev);
+  border-left:1px solid var(--mac-hair);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  transition:width .2s ease,opacity .16s ease;
+}
+.mac-ai.collapsed{width:0;border-left:0;opacity:0;pointer-events:none}
+.ai-head{padding:9px 12px;border-bottom:1px solid var(--mac-hair);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ai-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ai-bubble{padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.48}
+.ai-bubble.user{background:var(--mac-tint);color:#fff;align-self:flex-end;max-width:88%;border-bottom-right-radius:4px}
+.ai-bubble.bot{background:var(--mac-group);color:var(--mac-ink);align-self:flex-start;max-width:96%;border-bottom-left-radius:4px}
+.ai-action-card{margin-top:8px;padding:9px 10px;border-radius:10px;background:var(--mac-elev);border:1px solid var(--mac-hair);display:flex;flex-direction:column;gap:6px}
+.ai-input-wrap{padding:10px;border-top:1px solid var(--mac-hair);display:flex;flex-direction:column;gap:7px;background:var(--mac-list)}
+.ai-input-row{display:flex;gap:6px;align-items:center}
+.ai-input-row input{flex:1;min-width:0;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--mac-hair);background:var(--mac-elev);outline:none;font-size:12.5px}
+
+/* Bottom macOS Status Bar */
+.mac-status{
+  height:28px;
+  flex:none;
+  padding:0 12px;
+  border-top:1px solid var(--mac-hair);
+  background:var(--mac-bar);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11.5px;color:var(--mac-sub);
+  user-select:none;
+  z-index:20;
+}
+.st-group{display:flex;align-items:center;gap:4px;min-width:0}
+.st-btn{height:21px;padding:0 7px;border-radius:6px;font-size:11.5px;color:var(--mac-sub);white-space:nowrap}
+.st-btn:hover{background:var(--mac-group);color:var(--mac-ink)}
+.st-btn.warn{color:var(--mac-gold);background:color-mix(in srgb,var(--mac-gold) 12%,transparent);font-weight:600}
+.st-btn.ok{color:var(--mac-green)}
+
+/* Calm Tactile Empty State */
+.tolaria-empty{margin:auto;text-align:center;max-width:340px;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.tolaria-emblem{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:var(--mac-tint-soft);color:var(--mac-tint)}
+.tolaria-emblem.green{background:color-mix(in srgb,var(--mac-green) 14%,transparent);color:var(--mac-green)}
+.tolaria-emblem.amber{background:color-mix(in srgb,var(--mac-gold) 14%,transparent);color:var(--mac-gold)}
+.tolaria-empty h3{margin:0;font-family:var(--display);font-size:17px;font-weight:720;letter-spacing:-.3px}
+.tolaria-empty p{margin:0;font-size:13px;color:var(--mac-sub);line-height:1.5}
+.kbd{font-family:var(--mono);font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--mac-group);border:1px solid var(--mac-hair);color:var(--mac-sub)}
+.cta-pill{height:32px;padding:0 14px;border-radius:99px;font-size:12.5px;font-weight:650;background:var(--mac-tint);color:#fff}
+.cta-pill.sec{background:var(--mac-group);color:var(--mac-ink);border:1px solid var(--mac-hair)}
+
+/* Overlays, Popovers & Things-Inspired Cards */
+.overlay-backdrop{
+  position:absolute;inset:0;z-index:50;
+  background:rgba(14,17,24,0.34);
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+  display:flex;justify-content:center;align-items:flex-start;
+  padding:58px 18px 20px;
+  animation:fadeIn .16s ease;
+}
+.overlay-backdrop.center{align-items:center;padding:24px}
+.overlay-backdrop.clear{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
+
+/* Things-Inspired Floating Quick Find & Command Palette */
+.float-card{
+  width:min(540px,100%);
+  max-height:540px;
+  border-radius:22px;
+  background:var(--mac-elev);
+  border:1px solid var(--mac-hair);
+  box-shadow:var(--mac-card-shadow);
+  overflow:hidden;
+  display:flex;flex-direction:column;
+  animation:popIn .18s cubic-bezier(.2,.9,.3,1);
+}
+.qf-bar{padding:12px 14px 8px;display:flex;align-items:center;gap:8px}
+.qf-input-pill{flex:1;height:40px;padding:0 13px;border-radius:99px;background:var(--mac-group);border:1px solid var(--mac-hair);display:flex;align-items:center;gap:8px}
+.qf-input-pill input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:14.5px;color:var(--mac-ink)}
+.qf-x{width:36px;height:36px;border-radius:50%;background:var(--mac-group);border:1px solid var(--mac-hair);color:var(--mac-ink)}
+.qf-x:hover{background:var(--mac-hair-soft)}
+.qf-scopes{padding:2px 14px 9px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--mac-hair-soft)}
+.qf-scope{height:30px;padding:0 11px;border-radius:99px;background:var(--mac-group);font-size:12px;font-weight:600;color:var(--mac-sub)}
+.qf-scope.active{background:var(--mac-tint-soft);color:var(--mac-tint)}
+.qf-list{flex:1;overflow-y:auto;padding:6px 8px 10px}
+.qf-sec{font-size:11px;font-weight:700;color:var(--mac-dim);padding:6px 10px 4px}
+.qf-row{width:100%;padding:8px 10px;border-radius:10px;justify-content:flex-start;gap:10px;text-align:left}
+.qf-row:hover,.qf-row.sel{background:var(--mac-tint-soft)}
+.qf-row .qt{flex:1;min-width:0}
+.qf-row .qt b{display:block;font-size:13px;font-weight:650;color:var(--mac-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qf-row .qt small{display:block;font-size:11.5px;color:var(--mac-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qf-hint{padding:9px 14px;text-align:center;font-size:11.5px;color:var(--mac-dim);border-top:1px solid var(--mac-hair-soft)}
+
+/* Things-Inspired Dark Frosted Compose Popover */
+.dark-pop{
+  position:absolute;
+  top:52px;
+  right:14px;
+  width:292px;
+  border-radius:20px;
+  background:var(--mac-dark-pop);
+  color:#fff;
+  padding:8px;
+  border:1px solid rgba(255,255,255,0.14);
+  box-shadow:0 22px 48px rgba(0,0,0,.38);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+  z-index:60;
+  animation:popIn .16s cubic-bezier(.2,.9,.3,1);
+}
+.dp-row{width:100%;padding:9px 11px;border-radius:13px;align-items:flex-start;justify-content:flex-start;gap:11px;text-align:left;color:#fff}
+.dp-row:hover{background:rgba(255,255,255,.11)}
+.dp-row b{display:block;font-size:13px;font-weight:650;color:#fff}
+.dp-row small{display:block;font-size:11.5px;color:rgba(255,255,255,.68);line-height:1.3;margin-top:1px}
+.dp-div{height:1px;background:rgba(255,255,255,.12);margin:4px 8px}
+
+/* Vault Switcher Popover */
+.vault-pop{
+  position:absolute;top:52px;left:14px;width:276px;
+  border-radius:16px;background:var(--mac-elev);border:1px solid var(--mac-hair);
+  box-shadow:var(--mac-card-shadow);padding:8px;z-index:60;
+  animation:popIn .15s ease;
+}
+.vp-row{width:100%;padding:8px 10px;border-radius:10px;justify-content:flex-start;gap:9px;text-align:left;font-size:12.5px}
+.vp-row:hover{background:var(--mac-group)}
+
+/* Things-Inspired Spotlight Welcome Tour */
+.tour-halo{
+  position:absolute;z-index:55;pointer-events:none;
+  border-radius:12px;border:2px solid #0867e9;
+  box-shadow:0 0 0 4px rgba(8,103,233,.20),0 0 0 2000px rgba(15,18,26,.42);
+  transition:all .26s cubic-bezier(.2,.9,.3,1);
+}
+.tour-card{
+  position:absolute;z-index:56;width:336px;
+  border-radius:22px;background:var(--mac-elev);border:1px solid var(--mac-hair);
+  box-shadow:var(--mac-card-shadow);padding:20px;
+  animation:popIn .2s ease;
+}
+.tour-card h3{margin:0 0 6px;font-family:var(--display);font-size:16px;font-weight:750;letter-spacing:-.3px}
+.tour-card p{margin:0 0 14px;font-size:13px;line-height:1.48;color:var(--mac-sub)}
+.tour-dots{display:flex;gap:5px;align-items:center}
+.tour-dots i{height:6px;width:6px;border-radius:99px;background:var(--mac-hair);display:block;transition:all .2s}
+.tour-dots i.on{width:18px;background:var(--mac-tint)}
+
+/* Native macOS Settings & Modals */
+.modal-sheet{
+  width:min(740px,100%);
+  max-height:600px;
+  border-radius:20px;
+  background:var(--mac-elev);
+  border:1px solid var(--mac-hair);
+  box-shadow:var(--mac-card-shadow);
+  overflow:hidden;
+  display:flex;flex-direction:column;
+  animation:popIn .18s ease;
+}
+.modal-sheet.narrow{width:min(520px,100%)}
+.modal-hdr{padding:14px 18px;border-bottom:1px solid var(--mac-hair);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.modal-hdr h2{margin:0;font-family:var(--display);font-size:15.5px;font-weight:750;letter-spacing:-.25px}
+.modal-body{flex:1;overflow-y:auto;padding:16px 18px}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--mac-hair);display:flex;align-items:center;justify-content:flex-end;gap:8px;background:var(--mac-list)}
+
+.settings-split{display:grid;grid-template-columns:212px 1fr;height:490px}
+.settings-nav{background:var(--mac-side);border-right:1px solid var(--mac-hair);padding:10px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.s-badge{width:22px;height:22px;border-radius:6px;color:#fff;display:grid;place-items:center;flex:none}
+.settings-pane{padding:18px 22px;overflow-y:auto}
+.s-group{background:var(--mac-bg);border:1px solid var(--mac-hair);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.s-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border-bottom:1px solid var(--mac-hair-soft)}
+.s-row:last-child{border-bottom:0}
+.s-row b{display:block;font-size:13px;font-weight:600}
+.s-row small{display:block;font-size:11.5px;color:var(--mac-sub)}
+.toggle{width:36px;height:21px;border-radius:99px;background:var(--mac-hair);position:relative;flex:none;transition:background .16s}
+.toggle.on{background:var(--mac-tint)}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .16s}
+.toggle.on::after{transform:translateX(15px)}
+
+.conflict-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.conflict-card{border:1.5px solid var(--mac-hair);border-radius:12px;padding:11px;background:var(--mac-bg);text-align:left;cursor:pointer}
+.conflict-card.picked{border-color:var(--mac-tint);background:var(--mac-tint-soft)}
+
+/* Detached Floating Note Window */
+.detached-win{
+  position:absolute;right:24px;bottom:42px;width:360px;height:390px;
+  border-radius:14px;background:var(--mac-elev);border:1px solid var(--mac-hair);
+  box-shadow:0 24px 60px rgba(0,0,0,.28);z-index:45;
+  display:flex;flex-direction:column;overflow:hidden;animation:popIn .18s ease;
+}
+
+/* Toast */
+.mac-toast{
+  position:absolute;left:50%;bottom:40px;transform:translateX(-50%);
+  background:var(--mac-dark-pop);color:#fff;
+  padding:8px 14px;border-radius:99px;font-size:12.5px;font-weight:600;
+  box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:80;pointer-events:none;
+  opacity:0;transition:opacity .18s,transform .18s;
+}
+.mac-toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+
+/* Responsive Adaptation for T3 inline 728px width vs wide desktop */
+@container (max-width:960px){
+  .mac-side{width:188px}
+  .mac-list{width:236px}
+  .mac-insp{width:244px}
+  .mac-ai{width:264px}
+  .doc-pinned{padding:9px 18px}
+  .doc-scroll{padding:18px 20px 60px}
+}
+@container (max-width:780px){
+  .mac-window{height:720px}
+  .hide-narrow{display:none!important}
+  .settings-split{grid-template-columns:168px 1fr}
+  .conflict-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="tolaria-mac">
+  <!-- Embedded SVG Artwork & Phosphor Icon Sprite (MIT License — Phosphor Icons) -->
+  <template id="art-lake"><svg viewBox="0 0 420 210" preserveAspectRatio="xMidYMid slice"><rect width="420" height="210" fill="#92c5dd"/><path fill="#f3d9bf" d="M0 52 95 44 240 60 420 38V210H0Z"/><circle cx="250" cy="48" r="28" fill="#fff5c3"/><path fill="#e69f82" d="M0 76 72 60 82 50 100 54 146 22 164 44 176 40 186 48 192 30 202 38 204 54 226 72 272 56 304 35 322 52 346 40 398 76 420 66V156H0Z"/><path fill="#8f7589" d="M0 109 94 55 130 46 146 22 139 55 152 51 163 83 179 66 192 30 193 65 210 86 242 78 263 101 298 58 304 35 313 89 360 68 420 102v44H0Z"/><path fill="#41697a" d="m0 45 138 40 72 27 42-6 86-36 82-6v76H0Z"/><rect y="124" width="420" height="86" fill="#479ca2"/><path fill="#9bc7b6" d="m124 124 68 78 38-48 17 10 80-40z"/><path fill="#fbdda7" d="m160 138 148-3-52 6zm34 13 66-4-42 7z"/><path fill="#144548" d="M0 68 152 110 190 122 254 117 420 80v62l-78-10-170-4L0 142Z"/><path fill="#0b3436" d="m0 144 42-2 148 56 82 12H0zm420 4-150 51-18 11h168z"/></svg></template>
+  <template id="art-poster"><svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice"><rect width="320" height="170" fill="#ec563b"/><circle cx="200" cy="118" r="90" fill="#faaf68"/><path d="M82 170 144 0h38l60 170z" fill="#263896"/><text x="160" y="122" fill="#fff3cf" text-anchor="middle" font-family="Georgia,serif" font-size="112" letter-spacing="-7">Aa</text></svg></template>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+    <symbol id="ph-sidebar" viewBox="0 0 256 256"><path fill="currentColor" d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,56H80V200H40ZM216,200H96V56H216V200Z"/></symbol>
+    <symbol id="ph-columns" viewBox="0 0 256 256"><path fill="currentColor" d="M104,32H64A16,16,0,0,0,48,48V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,104,32Zm0,176H64V48h40ZM192,32H152a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,192,32Zm0,176H152V48h40Z"/></symbol>
+    <symbol id="ph-tray" viewBox="0 0 256 256"><path fill="currentColor" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,16V152h-28.7A15.86,15.86,0,0,0,168,156.69L148.69,176H107.31L88,156.69A15.86,15.86,0,0,0,76.69,152H48V48Zm0,160H48V168H76.69L96,187.31A15.86,15.86,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z"/></symbol>
+    <symbol id="ph-files" viewBox="0 0 256 256"><path fill="currentColor" d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM168,216H56V72h76.69L168,107.31ZM200,184H184V104a8,8,0,0,0-2.34-5.66l-40-40A8,8,0,0,0,136,56H88V40h76.69L200,75.31Z"/></symbol>
+    <symbol id="ph-archive" viewBox="0 0 256 256"><path fill="currentColor" d="M223.16,68.42l-16-32A8,8,0,0,0,200,32H56a8,8,0,0,0-7.16,4.42l-16,32A8.08,8.08,0,0,0,32,72V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V72A8.08,8.08,0,0,0,223.16,68.42ZM60.94,48H195.06l8,16H52.94ZM208,208H48V80H208V208Zm-42.34-61.66a8,8,0,0,1,0,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L120,164.69V104a8,8,0,0,1,16,0v60.69l18.34-18.35A8,8,0,0,1,165.66,146.34Z"/></symbol>
+    <symbol id="ph-star" viewBox="0 0 256 256"><path fill="currentColor" d="M239.18,97.26A16.38,16.38,0,0,0,224.92,86l-59-4.76L143.14,26.15a16.36,16.36,0,0,0-30.27,0L90.11,81.23,31.08,86a16.46,16.46,0,0,0-9.37,28.86l45,38.83L53,211.75a16.38,16.38,0,0,0,24.5,17.82L128,198.49l50.53,31.08A16.4,16.4,0,0,0,203,211.75l-13.76-58.07,45-38.83A16.43,16.43,0,0,0,239.18,97.26ZM175.3,144.73a8,8,0,0,0-2.56,7.91l14.88,62.8-54.72-33.65a8,8,0,0,0-8.38,0L69.09,215.94l14.88-62.8a8,8,0,0,0-2.56-7.91l-48.7-42,63.92-5.16A8,8,0,0,0,103,91.86l24.62-59.61L153,91.86a8,8,0,0,0,6.75,4.92l63.92,5.16Z"/></symbol>
+    <symbol id="ph-star-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></symbol>
+    <symbol id="ph-folder" viewBox="0 0 256 256"><path fill="currentColor" d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"/></symbol>
+    <symbol id="ph-folder-open" viewBox="0 0 256 256"><path fill="currentColor" d="M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64,123.2,86.4A8,8,0,0,0,128,88h72v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Zm112,136H43.1l26.67-80H232Z"/></symbol>
+    <symbol id="ph-funnel" viewBox="0 0 256 256"><path fill="currentColor" d="M200,136a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,136Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z"/></symbol>
+    <symbol id="ph-cube" viewBox="0 0 256 256"><path fill="currentColor" d="M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44L128,120,47.66,76ZM40,90l80,43.78v85.79L40,175.82Zm96,129.57V133.82L216,90v85.78Z"/></symbol>
+    <symbol id="ph-cal" viewBox="0 0 256 256"><path fill="currentColor" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></symbol>
+    <symbol id="ph-pin" viewBox="0 0 256 256"><path fill="currentColor" d="M128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Zm0-112a88.1,88.1,0,0,0-88,88c0,31.4,14.51,64.68,42,96.25a254.19,254.19,0,0,0,41.45,38.3,8,8,0,0,0,9.18,0A254.19,254.19,0,0,0,174,200.25c27.45-31.57,42-64.85,42-96.25A88.1,88.1,0,0,0,128,16Zm0,206c-16.53-13-72-60.75-72-118a72,72,0,0,1,144,0C200,161.23,144.53,209,128,222Z"/></symbol>
+    <symbol id="ph-feather" viewBox="0 0 256 256"><path fill="currentColor" d="M221.28,34.75a64,64,0,0,0-90.49,0L60.69,104A15.9,15.9,0,0,0,56,115.31v73.38L26.34,218.34a8,8,0,0,0,11.32,11.32L67.32,200H140.7A15.92,15.92,0,0,0,152,195.32l69.23-70A64,64,0,0,0,221.28,34.75ZM72,115.35l32-31.67v57l-32,32ZM140.7,184H83.32l56-56h56.74Z"/></symbol>
+    <symbol id="ph-bulb" viewBox="0 0 256 256"><path fill="currentColor" d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.65,71.65,0,0,0,27.64,56.3A32,32,0,0,1,96,186v6h64v-6a32.15,32.15,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Z"/></symbol>
+    <symbol id="ph-book" viewBox="0 0 256 256"><path fill="currentColor" d="M232,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64Z"/></symbol>
+    <symbol id="ph-note" viewBox="0 0 256 256"><path fill="currentColor" d="M88,96a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H96A8,8,0,0,1,88,96Zm8,40h64a8,8,0,0,0,0-16H96a8,8,0,0,0,0,16Zm32,16H96a8,8,0,0,0,0,16h32a8,8,0,0,0,0-16ZM224,48V156.69A15.86,15.86,0,0,1,219.31,168L168,219.31A15.86,15.86,0,0,1,156.69,224H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM48,208H152V160a8,8,0,0,1,8-8h48V48H48Z"/></symbol>
+    <symbol id="ph-compose" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z"/></symbol>
+    <symbol id="ph-search" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
+    <symbol id="ph-plus" viewBox="0 0 256 256"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+    <symbol id="ph-x" viewBox="0 0 256 256"><path fill="currentColor" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+    <symbol id="ph-caret-down" viewBox="0 0 256 256"><path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+    <symbol id="ph-caret-right" viewBox="0 0 256 256"><path fill="currentColor" d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></symbol>
+    <symbol id="ph-arrow-left" viewBox="0 0 256 256"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></symbol>
+    <symbol id="ph-arrow-right" viewBox="0 0 256 256"><path fill="currentColor" d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></symbol>
+    <symbol id="ph-check" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></symbol>
+    <symbol id="ph-check-circle" viewBox="0 0 256 256"><path fill="currentColor" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+    <symbol id="ph-circle" viewBox="0 0 256 256"><path fill="currentColor" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Z"/></symbol>
+    <symbol id="ph-info" viewBox="0 0 256 256"><path fill="currentColor" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z"/></symbol>
+    <symbol id="ph-gear" viewBox="0 0 256 256"><path fill="currentColor" d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Z"/></symbol>
+    <symbol id="ph-sparkle" viewBox="0 0 256 256"><path fill="currentColor" d="M208,144a15.78,15.78,0,0,1-10.42,14.94l-51.65,19-19,51.61a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88l51.65-19,19-51.61a15.92,15.92,0,0,1,29.88,0l19,51.65,51.61,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32H232V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/></symbol>
+    <symbol id="ph-pulse" viewBox="0 0 256 256"><path fill="currentColor" d="M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.85-63.71A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z"/></symbol>
+    <symbol id="ph-git" viewBox="0 0 256 256"><path fill="currentColor" d="M248,120H187.45a60,60,0,0,0-118.9,0H8a8,8,0,0,0,0,16H68.55a60,60,0,0,0,118.9,0H248a8,8,0,0,0,0-16ZM128,172a44,44,0,1,1,44-44A44.05,44.05,0,0,1,128,172Z"/></symbol>
+    <symbol id="ph-cloud-check" viewBox="0 0 256 256"><path fill="currentColor" d="M160,40A88.09,88.09,0,0,0,81.29,88.67,64,64,0,1,0,72,216h88a88,88,0,0,0,0-176Zm0,160H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.29.11A88,88,0,0,0,72,128a8,8,0,0,0,16,0,72,72,0,1,1,72,72Zm37.66-93.66a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L144,148.69l42.34-42.35A8,8,0,0,1,197.66,106.34Z"/></symbol>
+    <symbol id="ph-warning" viewBox="0 0 256 256"><path fill="currentColor" d="M236.8,188.09,149.35,36.22a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></symbol>
+    <symbol id="ph-table" viewBox="0 0 256 256"><path fill="currentColor" d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM216,64V96H40V64ZM40,160H80v32H40Zm176,32H96V160H216v32Z"/></symbol>
+    <symbol id="ph-pdf" viewBox="0 0 256 256"><path fill="currentColor" d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></symbol>
+    <symbol id="ph-share" viewBox="0 0 256 256"><path fill="currentColor" d="M176,160a39.89,39.89,0,0,0-28.62,12.09l-46.1-29.63a39.8,39.8,0,0,0,0-28.92l46.1-29.63a40,40,0,1,0-8.66-13.45l-46.1,29.63a40,40,0,1,0,0,55.82l46.1,29.63A40,40,0,1,0,176,160Z"/></symbol>
+    <symbol id="ph-popout" viewBox="0 0 256 256"><path fill="currentColor" d="M224,104a8,8,0,0,1-16,0V59.32l-66.33,66.34a8,8,0,0,1-11.32-11.32L196.68,48H152a8,8,0,0,1,0-16h64a8,8,0,0,1,8,8Zm-40,24a8,8,0,0,0-8,8v72H48V80h72a8,8,0,0,0,0-16H48A16,16,0,0,0,32,80V208a16,16,0,0,0,16,16H176a16,16,0,0,0,16-16V136A8,8,0,0,0,184,128Z"/></symbol>
+    <symbol id="ph-dots" viewBox="0 0 256 256"><path fill="currentColor" d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></symbol>
+    <symbol id="ph-sliders" viewBox="0 0 256 256"><path fill="currentColor" d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></symbol>
+    <symbol id="ph-sun" viewBox="0 0 256 256"><path fill="currentColor" d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></symbol>
+    <symbol id="ph-moon" viewBox="0 0 256 256"><path fill="currentColor" d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></symbol>
+    <symbol id="ph-plug" viewBox="0 0 256 256"><path fill="currentColor" d="M237.66,77.66,203.31,112l26.35,26.34a8,8,0,0,1-11.32,11.32L212,143.31l-51.31,51.32a40,40,0,0,1-56.57,0L92.69,183.2,45.66,230.23a8,8,0,0,1-11.32-11.32l47-47L70,160.57a40,40,0,0,1,0-56.57L121.31,52.69l-6.34-6.35a8,8,0,0,1,11.32-11.32L152.63,61.37l34.34-34.34a8,8,0,0,1,11.32,11.32L163.94,72.69l28.06,28.05,34.34-34.34a8,8,0,0,1,11.32,11.26Z"/></symbol>
+    <symbol id="ph-shield" viewBox="0 0 256 256"><path fill="currentColor" d="M208,40H48A16,16,0,0,0,32,56v58.78c0,89.61,75.82,119.34,91,124.39a15.53,15.53,0,0,0,10,0c15.2-5.05,91-34.78,91-124.39V56A16,16,0,0,0,208,40Zm-34.34,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+    <symbol id="ph-command" viewBox="0 0 256 256"><path fill="currentColor" d="M180,144H160V112h20a36,36,0,1,0-36-36V96H112V76a36,36,0,1,0-36,36H96v32H76a36,36,0,1,0,36,36V160h32v20a36,36,0,1,0,36-36ZM160,76a20,20,0,1,1,20,20H160ZM56,76a20,20,0,0,1,40,0V96H76A20,20,0,0,1,56,76ZM96,180a20,20,0,1,1-20-20H96Zm16-68h32v32H112Zm68,88a20,20,0,0,1-20-20V160h20a20,20,0,0,1,0,40Z"/></symbol>
+    <symbol id="ph-link" viewBox="0 0 256 256"><path fill="currentColor" d="M240,88.23a54.43,54.43,0,0,1-16,37L189.25,160a54.27,54.27,0,0,1-38.63,16A54.63,54.63,0,0,1,96,119.84a8,8,0,0,1,16,.45A38.62,38.62,0,0,0,150.58,160a38.39,38.39,0,0,0,27.31-11.31l34.75-34.75a38.63,38.63,0,0,0-54.63-54.63l-11,11A8,8,0,0,1,135.7,59l11-11A54.65,54.65,0,0,1,224,48,54.86,54.86,0,0,1,240,88.23ZM109,185.66l-11,11A38.41,38.41,0,0,1,70.6,208a38.63,38.63,0,0,1-27.29-65.94L78,107.31A38.63,38.63,0,0,1,144,135.71a8,8,0,0,0,16,.45A54.86,54.86,0,0,0,144,96a54.65,54.65,0,0,0-77.27,0L32,130.75A54.62,54.62,0,0,0,70.56,224a54.28,54.28,0,0,0,38.64-16l11-11A8,8,0,0,0,109,185.66Z"/></symbol>
+    <symbol id="ph-trash" viewBox="0 0 256 256"><path fill="currentColor" d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192Z"/></symbol>
+    <symbol id="ph-code" viewBox="0 0 256 256"><path fill="currentColor" d="M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z"/></symbol>
+    <symbol id="ph-copy" viewBox="0 0 256 256"><path fill="currentColor" d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/></symbol>
+    <symbol id="ph-list" viewBox="0 0 256 256"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></symbol>
+    <symbol id="ph-tag" viewBox="0 0 256 256"><path fill="currentColor" d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></symbol>
+  </svg>
+
+  <div class="mac-window" id="mac-window">
+    <header class="mac-titlebar" id="titlebar"></header>
+    <div class="mac-body">
+      <aside class="mac-side" id="sidebar"></aside>
+      <section class="mac-list" id="notelist"></section>
+      <main class="mac-main" id="mainpane"></main>
+      <aside class="mac-insp" id="inspector"></aside>
+      <aside class="mac-ai collapsed" id="aipane"></aside>
+    </div>
+    <footer class="mac-status" id="statusbar"></footer>
+    <div id="overlay-layer"></div>
+    <div id="detached-layer"></div>
+    <div class="mac-toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const root = document.getElementById('tolaria-mac');
+const $ = s => root.querySelector(s);
+const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const ph = (name, size=15, color='currentColor') =>
+  `<svg width="${size}" height="${size}" aria-hidden="true" style="color:${color};flex:none;display:inline-block"><use href="#ph-${name}"/></svg>`;
+
+const KINDS = {
+  Meeting: {icon:'cal', color:'var(--mac-gold)'},
+  Place:   {icon:'pin', color:'var(--mac-green)'},
+  Essay:   {icon:'feather', color:'var(--mac-violet)'},
+  Idea:    {icon:'bulb', color:'var(--mac-gold)'},
+  Book:    {icon:'book', color:'var(--mac-red)'},
+  Project: {icon:'cube', color:'var(--mac-tint)'},
+  Note:    {icon:'note', color:'var(--mac-tint)'},
+  Sheet:   {icon:'table', color:'var(--mac-green)'},
+  PDF:     {icon:'pdf', color:'var(--mac-red)'},
+};
+const kindBadge = (k, sz=15) => {
+  const m = KINDS[k] || KINDS.Note;
+  return ph(m.icon, sz, m.color);
+};
+
+const INITIAL_NOTES = [
+  {
+    id:'meet', title:'Launch meeting', filename:'Launch meeting.md', kind:'Meeting', day:0, time:'9:32 AM',
+    folder:'Work', status:'In progress', star:false, organized:false, archived:false, modified:true,
+    parent:'launch', tags:['beta','macOS'], date:'2027-01-02', url:'https://tolaria.md/beta',
+    blocks:[
+      {t:'p', v:'Move the review to Friday. Let’s give the team one more day to try the new native macOS & iOS editors.'},
+      {t:'p', v:'We’ll walk through the [[launch|launch plan]] together and decide what ships in the first beta.'},
+      {t:'callout', v:'Every file stays plain Markdown on disk — Git history, Finder, and external AI tools always see the real source.'},
+      {t:'h2', v:'Next steps'},
+      {t:'task', done:true, v:'Confirm the room and test builds'},
+      {t:'task', done:false, v:'Invite the design team to review Things-inspired Quick Find'},
+      {t:'task', done:false, v:'Share the TestFlight & macOS DMG release notes'},
+      {t:'h2', v:'Open question'},
+      {t:'p', v:'Can a new user capture a thought in airplane mode before setting up Git sync? Check the [[budget|Q1 Launch Budget]] sheet for hosting costs.'},
+      {t:'code', lang:'bash', v:'tolaria vault verify --check-links --offline\n# ✓ 12 notes · 0 broken wikilinks · Git clean'},
+    ],
+    commits:[
+      {hash:'9f3a2c1', msg:'Refine beta checklist & add offline check', time:'Today, 9:32 AM'},
+      {hash:'4b8e110', msg:'Link Launch plan and Q1 budget', time:'Yesterday, 4:15 PM'},
+    ]
+  },
+  {
+    id:'lake', title:'Dolomites in July', filename:'Dolomites in July.md', kind:'Place', day:0, time:'8:54 AM',
+    folder:'Travel', status:'Planned', star:true, organized:false, archived:false, modified:false,
+    art:'lake', tags:['summer','alps'], date:'2027-07-14', url:'',
+    blocks:[
+      {t:'p', v:'Take the early train to Bolzano, then head up to the lake before sunset.'},
+      {t:'p', v:'Two nights near Lago di Braies. Start the trail on the western shore and stop at the little boathouse for a swim.'},
+      {t:'h2', v:'Pack light'},
+      {t:'task', done:false, v:'Walking shoes'},
+      {t:'task', done:false, v:'Film for the Contax'},
+      {t:'task', done:true, v:'A good book ([[book|The Creative Act]])'},
+    ],
+    commits:[{hash:'7a12e04', msg:'Add Lago di Braies photo & packing checklist', time:'Today, 8:54 AM'}]
+  },
+  {
+    id:'writing', title:'The craft of editing', filename:'The craft of editing.md', kind:'Essay', day:0, time:'7:12 AM',
+    folder:'Writing', status:'Draft', star:false, organized:false, archived:false, modified:true,
+    tags:['writing'], date:'', url:'',
+    blocks:[
+      {t:'p', v:'Good editing starts with knowing what to leave alone.'},
+      {t:'quote', v:'The shortest route to clarity is often a better question.'},
+      {t:'p', v:'I keep returning to [[book|The Creative Act]] and the idea that paying attention is a practice in its own right.'},
+      {t:'h2', v:'For the next draft'},
+      {t:'p', v:'Try opening with the scene at the station. Cut the setup.'},
+    ],
+    commits:[{hash:'3c90f2b', msg:'Draft opening quote and revision note', time:'Today, 7:12 AM'}]
+  },
+  {
+    id:'idea', title:'An inbox for ideas', filename:'An inbox for ideas.md', kind:'Idea', day:1, time:'6:10 PM',
+    folder:'Work', status:'Draft', star:false, organized:false, archived:false, modified:false,
+    tags:['product'], date:'', url:'',
+    blocks:[
+      {t:'p', v:'What if every new thought had a home before it had a category?'},
+      {t:'p', v:'Capture should be instant — hit ⌘N and start writing. Organizing into Types and Views can wait until the idea has had time to grow.'},
+    ],
+    commits:[]
+  },
+  {
+    id:'book', title:'The Creative Act', filename:'The Creative Act.md', kind:'Book', day:1, time:'3:45 PM',
+    folder:'Library', status:'In progress', star:true, organized:false, archived:false, modified:false,
+    tags:['books','creativity'], date:'', url:'',
+    blocks:[
+      {t:'p', v:'Rick Rubin on noticing the details we usually filter out.'},
+      {t:'quote', v:'Leave some space for the unexpected.'},
+      {t:'p', v:'For the essay on [[writing|editing]], try a first pass without looking at the outline.'},
+    ],
+    commits:[]
+  },
+  {
+    id:'type', title:'Letters in the city', filename:'Letters in the city.md', kind:'Note', day:1, time:'11:05 AM',
+    folder:'Travel', status:'Draft', star:false, organized:false, archived:false, modified:false,
+    art:'poster', tags:['design'], date:'', url:'',
+    blocks:[
+      {t:'p', v:'Collecting signs, shop windows and posters from my walks around Milan.'},
+      {t:'p', v:'Look at the shapes of the lowercase letters and the spacing between them.'},
+    ],
+    commits:[]
+  },
+  {
+    id:'budget', title:'Q1 Launch Budget', filename:'Q1 Launch Budget.sheet', kind:'Sheet', day:0, time:'9:10 AM',
+    folder:'Work', status:'In progress', star:false, organized:false, archived:false, modified:true,
+    fileKind:'sheet', parent:'launch', tags:['finance'], date:'2027-01-01', url:'',
+    sheet:{
+      cols:['Item','Category','Estimate ($)','Linked Note'],
+      rows:[
+        ['Apple Developer & Notarization','Distribution','99','[[launch|Launch plan]]'],
+        ['Cloud Sync Relay (Q1)','Infra','420','[[meet|Launch meeting]]'],
+        ['TestFlight QA Devices','Hardware','1,180','[[meet|Launch meeting]]'],
+        ['Typography & Icon Polish','Design','650','[[type|Letters in the city]]'],
+        ['Total Q1','Summary','=SUM(C2:C5) → 2,349',''],
+      ]
+    },
+    blocks:[{t:'p', v:'Quarterly launch expenses and infrastructure budget spreadsheet.'}],
+    commits:[{hash:'81d4a09', msg:'Update Q1 sync relay estimate', time:'Today, 9:10 AM'}]
+  },
+  {
+    id:'launch', title:'Launch plan', filename:'Launch plan.md', kind:'Project', day:0, time:'9:28 AM',
+    folder:'Work', status:'In progress', star:true, organized:true, archived:false, modified:false,
+    tags:['beta','launch'], date:'2027-01-15', url:'https://github.com/refactoringhq/tolaria',
+    blocks:[
+      {t:'p', v:'Make the first minute of Tolaria feel effortless across macOS, iPad, and iPhone — even without a connection.'},
+      {t:'h2', v:'Private beta milestones'},
+      {t:'task', done:true, v:'Prepare offline starter vault'},
+      {t:'task', done:true, v:'Ship Things-inspired Quick Find & Compose Popover'},
+      {t:'task', done:false, v:'Finalize macOS native shell & signed upgrade path'},
+      {t:'h2', v:'Connected notes'},
+      {t:'p', v:'Decisions from the [[meet|launch meeting]], costs in [[budget|Q1 Launch Budget]], and an early sketch for [[idea|a simpler inbox]].'},
+    ],
+    commits:[{hash:'2e7c90b', msg:'Add macOS native shell milestone', time:'Today, 9:28 AM'}]
+  },
+  {
+    id:'spec', title:'Architecture Spec', filename:'Architecture Spec.pdf', kind:'PDF', day:2, time:'Mon',
+    folder:'Assets', status:'Done', star:false, organized:true, archived:false, modified:false,
+    fileKind:'pdf', tags:['architecture'], date:'', url:'',
+    blocks:[{t:'p', v:'Local-first vault layout, coordinated iCloud/Files bookmarks, and Git merge safety spec (14 pages).'}],
+    commits:[]
+  },
+  {
+    id:'coast', title:'The Ligurian coast', filename:'The Ligurian coast.md', kind:'Place', day:2, time:'Fri',
+    folder:'Travel', status:'Planned', star:false, organized:true, archived:true, modified:false,
+    tags:['italy'], date:'', url:'',
+    blocks:[{t:'p', v:'Follow the coastal trail from Camogli to San Fruttuoso and take the ferry back at dusk.'}],
+    commits:[]
+  },
+];
+
+const SAVED_VIEWS = [
+  {id:'v_beta', name:'Beta Launch', icon:'funnel', rules:'Tag contains "beta" · Status ≠ Done', fn: n => !n.archived && (n.tags.includes('beta') || n.parent==='launch')},
+  {id:'v_reading', name:'Reading Queue', icon:'book', rules:'Type is Book or Essay', fn: n => !n.archived && (n.kind==='Book' || n.kind==='Essay')},
+];
+
+const VAULTS = [
+  {id:'personal', name:'Personal', path:'~/Documents/Tolaria/Personal', git:'refactoringhq/personal-vault', synced:'Synced · 2m ago', notes: INITIAL_NOTES},
+  {id:'studio', name:'Studio', path:'~/Documents/Tolaria/Studio', git:'Local folder (no Git)', synced:'Local only', notes:[
+    {id:'s1', title:'Design review', filename:'Design review.md', kind:'Meeting', day:0, time:'8:25 AM', folder:'Work', status:'In progress', star:true, organized:false, archived:false, modified:false, tags:['design'], date:'2027-01-03', url:'', blocks:[{t:'p', v:'Bring the macOS Sequoia and iPad prototypes for Friday’s studio critique.'},{t:'h2', v:'Checklist'},{t:'task', done:true, v:'Compare Things-inspired Quick Find spacing'},{t:'task', done:false, v:'Review dark mode vibrancy'}], commits:[]},
+  ]}
+];
+
+const state = {
+  vaultIdx: 0,
+  scope: 'Inbox',        // Inbox | All Notes | Archive | Changes | Pulse | View:<id> | Type:<k> | Folder:<f> | Neighborhood:<id>
+  noteId: 'meet',
+  editorMode: 'rich',    // rich | raw | diff
+  showSide: true,
+  showList: true,
+  showInsp: true,
+  showAi: false,
+  dark: false,
+  listFilter: '',
+  inboxTab: 'all',       // all | unorganized
+  bulkMode: false,
+  selectedIds: new Set(),
+  folded: new Set(),
+  collapsedSecs: new Set(),
+  history: ['meet'],
+  histPos: 0,
+  overlay: null,         // null | 'quickfind' | 'commands' | 'search' | 'createpop' | 'vaultpop' | 'settings' | 'commit' | 'conflict' | 'share' | 'mcp' | 'newview' | 'lightbox' | 'tour' | 'vaultmissing'
+  tourStep: 0,
+  settingsTab: 'appearance',
+  qfQuery: '',
+  qfSel: 0,
+  cmdMode: 'commands',   // commands | ai
+  cmdQuery: '',
+  searchQuery: 'beta',
+  createSub: false,
+  detachedId: null,
+  banner: null,          // null | 'rename' | 'update'
+  aiMsgs: [
+    {role:'user', text:'Summarize the open beta questions in [[Launch meeting]] and draft a short status line.'},
+    {role:'bot', text:'There is one open beta question: verifying offline first-launch capture before Git sync is configured, plus cross-checking Q1 sync relay costs ($420) in Q1 Launch Budget.', action:{title:'Append summary block to Launch meeting.md', applied:false}}
+  ],
+  aiPerm: 'Safe',
+  aiModel: 'Claude Code · Opus',
+  sheetCell: [4, 2],
+  conflictPick: 'both',
+  settings: {
+    autogit: true, aiCommit: true, autoRename: true, explicitOrg: true,
+    hideIgnored: true, aiEnabled: true, crashReports: false, analytics: true,
+    channel: 'Stable', noteWidth: 'Readable (660px)', lang: 'English'
+  }
+};
+
+const activeVault = () => VAULTS[state.vaultIdx];
+const allNotes = () => activeVault().notes;
+const activeNote = () => allNotes().find(n => n.id === state.noteId) || null;
+const DAYS = ['Today','Yesterday','Earlier this week'];
+
+function noteSnippet(n){
+  return (n.blocks||[]).filter(b=>b.t!=='h2').map(b=>b.v.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g,'$1').replace(/\[\[([^\]]+)\]\]/g,'$1')).join(' ');
+}
+
+function notesInScope(scope = state.scope){
+  const list = allNotes();
+  if(scope === 'Inbox') return list.filter(n => !n.archived && !n.organized);
+  if(scope === 'All Notes') return list.filter(n => !n.archived);
+  if(scope === 'Archive') return list.filter(n => n.archived);
+  if(scope === 'Changes') return list.filter(n => n.modified);
+  if(scope.startsWith('View:')){
+    const v = SAVED_VIEWS.find(x => x.id === scope.slice(5));
+    return v ? list.filter(v.fn) : [];
+  }
+  if(scope.startsWith('Type:')) return list.filter(n => !n.archived && n.kind === scope.slice(5));
+  if(scope.startsWith('Folder:')) return list.filter(n => !n.archived && n.folder === scope.slice(7));
+  if(scope.startsWith('Neighborhood:')){
+    const id = scope.slice(13);
+    const src = list.find(n => n.id === id);
+    if(!src) return [];
+    return list.filter(n => n.id !== id && (n.parent === id || src.parent === n.id || (n.blocks||[]).some(b => b.v.includes(`[[${id}`)) || (src.blocks||[]).some(b => b.v.includes(`[[${n.id}`))));
+  }
+  return list;
+}
+
+let toastTimer;
+function toast(msg){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function openNote(id, pushHist=true){
+  const n = allNotes().find(x => x.id === id);
+  if(!n) return;
+  state.noteId = id;
+  if(state.scope === 'Pulse') state.scope = 'Inbox';
+  if(n.fileKind === 'sheet' || n.fileKind === 'pdf') state.editorMode = 'rich';
+  if(pushHist && state.history[state.histPos] !== id){
+    state.history = state.history.slice(0, state.histPos + 1);
+    state.history.push(id);
+    state.histPos = state.history.length - 1;
+  }
+  render();
+}
+
+function createNote(title='', kind='Note', folder='Work'){
+  const id = 'n' + Date.now();
+  const isSheet = kind === 'Sheet';
+  const item = {
+    id, title: title || (isSheet ? 'Untitled Sheet' : 'Untitled Note'),
+    filename: (title || (isSheet ? 'Untitled Sheet' : 'Untitled Note')) + (isSheet ? '.sheet' : '.md'),
+    kind, day:0, time:'Just now', folder, status:'Draft', star:false, organized:false, archived:false, modified:true,
+    fileKind: isSheet ? 'sheet' : undefined,
+    tags:[], date:'', url:'',
+    sheet: isSheet ? {cols:['Column A','Column B','Value'], rows:[['Item 1','Notes','100'],['Item 2','Notes','250'],['Total','','=SUM(C2:C3) → 350']]} : undefined,
+    blocks:[{t:'p', v:''}], commits:[]
+  };
+  allNotes().unshift(item);
+  state.scope = 'Inbox';
+  state.overlay = null;
+  openNote(id);
+  toast(`Created "${item.title}"`);
+}
+
+function renderTitlebar(){
+  const n = activeNote();
+  const v = activeVault();
+  const canBack = state.histPos > 0;
+  const canFwd = state.histPos < state.history.length - 1;
+  const modeSeg = n && !n.fileKind && state.scope !== 'Pulse' ? `
+    <div class="seg" role="tablist" aria-label="Editor mode">
+      <button class="${state.editorMode==='rich'?'active':''}" data-do="mode:rich">Rich</button>
+      <button class="${state.editorMode==='raw'?'active':''}" data-do="mode:raw">Raw</button>
+      <button class="${state.editorMode==='diff'?'active':''}" data-do="mode:diff">Diff</button>
+    </div>` : '';
+
+  $('#titlebar').innerHTML = `
+    <div class="tb-left">
+      <div class="traffic" aria-hidden="true"><span class="dot-win r"></span><span class="dot-win y"></span><span class="dot-win g"></span></div>
+      <div class="tb-cluster">
+        <button class="tb-btn ${state.showSide?'active':''}" data-do="toggle:side" title="Toggle Sidebar (⌘3)">${ph('sidebar',15)}</button>
+        <button class="tb-btn ${state.showList?'active':''}" data-do="toggle:list" title="Toggle Note List (⌘2)">${ph('columns',15)}</button>
+      </div>
+      <div class="tb-cluster hide-narrow">
+        <button class="tb-btn" data-do="hist:back" ${canBack?'':'disabled'} title="Back (⌘[)">${ph('arrow-left',14)}</button>
+        <button class="tb-btn" data-do="hist:fwd" ${canFwd?'':'disabled'} title="Forward (⌘])">${ph('arrow-right',14)}</button>
+      </div>
+      <button class="vault-pill" data-do="overlay:vaultpop" id="btn-vault">
+        ${ph('folder-open',15,'var(--mac-tint)')}
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.name)}</span>
+        <span class="vault-dot ${state.vaultIdx===1?'warn':''}"></span>
+        ${ph('caret-down',11,'var(--mac-dim)')}
+      </button>
+    </div>
+    <div class="tb-center">
+      ${state.scope === 'Pulse'
+        ? `<div class="crumb">${ph('pulse',14,'var(--mac-tint)')}<b>Pulse</b><span>· Git Activity Feed</span></div>`
+        : n ? `<div class="crumb hide-narrow"><span>${esc(n.folder)}</span><span>/</span><b>${esc(n.filename)}</b></div>` : ''}
+      ${modeSeg}
+    </div>
+    <div class="tb-right">
+      <button class="tb-btn" data-do="overlay:quickfind" title="Quick Find (⌘O)">${ph('search',14)}<span class="hide-narrow">Quick Find</span><span class="kbd hide-narrow">⌘O</span></button>
+      <button class="tb-btn hide-narrow" data-do="overlay:commands" title="Command Palette (⌘K)">${ph('command',14)}</button>
+      <div class="tb-split" id="btn-compose">
+        <button data-do="new:note" title="New Note (⌘N)">${ph('compose',14,'#fff')}<span class="hide-narrow">New</span></button>
+        <button class="tb-split-caret" data-do="overlay:createpop" title="Create Menu (Hold or Click ▾)">${ph('caret-down',11,'#fff')}</button>
+      </div>
+      <button class="tb-btn ${state.showAi?'active':''}" data-do="toggle:ai" title="AI Workspace (⌘J)">${ph('sparkle',15,state.showAi?'var(--mac-tint)':'var(--mac-violet)')}</button>
+      <button class="tb-btn hide-narrow" data-do="overlay:share" title="Share Note">${ph('share',15)}</button>
+      <button class="tb-btn ${state.showInsp?'active':''}" data-do="toggle:insp" title="Properties Inspector (⇧⌘I)">${ph('info',15)}</button>
+    </div>`;
+}
+
+function renderSidebar(){
+  const el = $('#sidebar');
+  el.classList.toggle('collapsed', !state.showSide);
+  const favs = allNotes().filter(n => !n.archived && n.star);
+  const folders = [...new Set(allNotes().map(n => n.folder))];
+  const types = [...new Set(allNotes().map(n => n.kind))];
+  const sec = (id, title, body, actions='') => {
+    const closed = state.collapsedSecs.has(id);
+    return `<div class="side-group" data-sec="${id}">
+      <div class="side-head">
+        <button class="side-head-btn" data-do="sec:${id}">${ph(closed?'caret-right':'caret-down',10)}${esc(title)}</button>
+        <div class="side-head-acts">${actions}</div>
+      </div>
+      ${closed ? '' : body}
+    </div>`;
+  };
+  const nav = (scope, icon, label, count, color='var(--mac-tint)', extra='') => `
+    <button class="nav-row ${state.scope===scope?'active':''}" data-do="scope:${esc(scope)}" ${extra}>
+      ${icon}<span class="lbl">${esc(label)}</span>${count !== null ? `<span class="cnt">${count}</span>` : ''}
+    </button>`;
+
+  el.innerHTML = `
+    <div class="side-scroll">
+      <div class="side-group" id="tour-inbox-anchor">
+        ${nav('Inbox', ph('tray',15,'var(--mac-tint)'), 'Inbox', notesInScope('Inbox').length)}
+        ${nav('All Notes', ph('files',15,'var(--mac-tint)'), 'All Notes', notesInScope('All Notes').length)}
+        ${nav('Archive', ph('archive',15,'var(--mac-sub)'), 'Archive', notesInScope('Archive').length)}
+        ${nav('Changes', ph('git',15,'var(--mac-gold)'), 'Changes', notesInScope('Changes').length)}
+        ${nav('Pulse', ph('pulse',15,'var(--mac-green)'), 'Pulse', null)}
+      </div>
+      <div id="tour-structure-anchor">
+      ${sec('favs', 'Favorites', favs.map(n => `
+        <button class="nav-row ${state.noteId===n.id && state.scope==='Neighborhood:'+n.id?'active':''}" data-do="fav:${n.id}">
+          ${ph('star-fill',14,'var(--mac-gold)')}<span class="lbl">${esc(n.title)}</span>
+        </button>`).join(''))}
+      ${sec('views', 'Views', SAVED_VIEWS.map(v =>
+        nav('View:'+v.id, ph(v.icon,14,'var(--mac-green)'), v.name, notesInScope('View:'+v.id).length)
+      ).join(''), `<button class="side-mini" data-do="overlay:newview" title="New Saved View">${ph('plus',12)}</button>`)}
+      ${sec('types', 'Types', types.map(k =>
+        nav('Type:'+k, kindBadge(k,14), k+'s', notesInScope('Type:'+k).length)
+      ).join(''), `<button class="side-mini" data-do="toast:Type customization popover" title="Customize Types">${ph('sliders',12)}</button>`)}
+      ${sec('folders', 'Folders', folders.map(f =>
+        nav('Folder:'+f, ph('folder',14,'var(--mac-tint)'), f, notesInScope('Folder:'+f).length)
+      ).join(''), `<button class="side-mini" data-do="toast:New folder sheet" title="New Folder">${ph('plus',12)}</button>`)}
+      </div>
+    </div>
+    <div class="side-foot">
+      <button class="nav-row" data-do="overlay:settings">${ph('gear',15,'var(--mac-sub)')}<span class="lbl">Settings</span><span class="kbd">⌘,</span></button>
+    </div>`;
+}
+
+function renderNoteList(){
+  const el = $('#notelist');
+  const hideForPulse = state.scope === 'Pulse';
+  el.classList.toggle('collapsed', !state.showList || hideForPulse);
+  if(hideForPulse){ el.innerHTML = ''; return; }
+
+  let notes = notesInScope();
+  if(state.listFilter.trim()){
+    const q = state.listFilter.toLowerCase();
+    notes = notes.filter(n => (n.title + ' ' + noteSnippet(n) + ' ' + n.kind).toLowerCase().includes(q));
+  }
+
+  let title = state.scope;
+  let neighborhoodSrc = null;
+  if(state.scope.startsWith('View:')) title = SAVED_VIEWS.find(v=>v.id===state.scope.slice(5))?.name || 'View';
+  else if(state.scope.startsWith('Type:')) title = state.scope.slice(5) + 's';
+  else if(state.scope.startsWith('Folder:')) title = state.scope.slice(7);
+  else if(state.scope.startsWith('Neighborhood:')){
+    neighborhoodSrc = allNotes().find(n => n.id === state.scope.slice(13));
+    title = 'Neighborhood';
+  }
+
+  let bodyHtml = '';
+  if(neighborhoodSrc){
+    bodyHtml += `<div class="pinned-source">
+      <div class="ps-kicker"><span>Source Note</span><button class="st-btn" data-do="scope:Inbox">Exit</button></div>
+      <div style="display:flex;align-items:center;gap:7px;font-weight:700">${kindBadge(neighborhoodSrc.kind,15)}<span>${esc(neighborhoodSrc.title)}</span></div>
+      <div style="font-size:11.5px;color:var(--mac-sub);margin-top:2px">${notes.length} connected notes &amp; backlinks</div>
+    </div>`;
+  }
+
+  if(!notes.length){
+    if(state.listFilter.trim()){
+      bodyHtml += `<div class="tolaria-empty" style="padding-top:42px">
+        <div class="tolaria-emblem">${ph('search',24)}</div>
+        <h3>No matching notes</h3>
+        <p>Nothing in ${esc(title)} matched “${esc(state.listFilter)}”.</p>
+        <button class="cta-pill" data-do="create-from-filter">${ph('plus',13,'#fff')}Create “${esc(state.listFilter)}”</button>
+        <button class="cta-pill sec" data-do="clear-filter">Clear filter</button>
+      </div>`;
+    } else if(state.scope === 'Inbox'){
+      bodyHtml += `<div class="tolaria-empty" style="padding-top:42px">
+        <div class="tolaria-emblem green">${ph('check-circle',26)}</div>
+        <h3>Inbox Zero</h3>
+        <p>Every captured note has been organized. Capture something new anytime with <span class="kbd">⌘N</span>.</p>
+        <button class="cta-pill" data-do="new:note">${ph('compose',14,'#fff')}New Note</button>
+        <button class="cta-pill sec" data-do="scope:All Notes">View All Notes</button>
+      </div>`;
+    } else {
+      bodyHtml += `<div class="tolaria-empty" style="padding-top:42px">
+        <div class="tolaria-emblem">${ph('folder',24)}</div>
+        <h3>Nothing here yet</h3>
+        <p>Create a note or adjust filters for ${esc(title)}.</p>
+        <button class="cta-pill" data-do="new:note">New Note</button>
+      </div>`;
+    }
+  } else {
+    let lastDay = -1;
+    notes.forEach(n => {
+      if(!neighborhoodSrc && state.scope !== 'Changes' && n.day !== lastDay){
+        bodyHtml += `<div class="day-hdr">${DAYS[n.day] || 'Earlier'}</div>`;
+        lastDay = n.day;
+      }
+      const art = n.art ? $(`#art-${n.art}`).innerHTML : '';
+      const sel = state.selectedIds.has(n.id);
+      bodyHtml += `<button class="note-card ${state.noteId===n.id?'active':''}" data-do="${state.bulkMode?'check:'+n.id:'open:'+n.id}">
+        ${state.bulkMode ? `<span class="note-chk ${sel?'on':''}">${sel?ph('check',10,'#fff'):''}</span>` : `<span style="margin-top:2px">${kindBadge(n.kind,15)}</span>`}
+        <span class="n-body">
+          <span class="n-top">
+            <span class="n-title">${esc(n.title)}</span>
+            <span class="n-time">${n.star?ph('star-fill',12,'var(--mac-gold)'):''}${n.modified?'<span style="color:var(--mac-gold);font-weight:800">●</span>':''}${esc(n.time)}</span>
+          </span>
+          <span class="n-snip">${esc(noteSnippet(n) || 'Empty note')}</span>
+          <span class="n-chips">
+            <span class="chip-tag">${esc(n.status)}</span>
+            ${n.tags.slice(0,2).map(t=>`<span class="chip-tag">#${esc(t)}</span>`).join('')}
+          </span>
+        </span>
+        ${art ? `<span class="note-thumb">${art}</span>` : ''}
+      </button>`;
+    });
+  }
+
+  const bulkBar = state.bulkMode ? `<div class="bulk-float">
+    <span style="font-size:12px;font-weight:650">${state.selectedIds.size} selected</span>
+    <div style="display:flex;gap:5px">
+      <button data-do="bulk:organize">Organize</button>
+      <button data-do="bulk:archive">Archive</button>
+      <button class="danger" data-do="bulk:cancel">Done</button>
+    </div>
+  </div>` : '';
+
+  const changesCta = state.scope === 'Changes' ? `<button class="pill-sm active" data-do="overlay:commit">Commit &amp; Push…</button>` : '';
+
+  el.innerHTML = `
+    <div class="list-head">
+      <div class="list-head-top">
+        <div class="list-title"><span>${esc(title)}</span><small>${notes.length}</small></div>
+        <div style="display:flex;gap:3px">
+          <button class="tb-btn ${state.bulkMode?'active':''}" data-do="toggle:bulk" title="Multi-select">${ph('check-circle',14)}</button>
+          <button class="tb-btn" data-do="overlay:search" title="Full-text Vault Search (⇧⌘F)">${ph('search',14)}</button>
+        </div>
+      </div>
+      <div class="list-filter-box">
+        ${ph('funnel',12,'var(--mac-dim)')}
+        <input id="list-filter-in" value="${esc(state.listFilter)}" placeholder="Filter ${esc(title)}…" aria-label="Filter list">
+        ${state.listFilter ? `<button class="side-mini" data-do="clear-filter">${ph('x',11)}</button>` : ''}
+      </div>
+      ${state.scope==='Inbox' || state.scope==='Changes' ? `<div class="list-pills">
+        ${state.scope==='Inbox' ? `<button class="pill-sm active">Open</button><button class="pill-sm" data-do="demo:inboxzero">Demo Inbox Zero</button>` : changesCta}
+      </div>` : ''}
+    </div>
+    <div class="list-scroll">${bodyHtml}</div>
+    ${bulkBar}`;
+}
+
+function renderPulse(){
+  return `<div class="doc-scroll"><div class="pulse-wrap">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div>
+        <h1 class="doc-h1" style="font-size:24px;margin-bottom:2px">Pulse</h1>
+        <p style="margin:0;color:var(--mac-sub);font-size:13px">Chronological Git activity across <b>${esc(activeVault().name)}</b></p>
+      </div>
+      <button class="cta-pill" data-do="overlay:commit">${ph('git',14,'#fff')}Commit &amp; Push</button>
+    </div>
+    <div class="day-hdr" style="padding-left:2px">Today</div>
+    <div class="pulse-commit">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:8px">${ph('git',15,'var(--mac-tint)')}<b>Refine beta checklist &amp; Q1 budget</b><span class="kbd">9f3a2c1</span></div>
+        <span style="font-size:11.5px;color:var(--mac-dim)">9:32 AM · <span style="color:var(--mac-green)">+1</span> <span style="color:var(--mac-gold)">~2</span></span>
+      </div>
+      <button class="pulse-file" data-do="open-diff:meet">${ph('note',14,'var(--mac-gold)')}<span>Work/Launch meeting.md</span><span style="margin-left:auto;color:var(--mac-tint);font-size:11.5px">View Diff →</span></button>
+      <button class="pulse-file" data-do="open-diff:budget">${ph('table',14,'var(--mac-green)')}<span>Work/Q1 Launch Budget.sheet</span><span style="margin-left:auto;color:var(--mac-tint);font-size:11.5px">Open Sheet →</span></button>
+    </div>
+    <div class="pulse-commit">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:8px">${ph('git',15,'var(--mac-tint)')}<b>Add Lago di Braies photo &amp; packing checklist</b><span class="kbd">7a12e04</span></div>
+        <span style="font-size:11.5px;color:var(--mac-dim)">8:54 AM · <span style="color:var(--mac-green)">+2</span></span>
+      </div>
+      <button class="pulse-file" data-do="open-diff:lake">${ph('pin',14,'var(--mac-green)')}<span>Travel/Dolomites in July.md</span><span style="margin-left:auto;color:var(--mac-tint);font-size:11.5px">View Diff →</span></button>
+    </div>
+    <div class="day-hdr" style="padding-left:2px">Yesterday</div>
+    <div class="pulse-commit">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:8px">${ph('git',15,'var(--mac-sub)')}<b>Draft essay opening and Creative Act quote</b><span class="kbd">3c90f2b</span></div>
+        <span style="font-size:11.5px;color:var(--mac-dim)">Yesterday · <span style="color:var(--mac-gold)">~1</span></span>
+      </div>
+      <button class="pulse-file" data-do="open-diff:writing">${ph('feather',14,'var(--mac-violet)')}<span>Writing/The craft of editing.md</span><span style="margin-left:auto;color:var(--mac-tint);font-size:11.5px">View Diff →</span></button>
+    </div>
+  </div></div>`;
+}
+
+function renderRichInline(str){
+  return esc(str).replace(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) =>
+    `<span class="doc-wiki" data-do="open:${esc(id)}">${esc(label || id)}</span>`);
+}
+
+function renderSheet(n){
+  const s = n.sheet;
+  const [sr, sc] = state.sheetCell;
+  const cellVal = s.rows[sr]?.[sc] ?? '';
+  const colLetter = String.fromCharCode(65 + sc);
+  return `
+    <div class="sheet-bar">
+      <span class="sheet-cell-id">${colLetter}${sr+2}</span>
+      <span style="color:var(--mac-dim);font-family:var(--mono);font-size:12px">fx</span>
+      <input class="sheet-fx" id="sheet-fx-in" value="${esc(cellVal)}" aria-label="Formula bar">
+      <button class="tb-btn" data-do="sheet:addrow">${ph('plus',13)}Row</button>
+    </div>
+    <div class="doc-scroll" style="padding:18px 22px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:8px">${ph('table',18,'var(--mac-green)')}<h1 class="doc-h1" style="font-size:21px;margin:0">${esc(n.title)}</h1></div>
+        <span class="chip-tag">.sheet · Wikilinks &amp; Formulas active</span>
+      </div>
+      <div style="overflow-x:auto;border-radius:10px;border:1px solid var(--mac-hair)">
+        <table class="sheet-tbl">
+          <thead><tr><th style="width:36px">#</th>${s.cols.map((c,ci)=>`<th>${String.fromCharCode(65+ci)} · ${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${s.rows.map((row,ri)=>`<tr>
+            <th style="text-align:center">${ri+2}</th>
+            ${row.map((val,ci)=>{
+              const isNum = /^[\d,.$=]/.test(val);
+              const isSel = sr===ri && sc===ci;
+              return `<td class="${isSel?'sel':''} ${isNum?'num':''}" data-do="sheetcell:${ri}:${ci}">${renderRichInline(val)}</td>`;
+            }).join('')}
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderPdf(n){
+  return `<div class="doc-scroll">
+    <div class="pdf-stage">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--mac-hair)">
+        <div style="display:flex;align-items:center;gap:9px">${ph('pdf',20,'var(--mac-red)')}<div><b>${esc(n.filename)}</b><div style="font-size:11.5px;color:var(--mac-sub)">Page 1 of 14 · 1.8 MB · Local Vault Asset</div></div></div>
+        <div style="display:flex;gap:6px">
+          <button class="banner-btn" data-do="toast:Revealed in Finder">Reveal in Finder</button>
+          <button class="banner-btn primary" data-do="toast:Opened in macOS Preview">Open External</button>
+        </div>
+      </div>
+      <div style="font-family:Georgia,serif;color:var(--mac-ink)">
+        <div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mac-tint);font-family:var(--sans);font-weight:700;margin-bottom:6px">Tolaria Architecture Specification</div>
+        <h2 style="margin:0 0 10px;font-size:22px">Local-First Markdown Storage &amp; Sync</h2>
+        <p style="font-size:14px;line-height:1.65;color:var(--mac-sub)">Every note is an ordinary UTF-8 Markdown file with YAML frontmatter. Folder coordination, atomic writes, and shallow Git checkpoints guarantee zero data loss across macOS, iOS, and external editors.</p>
+        <div style="margin-top:16px;padding:12px;border-radius:10px;background:var(--mac-group);font-family:var(--mono);font-size:11.5px;color:var(--mac-sub)">Vault Root → Work/ · Travel/ · views/ · assets/ · .git/</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderMain(){
+  const el = $('#mainpane');
+  if(state.scope === 'Pulse'){ el.innerHTML = renderPulse(); return; }
+  const n = activeNote();
+  if(!n){
+    el.innerHTML = `<div class="tolaria-empty">
+      <div class="tolaria-emblem">${ph('note',26)}</div>
+      <h3>Select a note to start writing</h3>
+      <p>Jump anywhere with <span class="kbd">⌘O</span> or capture a fresh thought with <span class="kbd">⌘N</span>.</p>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="cta-pill" data-do="new:note">New Note</button>
+        <button class="cta-pill sec" data-do="overlay:quickfind">Quick Find</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  let banners = '';
+  if(n.archived){
+    banners += `<div class="banner-strip amber"><span>${ph('archive',14,'var(--mac-gold)')} <b>Archived note</b> — Hidden from Inbox and All Notes.</span><button class="banner-btn primary" data-do="unarchive:${n.id}">Restore to Inbox</button></div>`;
+  }
+  if(state.banner === 'rename'){
+    banners += `<div class="banner-strip blue"><span>${ph('link',14,'var(--mac-tint)')} <b>File renamed externally</b> — Update 3 incoming wikilinks automatically?</span><div style="display:flex;gap:6px"><button class="banner-btn primary" data-do="banner:apply-rename">Update Links</button><button class="banner-btn" data-do="banner:clear">Dismiss</button></div></div>`;
+  } else if(state.banner === 'update'){
+    banners += `<div class="banner-strip blue"><span>${ph('sparkle',14,'var(--mac-tint)')} <b>Tolaria 1.4.2 is ready</b> — Signed macOS build verified.</span><div style="display:flex;gap:6px"><button class="banner-btn primary" data-do="toast:Restarting to install 1.4.2…">Restart &amp; Update</button><button class="banner-btn" data-do="banner:clear">Later</button></div></div>`;
+  }
+
+  if(n.fileKind === 'sheet'){ el.innerHTML = banners + renderSheet(n); return; }
+  if(n.fileKind === 'pdf'){ el.innerHTML = banners + renderPdf(n); return; }
+
+  const pinnedBar = `<div class="doc-pinned">
+    <button class="meta-pill ${state.showInsp?'on':''}" data-do="toggle:insp">
+      ${kindBadge(n.kind,14)}<span>${esc(n.kind)}</span><span>·</span><span>${esc(n.status)}</span><span>·</span><span>${esc(n.time)}</span>${n.star?ph('star-fill',12,'var(--mac-gold)'):''}${ph('caret-down',11)}
+    </button>
+    <div style="display:flex;align-items:center;gap:4px">
+      <button class="tb-btn" data-do="star:${n.id}" title="Toggle Favorite">${ph(n.star?'star-fill':'star',15,n.star?'var(--mac-gold)':'var(--mac-sub)')}</button>
+      <button class="tb-btn" data-do="scope:Neighborhood:${n.id}" title="Open Neighborhood">${ph('link',15)}<span class="hide-narrow">Neighborhood</span></button>
+      <button class="tb-btn" data-do="detach:${n.id}" title="Open in New Window">${ph('popout',14)}</button>
+    </div>
+  </div>`;
+
+  if(state.editorMode === 'raw'){
+    const rawMd = `---\ntype: ${n.kind}\nstatus: ${n.status}\nfolder: ${n.folder}\n${n.star?'_favorite: true\n':''}${n.tags.length?`tags: [${n.tags.join(', ')}]\n`:''}---\n\n# ${n.title}\n\n` +
+      n.blocks.map(b => b.t==='h2'?`## ${b.v}`:b.t==='task'?`- [${b.done?'x':' '}] ${b.v}`:b.t==='quote'?`> ${b.v}`:b.t==='callout'?`> [!note] ${b.v}`:b.t==='code'?`\`\`\`${b.lang}\n${b.v}\n\`\`\``:b.v).join('\n\n');
+    el.innerHTML = banners + pinnedBar + `
+      <div class="raw-find">
+        ${ph('search',13,'var(--mac-sub)')}
+        <input placeholder="Find in source (⌘F)…" value="beta">
+        <span style="font-size:11.5px;color:var(--mac-sub)">2 matches</span>
+        <span style="margin-left:auto;font-size:11.5px;color:var(--mac-dim)">UTF-8 · LF · ${rawMd.length} bytes</span>
+      </div>
+      <div class="doc-scroll"><div class="doc-paper"><textarea class="raw-editor" spellcheck="false">${esc(rawMd)}</textarea></div></div>`;
+    return;
+  }
+
+  if(state.editorMode === 'diff'){
+    el.innerHTML = banners + pinnedBar + `<div class="doc-scroll"><div class="doc-paper">
+      <div class="diff-wrap">
+        <div class="diff-hdr"><span>Git Diff · ${esc(n.filename)} vs HEAD</span><span style="color:var(--mac-green)">+3 <span style="color:var(--mac-red)">-1</span></span></div>
+        <div class="diff-ln"><span class="no">1</span><span> </span><span>---</span></div>
+        <div class="diff-ln del"><span class="no">2</span><span>-</span><span>status: Draft</span></div>
+        <div class="diff-ln add"><span class="no">2</span><span>+</span><span>status: ${esc(n.status)}</span></div>
+        <div class="diff-ln"><span class="no">6</span><span> </span><span># ${esc(n.title)}</span></div>
+        <div class="diff-ln add"><span class="no">9</span><span>+</span><span>We’ll walk through the [[launch|launch plan]] together and decide what ships.</span></div>
+        <div class="diff-ln add"><span class="no">12</span><span>+</span><span>- [x] Confirm the room and test builds</span></div>
+      </div>
+    </div></div>`;
+    return;
+  }
+
+  let hiddenByFold = false;
+  const blocksHtml = n.blocks.map((b, i) => {
+    if(b.t === 'h2'){
+      const isFolded = state.folded.has(n.id + ':' + i);
+      hiddenByFold = isFolded;
+      return `<h2 class="doc-h2"><button class="doc-fold" data-do="fold:${i}">${ph(isFolded?'caret-right':'caret-down',13)}</button><span contenteditable="true">${esc(b.v)}</span></h2>`;
+    }
+    if(hiddenByFold) return '';
+    if(b.t === 'task'){
+      return `<div class="doc-task ${b.done?'done':''}">
+        <button class="doc-task-btn" data-do="tick:${i}" aria-pressed="${b.done}">${ph(b.done?'check-circle':'circle',19,'var(--mac-tint)')}</button>
+        <span class="doc-task-txt" contenteditable="true">${renderRichInline(b.v)}</span>
+      </div>`;
+    }
+    if(b.t === 'quote') return `<blockquote class="doc-quote" contenteditable="true">${renderRichInline(b.v)}</blockquote>`;
+    if(b.t === 'callout') return `<div class="doc-callout">${ph('sparkle',16,'var(--mac-tint)')}<div contenteditable="true">${renderRichInline(b.v)}</div></div>`;
+    if(b.t === 'code') return `<div class="doc-code"><div class="doc-code-bar"><span>${esc(b.lang||'text')}</span><button class="st-btn" data-do="toast:Copied code block">${ph('copy',12)}Copy</button></div><pre>${esc(b.v)}</pre></div>`;
+    return `<p class="doc-p" contenteditable="true" data-block="${i}">${renderRichInline(b.v)}</p>`;
+  }).join('');
+
+  const artHtml = n.art ? `<div class="doc-art" data-do="overlay:lightbox">${$(`#art-${n.art}`).innerHTML}<span class="doc-art-cap">Click to inspect · Lightbox</span></div>` : '';
+
+  el.innerHTML = banners + pinnedBar + `<div class="doc-scroll"><article class="doc-paper">
+    <h1 class="doc-h1" contenteditable="true" id="doc-title-edit">${esc(n.title)}</h1>
+    ${artHtml}
+    ${blocksHtml}
+    <div class="slash-hint">
+      <span>Quick insert (<span class="kbd">/</span>):</span>
+      <button class="slash-chip" data-do="insert:task">+ Task</button>
+      <button class="slash-chip" data-do="insert:h2">+ Section</button>
+      <button class="slash-chip" data-do="insert:callout">+ Callout</button>
+      <button class="slash-chip" data-do="insert:code">+ Code</button>
+    </div>
+  </article></div>`;
+}
+
+function renderInspector(){
+  const el = $('#inspector');
+  const n = activeNote();
+  const collapsed = !state.showInsp || !n || state.scope === 'Pulse';
+  el.classList.toggle('collapsed', collapsed);
+  if(collapsed){ el.innerHTML = ''; return; }
+
+  const parent = n.parent ? allNotes().find(x => x.id === n.parent) : null;
+  const backlinks = allNotes().filter(x => x.id !== n.id && (x.blocks||[]).some(b => b.v.includes(`[[${n.id}`)));
+  const headings = (n.blocks||[]).filter(b => b.t === 'h2');
+
+  el.innerHTML = `
+    <div class="insp-head">
+      <span>Properties</span>
+      <button class="side-mini" data-do="toggle:insp" title="Close Inspector (⇧⌘I)">${ph('x',13)}</button>
+    </div>
+    <div class="insp-scroll">
+      <div class="insp-sec">Overview</div>
+      <div class="insp-card">
+        <div class="insp-row"><span class="ik">${kindBadge(n.kind,14)}Type</span>
+          <select data-prop="kind">${Object.keys(KINDS).map(k=>`<option ${n.kind===k?'selected':''}>${k}</option>`).join('')}</select>
+        </div>
+        <div class="insp-row"><span class="ik">${ph('circle',14,'var(--mac-gold)')}Status</span>
+          <select data-prop="status">${['Draft','Planned','In progress','Done'].map(s=>`<option ${n.status===s?'selected':''}>${s}</option>`).join('')}</select>
+        </div>
+        <div class="insp-row"><span class="ik">${ph('folder',14,'var(--mac-tint)')}Folder</span>
+          <select data-prop="folder">${['Work','Travel','Writing','Library','Assets'].map(f=>`<option ${n.folder===f?'selected':''}>${f}</option>`).join('')}</select>
+        </div>
+        <div class="insp-row"><span class="ik">${ph('note',14,'var(--mac-sub)')}File</span>
+          <input data-prop="filename" value="${esc(n.filename)}" aria-label="Filename">
+        </div>
+      </div>
+
+      <div class="insp-sec">Relationships · Belongs to</div>
+      <div class="insp-card">
+        ${parent ? `<div class="insp-row">
+          <button style="flex:1;justify-content:flex-start;min-width:0" data-do="open:${parent.id}">${kindBadge(parent.kind,14)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${esc(parent.title)}</span></button>
+          <button class="side-mini" data-do="unlink" title="Unlink">${ph('x',12)}</button>
+        </div>` : ''}
+        <button class="insp-link-btn" style="color:var(--mac-tint);font-weight:600" data-do="relink">${ph('plus',14,'var(--mac-tint)')}<span>${parent?'Add another relationship':'Link to a note…'}</span></button>
+      </div>
+
+      <div class="insp-sec">Suggested Properties</div>
+      <div class="insp-card">
+        <div class="insp-row"><span class="ik">${ph('cal',14,'var(--mac-dim)')}Date</span><span class="iv" style="color:${n.date?'var(--mac-ink)':'var(--mac-dim)'}">${esc(n.date || 'Add date')}</span></div>
+        <div class="insp-row"><span class="ik">${ph('link',14,'var(--mac-dim)')}URL</span><span class="iv" style="color:${n.url?'var(--mac-tint)':'var(--mac-dim)'}">${esc(n.url ? n.url.replace('https://','') : 'Add URL')}</span></div>
+        <div class="insp-row"><span class="ik">${ph('tag',14,'var(--mac-dim)')}Tags</span><span class="iv">${n.tags.length ? n.tags.map(t=>'#'+t).join(' ') : 'Add tags'}</span></div>
+      </div>
+
+      <div class="insp-sec">Backlinks · ${backlinks.length}</div>
+      <div class="insp-card">
+        ${backlinks.length ? backlinks.map(b => `<button class="insp-link-btn" data-do="open:${b.id}">${kindBadge(b.kind,14)}<span style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.title)}</span>${ph('caret-right',12,'var(--mac-dim)')}</button>`).join('')
+          : `<div class="insp-row" style="color:var(--mac-dim)">No incoming backlinks yet</div>`}
+        <button class="insp-link-btn" style="color:var(--mac-tint);font-weight:600" data-do="scope:Neighborhood:${n.id}">${ph('link',14,'var(--mac-tint)')}<span>Explore Neighborhood</span></button>
+      </div>
+
+      ${headings.length ? `<div class="insp-sec">Outline</div><div class="insp-card">
+        ${headings.map(h=>`<div class="insp-row" style="color:var(--mac-sub)">${ph('list',13,'var(--mac-dim)')}<span style="flex:1">${esc(h.v)}</span></div>`).join('')}
+      </div>` : ''}
+
+      <div class="insp-sec">Git History · ${(n.commits||[]).length}</div>
+      <div class="insp-card">
+        ${(n.commits||[]).length ? n.commits.map(c=>`<button class="insp-link-btn" data-do="mode:diff">${ph('git',14,'var(--mac-tint)')}<span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.msg)}</b><small style="color:var(--mac-dim);font-size:10.5px">${esc(c.hash)} · ${esc(c.time)}</small></span></button>`).join('')
+          : `<div class="insp-row" style="color:var(--mac-dim)">No commits for this file yet</div>`}
+      </div>
+    </div>`;
+}
+
+function renderAi(){
+  const el = $('#aipane');
+  el.classList.toggle('collapsed', !state.showAi);
+  if(!state.showAi){ el.innerHTML = ''; return; }
+  const n = activeNote();
+  el.innerHTML = `
+    <div class="ai-head">
+      <div style="display:flex;align-items:center;gap:7px;min-width:0">
+        ${ph('sparkle',15,'var(--mac-violet)')}
+        <b style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">AI Workspace</b>
+      </div>
+      <div style="display:flex;gap:3px">
+        <button class="pill-sm" data-do="ai:perm" title="Toggle Permission Mode">${esc(state.aiPerm)}</button>
+        <button class="side-mini" data-do="toggle:ai">${ph('x',13)}</button>
+      </div>
+    </div>
+    <div style="padding:7px 12px;border-bottom:1px solid var(--mac-hair-soft);display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--mac-sub)">
+      <button class="st-btn" data-do="ai:model">${esc(state.aiModel)} ${ph('caret-down',10)}</button>
+      ${n ? `<span class="chip-tag">Context: [[${esc(n.title)}]]</span>` : ''}
+    </div>
+    <div class="ai-msgs" id="ai-msgs">
+      ${state.aiMsgs.map((m,i) => `<div class="ai-bubble ${m.role}">
+        <div>${esc(m.text)}</div>
+        ${m.action ? `<div class="ai-action-card">
+          <div style="display:flex;align-items:center;gap:6px;font-weight:650;font-size:12px">${ph('note',13,'var(--mac-tint)')}${esc(m.action.title)}</div>
+          <div style="display:flex;gap:6px">
+            <button class="banner-btn primary" data-do="ai:apply:${i}" ${m.action.applied?'disabled':''}>${m.action.applied?'Applied ✓':'Apply Edit'}</button>
+            <button class="banner-btn" data-do="mode:diff">Preview Diff</button>
+          </div>
+        </div>` : ''}
+      </div>`).join('')}
+    </div>
+    <form class="ai-input-wrap" id="ai-form">
+      <div class="ai-input-row">
+        <input id="ai-in" placeholder="Ask about [[note]] or vault…" autocomplete="off">
+        <button type="submit" class="tb-btn primary">Send</button>
+      </div>
+    </form>`;
+}
+
+function renderStatusBar(){
+  const v = activeVault();
+  const modCount = allNotes().filter(n => n.modified).length;
+  $('#statusbar').innerHTML = `
+    <div class="st-group">
+      <button class="st-btn" data-do="overlay:vaultpop">${ph('folder',12,'var(--mac-tint)')}<b>${esc(v.name)}</b></button>
+      <span class="hide-narrow" style="opacity:.45">·</span>
+      <span class="hide-narrow">${allNotes().length} notes</span>
+      <button class="st-btn ok" data-do="overlay:commit">${ph('cloud-check',13,'var(--mac-green)')}${esc(v.synced)}</button>
+      <button class="st-btn warn" data-do="overlay:conflict" title="Demo Conflict Resolver Modal">${ph('warning',12,'var(--mac-gold)')}Conflict Demo</button>
+    </div>
+    <div class="st-group">
+      <button class="st-btn" data-do="scope:Changes">${ph('git',12,'var(--mac-gold)')}${modCount} pending</button>
+      <button class="st-btn hide-narrow" data-do="scope:Pulse">${ph('pulse',12)}Pulse</button>
+      <button class="st-btn hide-narrow" data-do="overlay:mcp">${ph('plug',12,'var(--mac-green)')}MCP</button>
+      <button class="st-btn" data-do="banner:cycle" title="Preview Rename / Update Banners">Banners</button>
+      <button class="st-btn" data-do="overlay:tour" style="color:var(--mac-tint);font-weight:650">Spotlight Tour</button>
+      <button class="st-btn" data-do="toggle:dark" title="Toggle Dark Mode">${ph(state.dark?'sun':'moon',13)}</button>
+    </div>`;
+}
+
+function renderDetached(){
+  const layer = $('#detached-layer');
+  if(!state.detachedId){ layer.innerHTML = ''; return; }
+  const n = allNotes().find(x => x.id === state.detachedId);
+  if(!n){ layer.innerHTML = ''; return; }
+  layer.innerHTML = `<div class="detached-win">
+    <div class="mac-titlebar" style="height:38px;padding:0 10px">
+      <div class="traffic"><button class="dot-win r" data-do="detach:close" title="Close Window"></button><span class="dot-win y"></span><span class="dot-win g"></span></div>
+      <div class="crumb"><b>${esc(n.filename)}</b></div>
+      <button class="side-mini" data-do="detach:close">${ph('x',12)}</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:16px 18px">
+      <div style="font-size:11.5px;color:var(--mac-sub);margin-bottom:6px">${kindBadge(n.kind,13)} ${esc(n.kind)} · ${esc(n.status)} · Standalone Window</div>
+      <h2 style="margin:0 0 10px;font-family:var(--display);font-size:20px">${esc(n.title)}</h2>
+      ${n.blocks.slice(0,5).map(b=>`<p style="margin:0 0 8px;font-size:13.5px;line-height:1.52;color:var(--mac-ink)">${esc(b.v.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g,'$1'))}</p>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderOverlays(){
+  const layer = $('#overlay-layer');
+  const ov = state.overlay;
+  if(!ov){ layer.innerHTML = ''; return; }
+
+  // 1. Things-Inspired Floating Quick Find (⌘O)
+  if(ov === 'quickfind'){
+    const q = state.qfQuery.trim().toLowerCase();
+    const matches = allNotes().filter(n => !n.archived && (!q || (n.title+' '+noteSnippet(n)+' '+n.kind+' '+n.folder).toLowerCase().includes(q)));
+    layer.innerHTML = `<div class="overlay-backdrop" data-do="overlay:close">
+      <div class="float-card" data-stop="1">
+        <div class="qf-bar">
+          <div class="qf-input-pill">
+            ${ph('search',16,'var(--mac-sub)')}
+            <input id="qf-in" value="${esc(state.qfQuery)}" placeholder="Quick Find notes, files, or jump to a collection…" autocomplete="off">
+          </div>
+          <button class="qf-x" data-do="overlay:close" aria-label="Close Quick Find">${ph('x',15)}</button>
+        </div>
+        <div class="qf-scopes">
+          ${[['Inbox','tray'],['All Notes','files'],['Archive','archive'],['Pulse','pulse']].map(([sc,ic])=>`
+            <button class="qf-scope ${state.scope===sc?'active':''}" data-do="qf-scope:${sc}">
+              ${ph(ic,13,state.scope===sc?'var(--mac-tint)':'var(--mac-sub)')}${sc}${state.scope===sc?ph('check',12,'var(--mac-tint)'):''}
+            </button>`).join('')}
+        </div>
+        <div class="qf-list">
+          ${matches.length ? `
+            <div class="qf-sec">${q ? `Matches · ${matches.length}` : 'Recent'}</div>
+            ${matches.slice(0,7).map((n,i)=>`
+              <button class="qf-row ${i===state.qfSel?'sel':''}" data-do="qf-open:${n.id}">
+                ${kindBadge(n.kind,16)}
+                <span class="qt"><b>${esc(n.title)}</b><small>${esc(n.folder)}/${esc(n.filename)} · ${esc(n.status)}</small></span>
+                ${n.star?ph('star-fill',12,'var(--mac-gold)'):''}
+                ${i===state.qfSel?'<span class="kbd">↵</span>':''}
+              </button>`).join('')}
+          ` : `<div class="tolaria-empty" style="padding:26px 16px">
+            <div class="tolaria-emblem">${ph('search',22)}</div>
+            <h3>No results for “${esc(state.qfQuery)}”</h3>
+            <button class="cta-pill" data-do="qf-create">${ph('plus',14,'#fff')}Create note “${esc(state.qfQuery)}”</button>
+          </div>`}
+        </div>
+        <div class="qf-hint">Quickly switch collections, jump to notes &amp; sheets, or press <span class="kbd">⌘K</span> for commands</div>
+      </div>
+    </div>`;
+    const inp = $('#qf-in');
+    if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    return;
+  }
+
+  // 2. Things-Inspired Dark Frosted Compose Popover
+  if(ov === 'createpop'){
+    layer.innerHTML = `<div class="overlay-backdrop clear" data-do="overlay:close">
+      <div class="dark-pop" data-stop="1">
+        ${state.createSub ? `
+          <button class="dp-row" data-do="create-sub:0" style="padding:7px 10px;align-items:center">${ph('arrow-left',14,'rgba(255,255,255,.75)')}<b>New From Type</b></button>
+          <div class="dp-div"></div>
+          ${['Meeting','Place','Essay','Idea','Book','Project'].map(k=>`
+            <button class="dp-row" data-do="new:type:${k}" style="align-items:center">
+              ${kindBadge(k,16)}<div><b>New ${k}</b><small>Applies ${k} template &amp; default properties</small></div>
+            </button>`).join('')}
+        ` : `
+          <button class="dp-row" data-do="new:note">${ph('plus',17,'#fff')}<div><b>New Note</b><small>Capture straight into Inbox · ⌘N</small></div></button>
+          <button class="dp-row" data-do="create-sub:1">${ph('cube',17,'#6fb4ff')}<div><b>New From Type…</b><small>Meeting, Project, Place, Essay, Book</small></div></button>
+          <button class="dp-row" data-do="new:sheet">${ph('table',17,'#4ae0ad')}<div><b>New Spreadsheet</b><small>Tabular .sheet with formulas &amp; wikilinks</small></div></button>
+          <div class="dp-div"></div>
+          <button class="dp-row" data-do="overlay:newview">${ph('funnel',17,'#5eead4')}<div><b>New Saved View</b><small>Filter notes by rules, dates &amp; types</small></div></button>
+          <button class="dp-row" data-do="toast:Created new folder in Personal">${ph('folder',17,'#fbbf24')}<div><b>New Folder</b><small>Group files directly on disk · ⇧⌘N</small></div></button>
+        `}
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 3. Vault Switcher Popover
+  if(ov === 'vaultpop'){
+    layer.innerHTML = `<div class="overlay-backdrop clear" data-do="overlay:close">
+      <div class="vault-pop" data-stop="1">
+        <div class="qf-sec" style="padding:4px 8px">Workspaces</div>
+        ${VAULTS.map((v,i)=>`
+          <button class="vp-row" data-do="switch-vault:${i}">
+            ${ph('folder-open',16,i===state.vaultIdx?'var(--mac-tint)':'var(--mac-sub)')}
+            <span style="flex:1;min-width:0"><b style="display:block">${esc(v.name)}</b><small style="color:var(--mac-dim);font-size:11px">${esc(v.synced)}</small></span>
+            ${i===state.vaultIdx?ph('check',14,'var(--mac-tint)'):''}
+          </button>`).join('')}
+        <div style="height:1px;background:var(--mac-hair-soft);margin:6px 4px"></div>
+        <button class="vp-row" data-do="overlay:commit">${ph('git',15,'var(--mac-tint)')}<span>Commit &amp; Sync…</span></button>
+        <button class="vp-row" data-do="toast:Clone Git Repository modal opened">${ph('cloud-check',15,'var(--mac-green)')}<span>Clone Git Repository…</span></button>
+        <button class="vp-row" data-do="overlay:vaultmissing">${ph('warning',15,'var(--mac-gold)')}<span>Preview Vault-Missing Recovery</span></button>
+        <button class="vp-row" data-do="overlay:settings:workspaces">${ph('gear',15,'var(--mac-sub)')}<span>Manage Workspaces…</span></button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 4. Command Palette + Ask AI Mode (⌘K)
+  if(ov === 'commands'){
+    const cmds = [
+      {label:'Quick Find Notes & Files', kbd:'⌘O', icon:'search', act:'overlay:quickfind'},
+      {label:'Ask AI Workspace about current note', kbd:'⌘J', icon:'sparkle', act:'cmd:ai'},
+      {label:'Toggle Properties & Graph Inspector', kbd:'⇧⌘I', icon:'info', act:'toggle:insp'},
+      {label:'Toggle Raw Markdown Source', kbd:'⌘\\', icon:'code', act:'toggle:raw'},
+      {label:'Open Full-Text Vault Search', kbd:'⇧⌘F', icon:'search', act:'overlay:search'},
+      {label:'Commit & Push Changes…', kbd:'⇧⌘G', icon:'git', act:'overlay:commit'},
+      {label:'Open Pulse Activity Feed', kbd:'', icon:'pulse', act:'scope:Pulse'},
+      {label:'Open Note in Detached Window', kbd:'', icon:'popout', act:'detach:current'},
+      {label:'Configure MCP Server (Claude / Cursor)', kbd:'', icon:'plug', act:'overlay:mcp'},
+      {label:'Open macOS Settings', kbd:'⌘,', icon:'gear', act:'overlay:settings'},
+    ].filter(c => !state.cmdQuery.trim() || c.label.toLowerCase().includes(state.cmdQuery.toLowerCase()));
+    layer.innerHTML = `<div class="overlay-backdrop" data-do="overlay:close">
+      <div class="float-card" data-stop="1">
+        <div class="qf-bar">
+          <div class="qf-input-pill">
+            ${ph(state.cmdMode==='ai'?'sparkle':'command',15,state.cmdMode==='ai'?'var(--mac-violet)':'var(--mac-sub)')}
+            <input id="cmd-in" value="${esc(state.cmdQuery)}" placeholder="${state.cmdMode==='ai'?'Ask AI about your vault…':'Type a command or switch to Ask AI…'}" autocomplete="off">
+          </div>
+          <div class="seg">
+            <button class="${state.cmdMode==='commands'?'active':''}" data-do="cmdmode:commands">Commands</button>
+            <button class="${state.cmdMode==='ai'?'active':''}" data-do="cmdmode:ai">Ask AI</button>
+          </div>
+        </div>
+        <div class="qf-list">
+          ${state.cmdMode === 'ai' ? `<div style="padding:12px">
+            <p style="margin:0 0 10px;color:var(--mac-sub);font-size:12.5px">Hand off straight to <b>AI Workspace (${esc(state.aiModel)})</b> with <b>${esc(activeNote()?.title || 'vault')}</b> attached as context.</p>
+            <button class="cta-pill" data-do="cmd:launch-ai">${ph('sparkle',14,'#fff')}Open in AI Workspace</button>
+          </div>` : cmds.map((c,i)=>`
+            <button class="qf-row ${i===0?'sel':''}" data-do="cmdrun:${c.act}">
+              ${ph(c.icon,15,'var(--mac-tint)')}
+              <span class="qt"><b>${esc(c.label)}</b></span>
+              ${c.kbd?`<span class="kbd">${esc(c.kbd)}</span>`:''}
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+    const inp = $('#cmd-in');
+    if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    return;
+  }
+
+  // 5. Full-Text Vault Search (⇧⌘F)
+  if(ov === 'search'){
+    const q = state.searchQuery.trim().toLowerCase();
+    const hits = allNotes().filter(n => !q || (n.title+' '+noteSnippet(n)).toLowerCase().includes(q));
+    layer.innerHTML = `<div class="overlay-backdrop" data-do="overlay:close">
+      <div class="float-card" data-stop="1">
+        <div class="qf-bar">
+          <div class="qf-input-pill">
+            ${ph('search',15,'var(--mac-tint)')}
+            <input id="search-in" value="${esc(state.searchQuery)}" placeholder="Search full text across all Markdown notes…">
+          </div>
+          <button class="qf-x" data-do="overlay:close">${ph('x',15)}</button>
+        </div>
+        <div class="qf-list">
+          <div class="qf-sec">Full-Text Matches · ${hits.length}</div>
+          ${hits.map(n=>`<button class="qf-row" data-do="qf-open:${n.id}">
+            ${kindBadge(n.kind,15)}
+            <span class="qt"><b>${esc(n.title)}</b><small>${esc(noteSnippet(n).slice(0,105))}</small></span>
+            <span class="chip-tag">${esc(n.folder)}</span>
+          </button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+    const inp = $('#search-in');
+    if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    return;
+  }
+
+  // 6. Things-Inspired macOS Spotlight Welcome Tour
+  if(ov === 'tour'){
+    const steps = [
+      {title:'Welcome to Tolaria for macOS', body:'Local-first Markdown notes crafted like a first-class Mac app — with Types, Saved Views, Git sync, and an optional AI Workspace.', cta:'Let’s Go!', halo:null, card:'left:50%;top:50%;transform:translate(-50%,-50%)'},
+      {title:'Keep your mind clear', body:'Capture thoughts in Inbox with ⌘N before worrying about folders or categories. Organize when you’re ready.', cta:'Continue', halo:'left:6px;top:52px;width:204px;height:158px', card:'left:226px;top:68px'},
+      {title:'Structure without lock-in', body:'Favorites, Saved Views, Types, and Folders all live over ordinary Markdown files on your Mac — no proprietary database.', cta:'Continue', halo:'left:6px;top:216px;width:204px;height:286px', card:'left:226px;top:236px'},
+      {title:'Instant Quick Find & Compose', body:'Press ⌘O anywhere to float Quick Find above your work, or click New ▾ to lift the dark frosted creation menu.', cta:'Start Writing', halo:'right:96px;top:6px;width:254px;height:34px', card:'right:48px;top:56px'},
+    ];
+    const s = steps[state.tourStep];
+    layer.innerHTML = `${s.halo ? `<div class="tour-halo" style="${s.halo}"></div>` : `<div class="overlay-backdrop center" data-do="overlay:close"></div>`}
+      <div class="tour-card" style="${s.card}">
+        ${state.tourStep===0 ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="width:36px;height:36px;border-radius:10px;background:var(--mac-tint);color:#fff;display:grid;place-items:center">${ph('files',20,'#fff')}</span>
+          <b style="font-family:var(--display);font-size:22px;letter-spacing:-.5px">Tolaria</b>
+        </div>` : ''}
+        <h3>${esc(s.title)}</h3>
+        <p>${esc(s.body)}</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div class="tour-dots">${steps.map((_,i)=>`<i class="${i===state.tourStep?'on':''}"></i>`).join('')}</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="st-btn" data-do="overlay:close">Skip</button>
+            <button class="cta-pill" data-do="tour:next">${esc(s.cta)}</button>
+          </div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // 7. Native macOS Settings Window (All 8 Real Desktop Sections!)
+  if(ov === 'settings'){
+    const secs = [
+      {id:'appearance', label:'Appearance', icon:'sun', bg:'#0867e9'},
+      {id:'workspaces', label:'Workspaces', icon:'folder-open', bg:'#109369'},
+      {id:'content',    label:'Vault Content', icon:'files', bg:'#8c52d6'},
+      {id:'workflow',   label:'Workflow', icon:'check-circle', bg:'#d68306'},
+      {id:'sync',       label:'Sync & Updates', icon:'cloud-check', bg:'#0c97a8'},
+      {id:'autogit',    label:'AutoGit & Git', icon:'git', bg:'#e05a4d'},
+      {id:'ai',         label:'AI & MCP', icon:'sparkle', bg:'#7c3aed'},
+      {id:'privacy',    label:'Privacy', icon:'shield', bg:'#475569'},
+    ];
+    const sw = (key, title, desc) => `<div class="s-row">
+      <div><b>${esc(title)}</b><small>${esc(desc)}</small></div>
+      <button class="toggle ${state.settings[key]?'on':''}" data-do="set-toggle:${key}" aria-pressed="${state.settings[key]}"></button>
+    </div>`;
+    const paneMap = {
+      appearance: `<h3 style="margin:0 0 12px">Appearance</h3>
+        <div class="s-group">
+          <div class="s-row"><div><b>Theme</b><small>Follow macOS appearance or pin Light/Dark</small></div><button class="cta-pill sec" data-do="toggle:dark">${state.dark?'Dark':'Light'}</button></div>
+          <div class="s-row"><div><b>Default note width</b><small>Readable prose column or full width</small></div><span class="chip-tag">${esc(state.settings.noteWidth)}</span></div>
+          <div class="s-row"><div><b>Language</b><small>21 localized catalogs supported</small></div><span class="chip-tag">${esc(state.settings.lang)}</span></div>
+        </div>
+        <div class="s-group"><div class="s-row"><div><b>Welcome Spotlight Tour</b><small>Replay the 4-step macOS guided tour</small></div><button class="cta-pill sec" data-do="overlay:tour">Replay Tour</button></div></div>`,
+      workspaces: `<h3 style="margin:0 0 12px">Workspaces</h3>
+        <div class="s-group">${VAULTS.map((v,i)=>`<div class="s-row"><div><b>${esc(v.name)}</b><small>${esc(v.path)}</small></div><span class="chip-tag">${i===0?'Default':'Secondary'}</span></div>`).join('')}</div>`,
+      content: `<h3 style="margin:0 0 12px">Vault Content</h3>
+        <div class="s-group">
+          ${sw('autoRename','Auto-rename untitled notes from first H1','Keeps filenames aligned with your document heading')}
+          ${sw('hideIgnored','Hide .gitignore files','Excludes ignored paths from All Notes and Quick Find')}
+        </div>`,
+      workflow: `<h3 style="margin:0 0 12px">Workflow</h3>
+        <div class="s-group">${sw('explicitOrg','Explicit Inbox organization','Keep newly captured notes in Inbox until explicitly organized')}</div>`,
+      sync: `<h3 style="margin:0 0 12px">Sync &amp; Updates</h3>
+        <div class="s-group">
+          <div class="s-row"><div><b>Release channel</b><small>Stable releases or early Alpha builds</small></div><span class="chip-tag">${esc(state.settings.channel)}</span></div>
+          <div class="s-row"><div><b>Background pull interval</b><small>Check remote Git branches automatically</small></div><span class="chip-tag">Every 2 min</span></div>
+        </div>`,
+      autogit: `<h3 style="margin:0 0 12px">AutoGit &amp; Git</h3>
+        <div class="s-group">
+          ${sw('autogit','Enable AutoGit commits','Automatically checkpoint notes after idle periods')}
+          ${sw('aiCommit','AI commit messages','Generate concise commit summaries for checkpoints')}
+        </div>`,
+      ai: `<h3 style="margin:0 0 12px">AI Agents &amp; MCP</h3>
+        <div class="s-group">
+          ${sw('aiEnabled','Enable AI Workspace','Show the dockable AI companion & Command Palette AI mode')}
+          <div class="s-row"><div><b>MCP Server Integration</b><small>Connect Claude Desktop, Cursor, or OpenCode to this vault</small></div><button class="cta-pill sec" data-do="overlay:mcp">Configure MCP…</button></div>
+        </div>`,
+      privacy: `<h3 style="margin:0 0 12px">Privacy</h3>
+        <div class="s-group">
+          ${sw('crashReports','Crash diagnostics','Send anonymized stack traces without note content')}
+          ${sw('analytics','Anonymous product analytics','Help measure feature adoption with zero note PII')}
+        </div>`,
+    };
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="modal-sheet" data-stop="1">
+        <div class="modal-hdr"><h2>Settings</h2><button class="qf-x" style="width:28px;height:28px" data-do="overlay:close">${ph('x',13)}</button></div>
+        <div class="settings-split">
+          <nav class="settings-nav">
+            ${secs.map(s=>`<button class="nav-row ${state.settingsTab===s.id?'active':''}" data-do="set-tab:${s.id}">
+              <span class="s-badge" style="background:${s.bg}">${ph(s.icon,13,'#fff')}</span><span class="lbl">${esc(s.label)}</span>
+            </button>`).join('')}
+          </nav>
+          <div class="settings-pane">${paneMap[state.settingsTab]}</div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 8. Commit & Push Dialog
+  if(ov === 'commit'){
+    const mod = allNotes().filter(n => n.modified);
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="modal-sheet narrow" data-stop="1">
+        <div class="modal-hdr"><h2>Commit &amp; Push</h2><button class="qf-x" style="width:28px;height:28px" data-do="overlay:close">${ph('x',13)}</button></div>
+        <div class="modal-body">
+          <div style="font-size:12.5px;color:var(--mac-sub);margin-bottom:10px">${mod.length} modified file(s) in <b>${esc(activeVault().git)}</b></div>
+          <textarea id="commit-msg" style="width:100%;height:78px;padding:10px;border-radius:11px;border:1px solid var(--mac-hair);background:var(--mac-bg);resize:none;outline:none;font-size:13px">chore: refine launch meeting checklist and Q1 budget</textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+            <button class="st-btn" data-do="toast:Generated AI commit message ✨">${ph('sparkle',13,'var(--mac-violet)')}Generate with AI</button>
+            <span style="font-size:11.5px;color:var(--mac-dim)">Branch: main</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="cta-pill sec" data-do="overlay:close">Cancel</button>
+          <button class="cta-pill" data-do="commit:run">${ph('cloud-check',14,'#fff')}Commit &amp; Push</button>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 9. Git Conflict Resolver Modal
+  if(ov === 'conflict'){
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="modal-sheet" data-stop="1">
+        <div class="modal-hdr"><h2>Resolve Sync Conflict · Launch meeting.md</h2><button class="qf-x" style="width:28px;height:28px" data-do="overlay:close">${ph('x',13)}</button></div>
+        <div class="modal-body">
+          <p style="margin:0 0 10px;font-size:13px;color:var(--mac-sub)">Both this Mac and iPhone edited <b>Work/Launch meeting.md</b> while offline. Choose which version to keep — nothing is overwritten until you commit.</p>
+          <div class="conflict-grid">
+            <div class="conflict-card ${state.conflictPick==='local'?'picked':''}" data-do="conf:local">
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>This Mac (Local)</b><span class="chip-tag">9:32 AM</span></div>
+              <div style="font-family:var(--mono);font-size:11.5px;color:var(--mac-sub)">- [x] Confirm the room<br>- [ ] Invite design team to review Quick Find</div>
+            </div>
+            <div class="conflict-card ${state.conflictPick==='remote'?'picked':''}" data-do="conf:remote">
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>Remote (iPhone)</b><span class="chip-tag">9:34 AM</span></div>
+              <div style="font-family:var(--mono);font-size:11.5px;color:var(--mac-sub)">- [x] Confirm the room<br>- [ ] Verify offline capture on airplane mode</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="pill-sm ${state.conflictPick==='local'?'active':''}" data-do="conf:local">Keep Local</button>
+            <button class="pill-sm ${state.conflictPick==='remote'?'active':''}" data-do="conf:remote">Keep Remote</button>
+            <button class="pill-sm ${state.conflictPick==='both'?'active':''}" data-do="conf:both">Keep Both (Safest)</button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="cta-pill sec" data-do="overlay:close">Review Later</button>
+          <button class="cta-pill" data-do="conf:apply">Apply &amp; Commit Resolution</button>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 10. Share Dialog
+  if(ov === 'share'){
+    const n = activeNote();
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="modal-sheet narrow" data-stop="1">
+        <div class="modal-hdr"><h2>Share “${esc(n?.title || 'Note')}”</h2><button class="qf-x" style="width:28px;height:28px" data-do="overlay:close">${ph('x',13)}</button></div>
+        <div class="modal-body">
+          <div style="display:flex;gap:8px;margin-bottom:14px">
+            <input style="flex:1;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--mac-hair);background:var(--mac-bg)" placeholder="Invite collaborator by email…">
+            <button class="cta-pill" data-do="toast:Invitation sent">Invite</button>
+          </div>
+          <div class="s-group">
+            <div class="s-row"><div><b>Mia Rossi</b><small>mia@refactoring.fm</small></div><span class="chip-tag">Editor</span></div>
+            <div class="s-row"><div><b>Design Team Link</b><small>Anyone with link</small></div><span class="chip-tag">Viewer</span></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="cta-pill sec" data-do="toast:Copied share link">${ph('copy',13)}Copy Link</button>
+          <button class="cta-pill" data-do="overlay:close">Done</button>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 11. MCP Setup Dialog
+  if(ov === 'mcp'){
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="modal-sheet narrow" data-stop="1">
+        <div class="modal-hdr"><h2>MCP Server Setup</h2><button class="qf-x" style="width:28px;height:28px" data-do="overlay:close">${ph('x',13)}</button></div>
+        <div class="modal-body">
+          <p style="margin:0 0 12px;font-size:13px;color:var(--mac-sub)">Expose your local Tolaria vault safely to Claude Desktop, Cursor, or OpenCode via Model Context Protocol.</p>
+          <div class="s-group">
+            <div class="s-row"><div><b>Claude Desktop</b><small>Connected · Read &amp; Write vault tools</small></div><span class="chip-tag" style="color:var(--mac-green)">Connected</span></div>
+            <div class="s-row"><div><b>Cursor / OpenCode</b><small>One-click config install</small></div><button class="banner-btn primary" data-do="toast:Installed MCP config">Connect</button></div>
+          </div>
+          <div class="doc-code" style="margin:0"><div class="doc-code-bar"><span>mcp.json</span><button class="st-btn" data-do="toast:Copied MCP JSON">Copy</button></div><pre>{"mcpServers":{"tolaria":{"command":"tolaria-mcp","args":["--vault","Personal"]}}}</pre></div>
+        </div>
+        <div class="modal-foot"><button class="cta-pill" data-do="overlay:close">Done</button></div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 12. Saved View Filter Builder Dialog
+  if(ov === 'newview'){
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="modal-sheet narrow" data-stop="1">
+        <div class="modal-hdr"><h2>New Saved View</h2><button class="qf-x" style="width:28px;height:28px" data-do="overlay:close">${ph('x',13)}</button></div>
+        <div class="modal-body">
+          <div style="margin-bottom:12px"><label style="font-size:11.5px;font-weight:700;color:var(--mac-sub);display:block;margin-bottom:4px">View Name</label>
+          <input id="nv-name" value="Active Work" style="width:100%;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--mac-hair);background:var(--mac-bg)"></div>
+          <div style="padding:12px;border-radius:12px;background:var(--mac-group);display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+            <div style="font-weight:700;color:var(--mac-sub)">Match <span class="chip-tag" style="color:var(--mac-tint)">ALL</span> of these rules:</div>
+            <div style="display:flex;gap:6px"><span class="chip-tag">Folder</span><span class="chip-tag">is</span><span class="chip-tag">Work</span></div>
+            <div style="display:flex;gap:6px"><span class="chip-tag">Status</span><span class="chip-tag">is not</span><span class="chip-tag">Done</span></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="cta-pill sec" data-do="overlay:close">Cancel</button>
+          <button class="cta-pill" data-do="save-view">Create View</button>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 13. Vault Missing Recovery Card
+  if(ov === 'vaultmissing'){
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close">
+      <div class="float-card" style="max-width:440px;padding:24px" data-stop="1">
+        <div class="tolaria-empty" style="padding:6px 0">
+          <div class="tolaria-emblem amber">${ph('warning',26)}</div>
+          <h3>Vault folder couldn’t be found</h3>
+          <p><code style="font-size:11.5px">~/Documents/Tolaria/Personal</code> was moved or unmounted. Your files are safe — point Tolaria to the new folder or start a fresh workspace.</p>
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;justify-content:center">
+            <button class="cta-pill" data-do="overlay:close">Locate Folder…</button>
+            <button class="cta-pill sec" data-do="overlay:close">Switch Vault</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // 14. Image Lightbox
+  if(ov === 'lightbox'){
+    const n = activeNote();
+    layer.innerHTML = `<div class="overlay-backdrop center" data-do="overlay:close" style="background:rgba(10,12,16,.78)">
+      <div style="width:min(680px,94%);border-radius:18px;overflow:hidden;background:#111;box-shadow:0 28px 80px rgba(0,0,0,.6);position:relative" data-stop="1">
+        <button class="qf-x" data-do="overlay:close" style="position:absolute;top:12px;right:12px;background:rgba(24,26,32,.8);color:#fff;border-color:rgba(255,255,255,.2)">${ph('x',15,'#fff')}</button>
+        <div style="width:100%;height:380px">${n?.art ? $(`#art-${n.art}`).innerHTML : ''}</div>
+        <div style="padding:10px 16px;color:#e5e7eb;font-size:12.5px;display:flex;justify-content:space-between"><span>${esc(n?.title)} · Local vault image</span><span>Esc to close</span></div>
+      </div>
+    </div>`;
+  }
+}
+
+function render(){
+  root.classList.toggle('dark', state.dark);
+  renderTitlebar();
+  renderSidebar();
+  renderNoteList();
+  renderMain();
+  renderInspector();
+  renderAi();
+  renderStatusBar();
+  renderOverlays();
+  renderDetached();
+}
+
+// Event Delegation
+root.addEventListener('click', e => {
+  const stop = e.target.closest('[data-stop]');
+  const btn = e.target.closest('[data-do]');
+  if(!btn){ return; }
+  const act = btn.dataset.do;
+  if(act === 'overlay:close'){
+    if(stop && btn.classList.contains('overlay-backdrop')) return;
+    state.overlay = null; state.createSub = false; render(); return;
+  }
+  e.stopPropagation();
+
+  if(act === 'toggle:side'){ state.showSide = !state.showSide; render(); }
+  else if(act === 'toggle:list'){ state.showList = !state.showList; render(); }
+  else if(act === 'toggle:insp'){ state.showInsp = !state.showInsp; if(state.showInsp && root.clientWidth < 1480) state.showAi = false; render(); }
+  else if(act === 'toggle:ai'){ state.showAi = !state.showAi; if(state.showAi && root.clientWidth < 1480) state.showInsp = false; render(); }
+  else if(act === 'toggle:dark'){ state.dark = !state.dark; render(); }
+  else if(act === 'toggle:bulk'){ state.bulkMode = !state.bulkMode; state.selectedIds.clear(); render(); }
+  else if(act === 'toggle:raw'){ state.editorMode = state.editorMode==='raw'?'rich':'raw'; state.overlay=null; render(); }
+  else if(act.startsWith('mode:')){ state.editorMode = act.slice(5); render(); }
+  else if(act === 'hist:back' && state.histPos > 0){ state.histPos--; openNote(state.history[state.histPos], false); }
+  else if(act === 'hist:fwd' && state.histPos < state.history.length - 1){ state.histPos++; openNote(state.history[state.histPos], false); }
+  else if(act.startsWith('scope:')){
+    state.scope = act.slice(6);
+    state.listFilter = '';
+    const first = notesInScope()[0];
+    if(first && !state.scope.startsWith('Neighborhood:') && state.scope !== 'Pulse') state.noteId = first.id;
+    render();
+  }
+  else if(act.startsWith('fav:')){ const id = act.slice(4); state.scope = 'Neighborhood:'+id; openNote(id); }
+  else if(act.startsWith('open:')){ openNote(act.slice(5)); }
+  else if(act.startsWith('open-diff:')){ state.scope='Inbox'; openNote(act.slice(10)); state.editorMode='diff'; render(); }
+  else if(act.startsWith('check:')){ const id=act.slice(6); state.selectedIds.has(id)?state.selectedIds.delete(id):state.selectedIds.add(id); render(); }
+  else if(act === 'bulk:organize'){ state.selectedIds.forEach(id=>{const n=allNotes().find(x=>x.id===id); if(n) n.organized=true;}); toast(`Organized ${state.selectedIds.size} note(s)`); state.bulkMode=false; state.selectedIds.clear(); render(); }
+  else if(act === 'bulk:archive'){ state.selectedIds.forEach(id=>{const n=allNotes().find(x=>x.id===id); if(n) n.archived=true;}); toast(`Archived ${state.selectedIds.size} note(s)`); state.bulkMode=false; state.selectedIds.clear(); render(); }
+  else if(act === 'bulk:cancel'){ state.bulkMode=false; state.selectedIds.clear(); render(); }
+  else if(act.startsWith('sec:')){ const id=act.slice(4); state.collapsedSecs.has(id)?state.collapsedSecs.delete(id):state.collapsedSecs.add(id); render(); }
+  else if(act.startsWith('fold:')){ const k=state.noteId+':'+act.slice(5); state.folded.has(k)?state.folded.delete(k):state.folded.add(k); render(); }
+  else if(act.startsWith('tick:')){ const i=+act.slice(5); const n=activeNote(); if(n?.blocks[i]){ n.blocks[i].done=!n.blocks[i].done; n.modified=true; render(); } }
+  else if(act.startsWith('star:')){ const n=allNotes().find(x=>x.id===act.slice(5)); if(n){ n.star=!n.star; render(); } }
+  else if(act.startsWith('unarchive:')){ const n=allNotes().find(x=>x.id===act.slice(10)); if(n){ n.archived=false; n.organized=false; state.scope='Inbox'; render(); toast('Restored to Inbox'); } }
+  else if(act === 'unlink'){ const n=activeNote(); if(n){ n.parent=''; render(); toast('Relationship removed'); } }
+  else if(act === 'relink'){ const n=activeNote(); if(n){ n.parent='launch'; render(); toast('Linked to Launch plan'); } }
+  else if(act.startsWith('insert:')){
+    const t = act.slice(7), n = activeNote();
+    if(n){
+      if(t==='task') n.blocks.push({t:'task', done:false, v:'New action item'});
+      if(t==='h2') n.blocks.push({t:'h2', v:'New section'});
+      if(t==='callout') n.blocks.push({t:'callout', v:'Highlighted note callout'});
+      if(t==='code') n.blocks.push({t:'code', lang:'swift', v:'let note = Vault.open("Launch meeting.md")'});
+      n.modified = true; render();
+    }
+  }
+  else if(act.startsWith('overlay:')){
+    const rest = act.slice(8);
+    if(rest.startsWith('settings:')){ state.settingsTab = rest.slice(9); state.overlay = 'settings'; }
+    else { state.overlay = state.overlay === rest ? null : rest; }
+    if(state.overlay === 'tour') state.tourStep = 0;
+    if(state.overlay === 'quickfind'){ state.qfQuery = ''; state.qfSel = 0; }
+    if(state.overlay === 'createpop') state.createSub = false;
+    render();
+  }
+  else if(act === 'tour:next'){
+    if(state.tourStep < 3){ state.tourStep++; render(); }
+    else { state.overlay = null; render(); toast('Welcome tour completed'); }
+  }
+  else if(act.startsWith('qf-scope:')){ state.scope = act.slice(9); state.overlay = null; render(); }
+  else if(act.startsWith('qf-open:')){ state.overlay = null; openNote(act.slice(8)); }
+  else if(act === 'qf-create'){ createNote(state.qfQuery.trim()); }
+  else if(act === 'create-from-filter'){ const t = state.listFilter.trim(); state.listFilter = ''; createNote(t); }
+  else if(act === 'clear-filter'){ state.listFilter = ''; render(); }
+  else if(act === 'demo:inboxzero'){ allNotes().forEach(n=>{ if(!n.archived) n.organized=true; }); render(); toast('All Inbox notes organized — Undo via All Notes'); }
+  else if(act === 'new:note'){ createNote('', 'Note'); }
+  else if(act === 'new:sheet'){ createNote('New Budget', 'Sheet'); }
+  else if(act.startsWith('new:type:')){ createNote('', act.slice(9)); }
+  else if(act.startsWith('create-sub:')){ state.createSub = act.slice(11)==='1'; render(); }
+  else if(act.startsWith('switch-vault:')){ state.vaultIdx = +act.slice(13); state.scope='Inbox'; state.noteId=allNotes()[0]?.id||null; state.overlay=null; render(); toast(`Switched to ${activeVault().name}`); }
+  else if(act.startsWith('cmdmode:')){ state.cmdMode = act.slice(8); render(); }
+  else if(act === 'cmd:launch-ai'){ state.overlay=null; state.showAi=true; render(); }
+  else if(act.startsWith('cmdrun:')){
+    const sub = act.slice(7);
+    state.overlay = null;
+    if(sub === 'cmd:ai'){ state.showAi = true; }
+    else if(sub === 'detach:current'){ state.detachedId = state.noteId; }
+    else if(sub.startsWith('overlay:')){ state.overlay = sub.slice(8); }
+    else if(sub.startsWith('scope:')){ state.scope = sub.slice(6); }
+    else if(sub === 'toggle:insp'){ state.showInsp = !state.showInsp; }
+    else if(sub === 'toggle:raw'){ state.editorMode = state.editorMode==='raw'?'rich':'raw'; }
+    render();
+  }
+  else if(act.startsWith('set-tab:')){ state.settingsTab = act.slice(8); render(); }
+  else if(act.startsWith('set-toggle:')){ const k=act.slice(11); state.settings[k]=!state.settings[k]; render(); }
+  else if(act === 'commit:run'){ allNotes().forEach(n=>n.modified=false); state.overlay=null; render(); toast('Committed & pushed to origin/main'); }
+  else if(act.startsWith('conf:')){
+    const c = act.slice(5);
+    if(c === 'apply'){ state.overlay = null; render(); toast(`Conflict resolved (${state.conflictPick})`); }
+    else { state.conflictPick = c; render(); }
+  }
+  else if(act === 'save-view'){
+    const name = $('#nv-name')?.value.trim() || 'Active Work';
+    const id = 'v_' + Date.now();
+    SAVED_VIEWS.push({id, name, icon:'funnel', rules:'Folder is Work · Status ≠ Done', fn: n => !n.archived && n.folder==='Work' && n.status!=='Done'});
+    state.overlay = null; state.scope = 'View:'+id; render(); toast(`Saved View "${name}" created`);
+  }
+  else if(act.startsWith('detach:')){ state.detachedId = act.slice(7)==='close' ? null : act.slice(7); render(); }
+  else if(act === 'banner:cycle'){ state.banner = state.banner===null?'rename':state.banner==='rename'?'update':null; render(); }
+  else if(act === 'banner:apply-rename'){ state.banner=null; render(); toast('Updated 3 wikilinks across vault'); }
+  else if(act === 'banner:clear'){ state.banner=null; render(); }
+  else if(act === 'ai:perm'){ state.aiPerm = state.aiPerm==='Safe'?'Power User':'Safe'; render(); }
+  else if(act === 'ai:model'){ const m=['Claude Code · Opus','Codex · GPT-5','OpenCode · Local']; state.aiModel = m[(m.indexOf(state.aiModel)+1)%m.length]; render(); }
+  else if(act.startsWith('ai:apply:')){
+    const idx = +act.slice(9);
+    const msg = state.aiMsgs[idx];
+    if(msg?.action){
+      msg.action.applied = true;
+      const n = activeNote();
+      if(n){ n.blocks.push({t:'callout', v:'AI Summary: Confirm offline capture before sync and verify $420 Q1 relay cost.'}); n.modified = true; }
+      render(); toast('Applied AI edit to note');
+    }
+  }
+  else if(act.startsWith('sheetcell:')){ const [,r,c]=act.split(':'); state.sheetCell=[+r,+c]; render(); }
+  else if(act === 'sheet:addrow'){ const n=activeNote(); if(n?.sheet){ n.sheet.rows.splice(n.sheet.rows.length-1,0,['New item','Ops','150','']); render(); } }
+  else if(act.startsWith('toast:')){ toast(act.slice(6)); }
+});
+
+root.addEventListener('input', e => {
+  if(e.target.id === 'list-filter-in'){ state.listFilter = e.target.value; renderNoteList(); const inp = $('#list-filter-in'); if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+  else if(e.target.id === 'qf-in'){ state.qfQuery = e.target.value; state.qfSel = 0; renderOverlays(); }
+  else if(e.target.id === 'cmd-in'){ state.cmdQuery = e.target.value; renderOverlays(); }
+  else if(e.target.id === 'search-in'){ state.searchQuery = e.target.value; renderOverlays(); }
+  else if(e.target.id === 'doc-title-edit'){ const n=activeNote(); if(n){ n.title = e.target.textContent.trim() || 'Untitled'; n.modified=true; renderNoteList(); } }
+  else if(e.target.id === 'sheet-fx-in'){ const n=activeNote(); const [r,c]=state.sheetCell; if(n?.sheet?.rows[r]){ n.sheet.rows[r][c]=e.target.value; } }
+  else if(e.target.dataset.prop){ const n=activeNote(); if(n){ n[e.target.dataset.prop]=e.target.value; n.modified=true; renderNoteList(); renderTitlebar(); } }
+});
+
+root.addEventListener('change', e => {
+  if(e.target.dataset.prop){ const n=activeNote(); if(n){ n[e.target.dataset.prop]=e.target.value; n.modified=true; render(); } }
+});
+
+root.addEventListener('submit', e => {
+  if(e.target.id === 'ai-form'){
+    e.preventDefault();
+    const inp = $('#ai-in');
+    const txt = inp?.value.trim();
+    if(!txt) return;
+    state.aiMsgs.push({role:'user', text:txt});
+    state.aiMsgs.push({role:'bot', text:`Checked ${activeVault().name} (${allNotes().length} notes). Ready to draft edits directly in ${activeNote()?.filename || 'your vault'} under ${state.aiPerm} permissions.`});
+    render();
+    const box = $('#ai-msgs'); if(box) box.scrollTop = box.scrollHeight;
+  }
+});
+
+// Authentic macOS Keyboard Shortcuts
+window.addEventListener('keydown', e => {
+  const mod = e.metaKey || e.ctrlKey;
+  if(e.key === 'Escape'){
+    if(state.overlay){ e.preventDefault(); state.overlay=null; render(); }
+    else if(state.detachedId){ e.preventDefault(); state.detachedId=null; render(); }
+    return;
+  }
+  if(!mod) return;
+  const k = e.key.toLowerCase();
+  if(k === 'o' || k === 'p'){ e.preventDefault(); state.overlay = state.overlay==='quickfind'?null:'quickfind'; state.qfQuery=''; render(); }
+  else if(k === 'k'){ e.preventDefault(); state.overlay = state.overlay==='commands'?null:'commands'; state.cmdQuery=''; render(); }
+  else if(k === 'f' && e.shiftKey){ e.preventDefault(); state.overlay = 'search'; render(); }
+  else if(k === 'i' && e.shiftKey){ e.preventDefault(); state.showInsp = !state.showInsp; render(); }
+  else if(k === 'j'){ e.preventDefault(); state.showAi = !state.showAi; render(); }
+  else if(k === '\\'){ e.preventDefault(); state.editorMode = state.editorMode==='raw'?'rich':'raw'; render(); }
+  else if(k === ','){ e.preventDefault(); state.overlay = state.overlay==='settings'?null:'settings'; render(); }
+  else if(k === 'n' && !e.shiftKey){ e.preventDefault(); createNote(); }
+  else if(k === '1'){ e.preventDefault(); state.showSide=false; state.showList=false; render(); }
+  else if(k === '2'){ e.preventDefault(); state.showSide=false; state.showList=true; render(); }
+  else if(k === '3'){ e.preventDefault(); state.showSide=true; state.showList=true; render(); }
+});
+
+// Smart initial pane balance for narrow inline frames vs wide desktop browsers
+if(root.clientWidth < 960){ state.showInsp = false; }
+if(root.clientWidth < 860){ state.showSide = false; }
+render();
+})();
+</script>
+</body>
+</html>

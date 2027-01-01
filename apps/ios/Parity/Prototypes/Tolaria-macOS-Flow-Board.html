@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tolaria macOS — Screen Flow Board &amp; Things-Inspired Interaction Lab</title>
+<style>
+:root{
+  --bg:var(--background,#f7f8fa);
+  --fg:var(--foreground,#16181d);
+  --mut:var(--muted-foreground,#646974);
+  --surface:var(--card,#ffffff);
+  --surface2:var(--secondary,#eef0f4);
+  --bdr:var(--border,#dfe2e8);
+  --blue:var(--primary,#0867e9);
+  --blue-soft:color-mix(in srgb,var(--primary,#0867e9) 12%,transparent);
+  --amber:var(--warning,#d58809);
+  --amber-soft:color-mix(in srgb,var(--warning,#d58809) 14%,transparent);
+  --green:var(--success,#109369);
+  --green-soft:color-mix(in srgb,var(--success,#109369) 13%,transparent);
+  --red:var(--destructive,#d94440);
+  --red-soft:color-mix(in srgb,var(--destructive,#d94440) 12%,transparent);
+  --violet:#8c52d6;
+  --violet-soft:color-mix(in srgb,#8c52d6 14%,transparent);
+  --cyan:#0c97a8;
+  --cyan-soft:color-mix(in srgb,#0c97a8 13%,transparent);
+  --rad:var(--radius,14px);
+  --sans:var(--font-sans,-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif);
+  --mono:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);
+  /* macOS preview chrome */
+  --m-bg:#ffffff;
+  --m-side:#f3f4f8;
+  --m-list:#fafbfd;
+  --m-ink:#18191d;
+  --m-sub:#666974;
+  --m-dim:#8c8f9a;
+  --m-line:#e3e5ec;
+  --m-blue:#0867e9;
+  --m-dark:rgba(36,38,44,0.95);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--sans);color:var(--fg);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+.app{width:100%;max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:11px}
+
+/* Top Bar */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(155deg,#1d7bf5,#0656cc);color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(8,103,233,.28)}
+.brand h1{margin:0;font-size:15px;font-weight:750;letter-spacing:-.3px}
+.brand p{margin:1px 0 0;font-size:12px;color:var(--mut)}
+.tabs{display:inline-flex;background:var(--surface2);padding:3px;border-radius:11px;gap:2px}
+.tab{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mut);display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.tab.active{background:var(--surface);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.tab-badge{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--blue-soft);color:var(--blue)}
+
+/* Controls Strip */
+.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--bdr);background:transparent;padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--mut);display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+.chip:hover{border-color:var(--blue);color:var(--fg)}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.zoom-group{display:inline-flex;align-items:center;gap:3px;background:var(--surface2);padding:3px;border-radius:9px}
+.zbtn{border:0;background:transparent;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--mut)}
+.zbtn.active,.zbtn:hover{background:var(--surface);color:var(--fg)}
+
+/* Board Canvas */
+.board-shell{position:relative;border:1px solid var(--bdr);border-radius:var(--rad);background:var(--surface);overflow:hidden;container-type:inline-size}
+.board-viewport{width:100%;height:clamp(430px,56cqw,560px);overflow:auto;position:relative;cursor:grab;background-image:radial-gradient(color-mix(in srgb,var(--bdr) 85%,transparent) 1px,transparent 1px);background-size:18px 18px}
+.board-viewport:active{cursor:grabbing}
+.board-stage{position:relative;width:1940px;height:1230px;transform-origin:0 0;transition:transform .16s ease}
+.lane-band{position:absolute;left:16px;right:16px;border-radius:16px;border:1px dashed var(--bdr);background:color-mix(in srgb,var(--surface2) 38%,transparent);pointer-events:none}
+.lane-title{position:absolute;top:10px;left:14px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.65px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.lane-title span{font-weight:500;text-transform:none;letter-spacing:0;opacity:.85}
+
+svg.edges{position:absolute;inset:0;width:1940px;height:1230px;pointer-events:none;z-index:2}
+.edge-path{fill:none;stroke:color-mix(in srgb,var(--mut) 32%,transparent);stroke-width:1.6;transition:stroke .16s,stroke-width .16s,opacity .16s}
+.edge-path.dashed{stroke-dasharray:5 4}
+.edge-path.hi{stroke:var(--blue);stroke-width:2.8;opacity:1}
+.edge-path.dim{opacity:.12}
+.edge-lbl{font-size:10.5px;font-weight:700;fill:var(--blue);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+.edge-lbl.hi{opacity:1}
+
+/* Node Cards */
+.node{position:absolute;width:214px;border-radius:14px;background:var(--surface);border:1.5px solid var(--bdr);box-shadow:0 3px 12px rgba(15,20,32,.06);padding:8px;z-index:3;cursor:pointer;transition:transform .14s,border-color .14s,box-shadow .14s,opacity .16s;user-select:none}
+.node:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--blue) 60%,var(--bdr));box-shadow:0 8px 20px rgba(8,103,233,.12)}
+.node.selected{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft),0 10px 24px rgba(8,103,233,.16);z-index:6}
+.node.dim{opacity:.22}
+.node-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:6px}
+.node-title{font-size:11.5px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:9px;font-weight:750;padding:2px 6px;border-radius:99px;flex:none;text-transform:uppercase;letter-spacing:.25px}
+.tag.core{background:var(--blue-soft);color:var(--blue)}
+.tag.things{background:var(--violet-soft);color:var(--violet)}
+.tag.editor{background:var(--green-soft);color:var(--green)}
+.tag.ai{background:var(--cyan-soft);color:var(--cyan)}
+.tag.recovery{background:var(--red-soft);color:var(--red)}
+
+/* Miniature macOS Window Wireframe inside each node */
+.mw{height:110px;border-radius:9px;background:var(--m-bg);border:1px solid #dfe2ea;color:var(--m-ink);font-size:7.8px;line-height:1.25;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.mw.dimmed{background:#d8dce4}
+.mw-bar{height:16px;padding:0 6px;background:#f4f5f8;border-bottom:1px solid #e4e6ed;display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none}
+.mw-dots{display:inline-flex;gap:2.5px}
+.mw-dots i{width:4.5px;height:4.5px;border-radius:50%;display:block}
+.mw-dots i:nth-child(1){background:#ff5f57}.mw-dots i:nth-child(2){background:#febc2e}.mw-dots i:nth-child(3){background:#28c840}
+.mw-body{flex:1;min-height:0;padding:5px;display:flex;flex-direction:column;gap:3px;position:relative;overflow:hidden}
+.mw-cols{display:grid;gap:3px;flex:1;min-height:0}
+.mw-cols.c3{grid-template-columns:25% 30% 45%}
+.mw-cols.c4{grid-template-columns:21% 25% 32% 22%}
+.mw-cols.c2{grid-template-columns:30% 70%}
+.mw-pane{background:#fff;border:1px solid #e7e9f0;border-radius:4px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.mw-pane.side{background:#f4f5f8}
+.mw-row{display:flex;align-items:center;gap:3px;padding:1.5px 3px;border-radius:3px}
+.mw-row.on{background:rgba(8,103,233,.12);color:#0867e9;font-weight:700}
+.mw-card{background:#fff;border:1px solid #e3e5ec;border-radius:7px;padding:6px;box-shadow:0 4px 12px rgba(10,16,30,.12)}
+.mw-dark{background:var(--m-dark);color:#fff;border-radius:8px;padding:5px 6px;box-shadow:0 6px 14px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:3px}
+.mw-halo{border:1.5px solid #0867e9;border-radius:5px;padding:2px 3px;background:#fff;box-shadow:0 0 0 2px rgba(8,103,233,.12)}
+.mw-cta{background:#0867e9;color:#fff;border-radius:99px;text-align:center;font-size:7px;font-weight:700;padding:2.5px 6px}
+.mw-pill{background:#eef0f5;border-radius:99px;padding:1px 5px;font-size:6.8px;color:#5a5e6a;font-weight:600}
+.node-foot{margin-top:6px;font-size:10px;color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:4px}
+.kbd{font-family:var(--mono);font-size:9.5px;font-weight:650;padding:1px 5px;border-radius:5px;background:var(--surface2);border:1px solid var(--bdr);color:var(--fg)}
+
+/* Inspector Below Board */
+.inspector{background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad);padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:680px){.inspector{grid-template-columns:1fr}}
+.insp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.insp-head h2{margin:0;font-size:15px;font-weight:750;letter-spacing:-.25px}
+.insp-desc{margin:0 0 9px;font-size:13px;line-height:1.48;color:var(--mut)}
+.insp-note{padding:9px 11px;border-radius:10px;background:var(--surface2);font-size:12px;line-height:1.46;color:var(--fg)}
+.insp-note strong{color:var(--blue)}
+.conn-group{margin-bottom:9px}
+.conn-label{font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-bottom:5px}
+.conn-pills{display:flex;flex-wrap:wrap;gap:5px;max-height:148px;overflow-y:auto}
+.conn-pill{border:1px solid var(--bdr);background:var(--surface2);padding:4px 9px;border-radius:8px;font-size:11.5px;font-weight:600;color:var(--fg);display:inline-flex;align-items:center;gap:5px}
+.conn-pill:hover{border-color:var(--blue);color:var(--blue)}
+.conn-pill small{font-weight:500;color:var(--mut)}
+.lab-jump{margin-top:6px;border:0;background:var(--blue);color:#fff;padding:7px 13px;border-radius:9px;font-size:12px;font-weight:650;display:inline-flex;align-items:center;gap:6px}
+
+/* TAB 2: Live macOS Interaction Lab */
+.lab-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,0.9fr);gap:14px;align-items:start}
+@media(max-width:740px){.lab-grid{grid-template-columns:1fr}}
+.lab-mac{
+  border-radius:15px;background:var(--m-bg);border:1px solid var(--bdr);
+  box-shadow:0 16px 40px rgba(10,16,30,.15);overflow:hidden;
+  height:470px;display:flex;flex-direction:column;position:relative;color:var(--m-ink);
+}
+.lab-mac.dark{--m-bg:#17181c;--m-side:#1e2026;--m-list:#1b1c22;--m-ink:#f3f4f8;--m-sub:#a7aab6;--m-dim:#7e828f;--m-line:#2e3039;--m-blue:#5aa4ff;--m-dark:rgba(44,46,54,0.96);border-color:#2e3039}
+.lm-bar{height:34px;padding:0 11px;background:var(--m-side);border-bottom:1px solid var(--m-line);display:flex;align-items:center;justify-content:space-between;font-size:11.5px;flex:none}
+.lm-body{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
+.lm-side{width:142px;background:var(--m-side);border-right:1px solid var(--m-line);padding:7px 6px;display:flex;flex-direction:column;gap:2px;font-size:11.5px;flex:none}
+.lm-list{width:166px;background:var(--m-list);border-right:1px solid var(--m-line);padding:7px;display:flex;flex-direction:column;gap:5px;font-size:11px;flex:none}
+.lm-doc{flex:1;padding:14px 16px;overflow:hidden;font-size:12px;line-height:1.5}
+.lm-nav{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;color:var(--m-ink)}
+.lm-nav.on{background:rgba(8,103,233,.13);color:var(--m-blue);font-weight:650}
+.lab-panel{display:flex;flex-direction:column;gap:8px}
+.sc-card{width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--bdr);background:var(--surface);transition:all .15s}
+.sc-card:hover{border-color:color-mix(in srgb,var(--blue) 55%,var(--bdr))}
+.sc-card.active{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;font-size:12.5px}
+.sc-card p{margin:0;font-size:11.8px;line-height:1.42;color:var(--mut)}
+.sub-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.sub-pill{padding:3px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--surface2);color:var(--mut);border:1px solid transparent}
+.sub-pill.on{background:var(--blue);color:#fff}
+
+/* TAB 3: Complete 32-Screen Matrix */
+.matrix-wrap{background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad);padding:14px;display:flex;flex-direction:column;gap:10px}
+.matrix-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.matrix-tbl th{text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--bdr);font-size:11px;text-transform:uppercase;letter-spacing:.45px;color:var(--mut);white-space:nowrap}
+.matrix-tbl td{padding:8px 10px;border-bottom:1px solid var(--bdr);vertical-align:top;line-height:1.42}
+.matrix-tbl tr:last-child td{border-bottom:0}
+.matrix-tbl code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+  <symbol id="bi-tray" viewBox="0 0 256 256"><path fill="currentColor" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,16V152h-28.7A15.86,15.86,0,0,0,168,156.69L148.69,176H107.31L88,156.69A15.86,15.86,0,0,0,76.69,152H48V48Zm0,160H48V168H76.69L96,187.31A15.86,15.86,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z"/></symbol>
+  <symbol id="bi-files" viewBox="0 0 256 256"><path fill="currentColor" d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM168,216H56V72h76.69L168,107.31Z"/></symbol>
+  <symbol id="bi-pulse" viewBox="0 0 256 256"><path fill="currentColor" d="M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.85-63.71A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z"/></symbol>
+  <symbol id="bi-star" viewBox="0 0 256 256"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></symbol>
+  <symbol id="bi-funnel" viewBox="0 0 256 256"><path fill="currentColor" d="M200,136a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,136Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z"/></symbol>
+  <symbol id="bi-cal" viewBox="0 0 256 256"><path fill="currentColor" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM208,208H48V96H208V208Z"/></symbol>
+  <symbol id="bi-search" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
+  <symbol id="bi-plus" viewBox="0 0 256 256"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+  <symbol id="bi-cube" viewBox="0 0 256 256"><path fill="currentColor" d="M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44L128,120,47.66,76ZM40,90l80,43.78v85.79L40,175.82Zm96,129.57V133.82L216,90v85.78Z"/></symbol>
+  <symbol id="bi-table" viewBox="0 0 256 256"><path fill="currentColor" d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM216,64V96H40V64ZM40,160H80v32H40Zm176,32H96V160H216v32Z"/></symbol>
+  <symbol id="bi-folder" viewBox="0 0 256 256"><path fill="currentColor" d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"/></symbol>
+  <symbol id="bi-sparkle" viewBox="0 0 256 256"><path fill="currentColor" d="M208,144a15.78,15.78,0,0,1-10.42,14.94l-51.65,19-19,51.61a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88l51.65-19,19-51.61a15.92,15.92,0,0,1,29.88,0l19,51.65,51.61,19A15.78,15.78,0,0,1,208,144Z"/></symbol>
+  <symbol id="bi-check" viewBox="0 0 256 256"><path fill="currentColor" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+  <symbol id="bi-warn" viewBox="0 0 256 256"><path fill="currentColor" d="M236.8,188.09,149.35,36.22a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></symbol>
+</svg>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 256 256" fill="#fff"><path d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM168,216H56V72h76.69L168,107.31Z"/></svg>
+      </div>
+      <div>
+        <h1>Tolaria for macOS — Complete Screen Flow Board</h1>
+        <p>All 32 real Tolaria Desktop screens mapped into a native macOS + Things-inspired architecture</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="board">Flow Board <span class="tab-badge">32</span></button>
+      <button class="tab" data-tab="lab">macOS Interaction Lab <span class="tab-badge">Live</span></button>
+      <button class="tab" data-tab="matrix">Desktop Screen Matrix <span class="tab-badge">32</span></button>
+    </nav>
+  </header>
+
+  <!-- TAB 1: SCREEN FLOW BOARD -->
+  <section id="view-board">
+    <div class="controls">
+      <div class="chips" id="filters">
+        <button class="chip active" data-filter="all">All (32)</button>
+        <button class="chip" data-filter="core"><span class="dot" style="background:var(--blue)"></span>Core Desktop (11)</button>
+        <button class="chip" data-filter="things"><span class="dot" style="background:var(--violet)"></span>Things-Inspired (6)</button>
+        <button class="chip" data-filter="editor"><span class="dot" style="background:var(--green)"></span>Editor &amp; Files (6)</button>
+        <button class="chip" data-filter="ai"><span class="dot" style="background:var(--cyan)"></span>AI &amp; Sharing (4)</button>
+        <button class="chip" data-filter="recovery"><span class="dot" style="background:var(--red)"></span>Empty &amp; Recovery (5)</button>
+      </div>
+      <div class="zoom-group">
+        <button class="zbtn active" data-zoom="fit">Fit</button>
+        <button class="zbtn" data-zoom="0.62">62%</button>
+        <button class="zbtn" data-zoom="0.82">82%</button>
+        <button class="zbtn" data-zoom="1">100%</button>
+      </div>
+    </div>
+
+    <div class="board-shell" style="margin-top:10px">
+      <div class="board-viewport" id="viewport">
+        <div class="board-stage" id="stage">
+          <div class="lane-band" style="top:14px;height:224px"><div class="lane-title">1 · First Launch, Onboarding &amp; Vault Setup <span>Startup cache, Things-style Spotlight Tour, Vault-Missing recovery, AI Agents, Telemetry &amp; Git Init</span></div></div>
+          <div class="lane-band" style="top:254px;height:224px"><div class="lane-title">2 · Core 3-Pane macOS Workspace, Collections &amp; Windows <span>Sidebar + Note List + Editor, Neighborhood, Changes, Pulse, Views, Types, Detached Windows &amp; Empty/Banners</span></div></div>
+          <div class="lane-band" style="top:494px;height:224px"><div class="lane-title">3 · Editor Surfaces, Previews &amp; Trailing Inspector <span>WYSIWYG Rich, Raw Markdown, Git Diff, .sheet Spreadsheets, PDF/Lightbox, Inspector/TOC/History &amp; Bulk Bar</span></div></div>
+          <div class="lane-band" style="top:734px;height:224px"><div class="lane-title">4 · Things-Inspired Floating Overlays, Search &amp; AI Companion <span>Floating Quick Find (⌘O), Command Palette + Ask AI (⌘K), Full-Text Search (⇧⌘F), Dark Compose Popover &amp; AI Workspace</span></div></div>
+          <div class="lane-band" style="top:974px;height:228px"><div class="lane-title">5 · Vaults, Git Sync, Sharing, MCP &amp; macOS Settings <span>Vault Switcher, Clone Modal, Commit &amp; Push, Conflict Resolver, Share/Collaborators &amp; 8-Section Settings + MCP</span></div></div>
+          <svg class="edges" id="edges">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 z" fill="currentColor" style="color:var(--mut)"/></marker>
+              <marker id="arr-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 z" fill="currentColor" style="color:var(--blue)"/></marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="inspector" id="inspector" style="margin-top:10px"></div>
+  </section>
+
+  <!-- TAB 2: LIVE THINGS-INSPIRED MACOS LAB -->
+  <section id="view-lab" class="hidden">
+    <div class="lab-grid">
+      <div class="lab-mac" id="lab-mac"></div>
+      <div class="lab-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <b style="font-size:13px">Interactive macOS + Things Patterns</b>
+          <button class="chip" id="lab-theme">Dark Mode</button>
+        </div>
+        <button class="sc-card active" data-sc="tour">
+          <div class="sc-top"><b>1. macOS Spotlight Onboarding</b><span class="tag things">4 Steps</span></div>
+          <p>Centered Welcome card transitioning into crisp blue rounded halos directly on the live macOS sidebar and toolbar.</p>
+        </button>
+        <button class="sc-card" data-sc="quickfind">
+          <div class="sc-top"><b>2. Floating Quick Find Card</b><span class="tag things">⌘O / ⌘P</span></div>
+          <p>Hovers near the top of the dimmed macOS window with pill search, horizontal collection switcher, and 1-click note creation.</p>
+        </button>
+        <button class="sc-card" data-sc="compose">
+          <div class="sc-top"><b>3. Dark Frosted Compose Popover</b><span class="tag things">New ▾</span></div>
+          <p>Charcoal frosted popover anchored to New Note for Note, From Type (with inline submenu), Spreadsheet, Saved View, and Folder.</p>
+        </button>
+        <button class="sc-card" data-sc="ai">
+          <div class="sc-top"><b>4. Command Palette → AI Companion</b><span class="tag ai">⌘K → ⌘J</span></div>
+          <p>Switch cleanly from keyboard commands into the docked AI Workspace with live <code>[[note]]</code> context and Apply/Diff action cards.</p>
+        </button>
+        <button class="sc-card" data-sc="recovery">
+          <div class="sc-top"><b>5. Calm Empty &amp; Recovery States</b><span class="tag recovery">Desktop Flows</span></div>
+          <p>Tactile zero-states and non-destructive banners that guide recovery without interrupting writing.</p>
+          <div class="sub-pills" id="rec-pills">
+            <span class="sub-pill on" data-rec="inbox">Inbox Zero</span>
+            <span class="sub-pill" data-rec="missing">Vault Missing</span>
+            <span class="sub-pill" data-rec="conflict">Git Conflict</span>
+            <span class="sub-pill" data-rec="rename">Wikilink Rename</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: COMPLETE DESKTOP SCREEN MATRIX -->
+  <section id="view-matrix" class="hidden"></section>
+</div>
+
+<script>
+const mw = (bar, body, cls='') => `<div class="mw ${cls}"><div class="mw-bar"><span class="mw-dots"><i></i><i></i><i></i></span><span style="font-weight:650;color:#666974;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${bar}</span></div><div class="mw-body">${body}</div></div>`;
+
+const NODES = [
+  // LANE 1: First Launch, Onboarding & Vault Setup (y: 48, 6 nodes)
+  {id:'startup', x:32, y:48, lane:1, cat:'core', badge:'Desktop', title:'Startup Cache Shell', kbd:'Launch',
+   src:'StartupScreen.tsx · StartupShellFallback.tsx',
+   desc:'Hydrates cached sidebar collections, counts, and recent note list immediately on cold launch while disk indexing finishes in the background.',
+   craft:'Preserves native macOS traffic lights and translucent sidebar immediately so launch feels instantaneous with zero white flash.',
+   mini: mw('Personal · Loading…', `<div class="mw-cols c3"><div class="mw-pane side"><div class="mw-row on">Inbox</div><div class="mw-row">All Notes</div><div class="mw-row">Types</div></div><div class="mw-pane"><div style="height:8px;background:#e6e8ef;border-radius:3px"></div><div style="height:8px;width:72%;background:#eef0f5;border-radius:3px"></div><div style="height:8px;background:#e6e8ef;border-radius:3px;margin-top:4px"></div></div><div class="mw-pane" style="align-items:center;justify-content:center;color:#8c8f9a">Hydrating vault…</div></div>`)},
+
+  {id:'welcome', x:268, y:48, lane:1, cat:'things', badge:'Things', title:'Welcome & Spotlight Tour', kbd:'First Run', lab:'tour',
+   src:'WelcomeScreen.tsx + macOS Spotlight Tour',
+   desc:'Centered floating Welcome card (Create Getting Started, Empty Vault, Open Folder, Clone Git) followed by a 4-step Things-inspired blue-halo Spotlight Tour on the live macOS sidebar & toolbar.',
+   craft:'Replaces stock onboarding wizards with calm floating cards and real UI halos (Inbox -> Views/Types -> Quick Find & Compose).',
+   mini: mw('Tolaria', `<div class="mw-card" style="margin:auto;width:88%;text-align:center"><b style="font-size:9px">Tolaria for macOS</b><div style="color:#666974;font-size:6.8px;margin:2px 0 4px">Local Markdown notes, structured around your mind.</div><div class="mw-cta">Let’s Go!</div></div>`, 'dimmed')},
+
+  {id:'vault_missing', x:504, y:48, lane:1, cat:'recovery', badge:'Recovery', title:'Vault Missing Recovery', kbd:'Error', lab:'recovery',
+   src:'WelcomeScreen.tsx (mode="vault-missing")',
+   desc:'Shown when the saved vault directory was moved, renamed, or unmounted on macOS. Offers Locate Folder, Switch Vault, or Start Fresh without losing bookmarks.',
+   craft:'Uses the same calm TolariaEmblem centered card style instead of a harsh macOS modal alert.',
+   mini: mw('Vault Missing', `<div class="mw-card" style="margin:auto;width:90%;text-align:center"><div style="color:#d58809;font-weight:800;font-size:9px">⚠ Folder moved</div><div style="font-size:6.5px;color:#666974;margin:2px 0 4px">~/Documents/Personal not found</div><div class="mw-cta">Locate Folder…</div></div>`)},
+
+  {id:'ai_onboard', x:740, y:48, lane:1, cat:'ai', badge:'AI', title:'AI Agents Onboarding', kbd:'Setup',
+   src:'AiAgentsOnboardingPrompt.tsx',
+   desc:'Detects locally installed CLI coding/writing agents (Claude Code, Codex, OpenCode) or lets you configure API keys, with one-click skip.',
+   craft:'Grouped macOS capability pills with live detected green checks and zero forced login wall.',
+   mini: mw('AI Agents', `<div class="mw-card" style="margin:auto 0"><b style="font-size:8.2px">Detected on this Mac</b><div class="mw-row on" style="margin-top:3px">✓ Claude Code CLI</div><div class="mw-row">✓ Codex CLI</div><div class="mw-cta" style="margin-top:4px">Continue</div></div>`)},
+
+  {id:'telemetry', x:976, y:48, lane:1, cat:'recovery', badge:'Privacy', title:'Telemetry Consent', kbd:'First Run',
+   src:'TelemetryConsentDialog.tsx',
+   desc:'Independent opt-in sheet separating crash diagnostics from anonymous feature analytics — guaranteeing zero note content or PII ever leaves disk.',
+   craft:'Matches macOS Settings rounded-group switches with plain-English explanations.',
+   mini: mw('Privacy', `<div class="mw-card" style="margin:auto 0"><b style="font-size:8.2px">Help improve Tolaria</b><div class="mw-row"><span>Crash diagnostics</span><span style="margin-left:auto;color:#0867e9">●</span></div><div class="mw-row"><span>Usage analytics</span><span style="margin-left:auto;color:#0867e9">●</span></div></div>`)},
+
+  {id:'git_setup', x:1212, y:48, lane:1, cat:'recovery', badge:'Git', title:'Git Init & Add Remote', kbd:'Setup',
+   src:'GitRequiredModal.tsx · AddRemoteModal.tsx',
+   desc:'Optional prompt to initialize Git history and connect a GitHub/GitLab remote for version history, Pulse feed, and cross-device sync.',
+   craft:'Non-blocking floating sheet with "Initialize Git", "Not now", and "Never for this vault".',
+   mini: mw('Version Control', `<div class="mw-card" style="margin:auto 0"><b style="font-size:8px">Enable Git History?</b><div style="font-size:6.8px;color:#666974;margin:2px 0 4px">Unlock Pulse feed, inline diffs &amp; sync.</div><div style="display:flex;gap:4px"><span class="mw-cta" style="flex:1">Init Git</span><span class="mw-pill">Later</span></div></div>`)},
+
+  // LANE 2: Core 3-Pane Workspace, Collections & Windows (y: 288, 8 nodes)
+  {id:'workspace', x:32, y:288, lane:2, cat:'core', badge:'Desktop', title:'3-Pane Workspace', kbd:'⌘1/2/3',
+   src:'App.tsx · Sidebar.tsx · NoteList.tsx · StatusBar.tsx',
+   desc:'Primary macOS Sequoia/Tahoe window: translucent Sidebar (Vault switcher, Inbox/All Notes/Archive/Changes/Pulse, Favorites, Views, Types, Folders), Note List, Document Canvas, and bottom Status Bar.',
+   craft:'Unified native titlebar toolbar, Phosphor icons throughout, fluid 1/2/3-pane keyboard toggles, and pinned metadata rhythm.',
+   mini: mw('Personal · Launch meeting.md', `<div class="mw-cols c3"><div class="mw-pane side"><div class="mw-row on">Inbox 7</div><div class="mw-row">All 12</div><div class="mw-row">★ Favs</div><div class="mw-row">Types</div></div><div class="mw-pane"><div class="mw-row on">Launch mtg</div><div class="mw-row">Dolomites ★</div><div class="mw-row">Editing</div></div><div class="mw-pane"><b>Launch meeting</b><div style="color:#0867e9">☑ Confirm room</div><div>☐ Invite team</div></div></div>`)},
+
+  {id:'neighborhood', x:264, y:288, lane:2, cat:'core', badge:'Desktop', title:'Entity Neighborhood', kbd:'Graph',
+   src:'NoteListViews.tsx (EntityView) · PinnedCard.tsx',
+   desc:'Entering a note’s Neighborhood pins the source note card at top of the list and groups Instances, Direct Relationships, Referenced By, and Backlinks underneath.',
+   craft:'Keeps backlink graph exploration fast and scannable without losing the active editor beside it.',
+   mini: mw('Neighborhood · Launch plan', `<div class="mw-cols c2"><div class="mw-pane"><div class="mw-halo"><b>Launch plan</b><div style="font-size:6.2px;color:#0867e9">3 links</div></div><div class="mw-row">↳ Launch mtg</div><div class="mw-row">↳ Q1 Budget</div></div><div class="mw-pane"><b>Launch plan</b><div style="color:#666974">Private beta milestones…</div></div></div>`)},
+
+  {id:'changes', x:496, y:288, lane:2, cat:'core', badge:'Git', title:'Pending Changes List', kbd:'Status Bar',
+   src:'NoteList.tsx (changes) · NoteListChangesMenu.tsx',
+   desc:'Dedicated collection showing modified, added, and deleted Git files with inline diff preview, per-file Discard, and one-click Commit & Push.',
+   craft:'Amber pending dot on changed rows plus inline Commit CTA right in the list header.',
+   mini: mw('Changes · 3 pending', `<div class="mw-cols c2"><div class="mw-pane"><div class="mw-row on">M Launch mtg</div><div class="mw-row">M Q1 Budget</div><div class="mw-cta" style="margin-top:auto">Commit…</div></div><div class="mw-pane"><div style="color:#109369">+ Confirm room</div><div style="color:#d94440">- Draft status</div></div></div>`)},
+
+  {id:'pulse', x:728, y:288, lane:2, cat:'core', badge:'Git', title:'Pulse Activity Feed', kbd:'Status Bar',
+   src:'PulseView.tsx',
+   desc:'Chronological day-grouped Git commit timeline across all vault repositories showing +/~/- file counts and direct click-through to any historical commit diff.',
+   craft:'Expands across list + editor columns with crisp commit cards and repo switcher pill.',
+   mini: mw('Pulse · Today', `<div class="mw-card" style="padding:4px"><b style="font-size:7.5px">9f3a2c1 · Refine beta checklist</b><div style="color:#109369">+1 ~2 · Launch meeting.md →</div></div><div class="mw-card" style="padding:4px;margin-top:3px"><b style="font-size:7.5px">7a12e04 · Dolomites photo</b><div style="color:#666974">Travel/Dolomites in July.md</div></div>`)},
+
+  {id:'views', x:960, y:288, lane:2, cat:'core', badge:'Desktop', title:'Saved Views & Filter Builder', kbd:'Views +',
+   src:'CreateViewDialog.tsx · FilterBuilder.tsx',
+   desc:'Visual nested All/Any rule builder supporting 10 operators, date values, property comboboxes, custom sort orders, and drag-reordered sidebar views.',
+   craft:'Clean grouped macOS sheet with live rule pills and real-time match count preview.',
+   mini: mw('New Saved View', `<div class="mw-card"><b style="font-size:7.8px">Beta Launch</b><div style="display:flex;gap:3px;margin-top:3px"><span class="mw-pill">Tag</span><span class="mw-pill">contains</span><span class="mw-pill" style="color:#0867e9">beta</span></div><div class="mw-cta" style="margin-top:5px">Save View</div></div>`)},
+
+  {id:'types', x:1192, y:288, lane:2, cat:'core', badge:'Desktop', title:'Types & Retargeting', kbd:'Types ⚙',
+   src:'CreateTypeDialog.tsx · TypeCustomizePopover.tsx · RetargetNoteDialog.tsx',
+   desc:'Define structured Types with custom Phosphor icons, accent colors, default properties, templates, sidebar visibility, and batch note retargeting.',
+   craft:'Unified colored Phosphor icon palette matching iOS/iPad prototypes.',
+   mini: mw('Customize Types', `<div class="mw-row on">📅 Meetings · 3</div><div class="mw-row">📍 Places · 2</div><div class="mw-row">🪶 Essays · 1</div><div class="mw-row">🧊 Projects · 1</div>`)},
+
+  {id:'detached', x:1424, y:288, lane:2, cat:'core', badge:'macOS', title:'Detached Note & AI Windows', kbd:'Pop Out',
+   src:'openNoteWindow.ts · AiWorkspaceWindowApp.tsx',
+   desc:'Open any note in a clean distraction-free standalone macOS window or pop out the AI Workspace into a dedicated companion window beside Xcode or Safari.',
+   craft:'True multi-window macOS ergonomics with minimal titlebar chrome and shared live state.',
+   mini: mw('Launch meeting.md', `<div style="display:flex;gap:5px;height:100%"><div class="mw-card" style="flex:1"><b>Launch meeting</b><div style="color:#666974">Standalone note window…</div></div><div class="mw-card" style="width:42%;background:#f7f4ff"><b style="color:#8c52d6">AI</b><div style="font-size:6.5px">Pop-out chat</div></div></div>`)},
+
+  {id:'empty_banners', x:1656, y:288, lane:2, cat:'recovery', badge:'Empty', title:'Empty States & Banners', kbd:'Contextual', lab:'recovery',
+   src:'EditorLayout.tsx · ArchivedNoteBanner · RenameDetectedBanner · UpdateBanner',
+   desc:'Warm tactile Inbox Zero, Empty Archive/Search/Editor states (with ⌘O / ⌘N hints) plus non-blocking top banners for Archived notes, External Rename wikilink updates, Conflicts, and App Updates.',
+   craft:'Shared TolariaEmblem visual language replacing plain grey placeholder strings.',
+   mini: mw('Inbox Zero', `<div style="background:rgba(8,103,233,.1);padding:2px 5px;border-radius:4px;font-size:6.5px;color:#0867e9">Update 3 renamed wikilinks?</div><div style="margin:auto;text-align:center"><div style="color:#109369;font-size:12px">✓</div><b>Inbox Zero</b></div>`)},
+
+  // LANE 3: Editor Surfaces, Previews & Trailing Inspector (y: 528, 7 nodes)
+  {id:'editor_rich', x:32, y:528, lane:3, cat:'editor', badge:'Editor', title:'WYSIWYG Rich Editor', kbd:'Default',
+   src:'Editor.tsx · BreadcrumbBar · TolariaSlashMenu · CalloutBlock · TldrawWhiteboard',
+   desc:'Desktop-grade WYSIWYG Markdown editor: pinned metadata bar, blue tasks/bullets/quotes, collapsible ## sections, /slash menu, [[wikilinks]], callouts, code blocks, Mermaid diagrams, and tldraw whiteboards.',
+   craft:'Matches iPhone/iPad typography & vertical rhythm while adding desktop hover handles and keyboard speed.',
+   mini: mw('Work / Launch meeting.md', `<div style="font-size:6.5px;color:#666974">Meeting · In progress · 9:32 AM ⌄</div><b style="font-size:10px">Launch meeting</b><div style="color:#0867e9">☑ Confirm room</div><div>☐ Share release notes</div><div style="background:#eef4ff;padding:2px 4px;border-radius:4px;font-size:6.5px">/ Slash · [[Wiki]] · Callout</div>`)},
+
+  {id:'editor_raw', x:268, y:528, lane:3, cat:'editor', badge:'Editor', title:'Raw Markdown Source', kbd:'⌘\\',
+   src:'RawEditorView.tsx · RawEditorFindBar.tsx · RawEditorAutocompleteDropdown.tsx',
+   desc:'Direct UTF-8 YAML frontmatter + Markdown source editor with inline Find & Replace bar (⌘F), [[wikilink]] autocomplete, and byte-exact preservation.',
+   craft:'1-keystroke Rich ↔ Raw toggle (⌘\\) keeping cursor position and scroll synchronized.',
+   mini: mw('Raw Source · ⌘\\', `<div style="font-family:var(--mono);font-size:6.8px;color:#4f5460">---<br>type: Meeting<br>status: In progress<br>---<br><b style="color:#18191d"># Launch meeting</b></div>`)},
+
+  {id:'diff_view', x:504, y:528, lane:3, cat:'editor', badge:'Git', title:'Inline Git Diff Viewer', kbd:'Diff',
+   src:'DiffView.tsx',
+   desc:'Unified line-numbered Git diff comparing current unsaved/uncommitted changes or any Pulse/Inspector commit against HEAD.',
+   craft:'Integrated right into the editor toolbar segmented control (Rich | Raw | Diff).',
+   mini: mw('Diff vs HEAD', `<div style="font-family:var(--mono);font-size:6.8px"><div style="background:rgba(217,68,64,.14);padding:1px 3px">- status: Draft</div><div style="background:rgba(16,147,105,.15);padding:1px 3px">+ status: In progress</div><div style="background:rgba(16,147,105,.15);padding:1px 3px">+ [x] Confirm room</div></div>`)},
+
+  {id:'sheet_editor', x:740, y:528, lane:3, cat:'editor', badge:'Editor', title:'Spreadsheet Editor (.sheet)', kbd:'.sheet',
+   src:'SheetEditor.tsx · SheetFormulaAutocompleteMenu.tsx · SheetContextMenu.tsx',
+   desc:'Built-in tabular spreadsheet surface for .sheet vault files with formula bar, =SUM/AVERAGE autocomplete, keyboard grid navigation, and clickable [[wikilink]] cells.',
+   craft:'Crisp macOS Numbers-inspired grid header & formula bar integrated natively in the main pane.',
+   mini: mw('Q1 Launch Budget.sheet', `<div style="background:#f3f4f8;padding:2px 4px;border-radius:3px;font-family:var(--mono);font-size:6.5px">fx =SUM(C2:C5)</div><div style="display:grid;grid-template-columns:1.5fr 1fr;gap:2px;margin-top:2px"><div class="mw-pane">Sync Relay</div><div class="mw-pane">$420</div><div class="mw-pane"><b>Total</b></div><div class="mw-pane" style="border-color:#0867e9"><b>$2,349</b></div></div>`)},
+
+  {id:'file_preview', x:976, y:528, lane:3, cat:'editor', badge:'Files', title:'PDF, Lightbox & HTML Preview', kbd:'Asset',
+   src:'FilePreview.tsx · PdfFilePreview.tsx · ImageLightbox.tsx · HtmlFilePreview.tsx',
+   desc:'Native in-app previewer for PDF documents, full-bleed zoomable Image Lightbox, and sandboxed HTML previews, plus Reveal in Finder and Open External.',
+   craft:'Rounded paper stage with crisp file metadata bar and instant external handoff.',
+   mini: mw('Architecture Spec.pdf', `<div class="mw-card" style="margin:auto;width:84%;text-align:center"><div style="color:#d94440;font-weight:800">PDF · 14 pp</div><div style="font-size:6.5px;color:#666974;margin-top:2px">Local-First Vault Spec</div><div style="display:flex;gap:3px;justify-content:center;margin-top:4px"><span class="mw-pill">Finder</span><span class="mw-pill">Preview</span></div></div>`)},
+
+  {id:'inspector', x:1212, y:528, lane:3, cat:'editor', badge:'Desktop', title:'Properties & Graph Inspector', kbd:'⇧⌘I',
+   src:'Inspector.tsx · DynamicPropertiesPanel · Relationships · Backlinks · GitHistory · TOC',
+   desc:'Toggleable trailing inspector combining Overview (Type/Status/Folder/Filename), Relationships, icon-aligned Suggested Properties, Backlinks, Document Outline (TOC), and per-file Git History.',
+   craft:'Follows Apple Files/Notes grouped inset cards from our iPad inspector with aligned Phosphor icons.',
+   mini: mw('Properties · ⇧⌘I', `<div class="mw-card" style="padding:4px"><div class="mw-row">Type <span style="margin-left:auto;color:#d58809">Meeting</span></div><div class="mw-row">File <span style="margin-left:auto">Launch.md</span></div></div><div class="mw-card" style="padding:4px;margin-top:3px"><div class="mw-row">↳ Launch plan ×</div><div class="mw-row" style="color:#0867e9">+ Add · Backlinks (2)</div></div>`)},
+
+  {id:'bulk_bar', x:1448, y:528, lane:3, cat:'things', badge:'Things', title:'Bulk Multi-Select Bar', kbd:'⌘-Click',
+   src:'BulkActionBar.tsx · ConfirmDeleteDialog.tsx · DeleteProgressNotice.tsx',
+   desc:'Selecting multiple rows in the Note List lifts a floating charcoal pill bar at the bottom of the list for batch Organize, Archive, Move, or confirmed Delete.',
+   craft:'Echoes the Things-inspired dark frosted popover surface so batch actions feel tactile and reversible.',
+   mini: mw('Note List · Selection', `<div class="mw-row on">☑ Launch meeting</div><div class="mw-row on">☑ Dolomites in July</div><div class="mw-dark" style="margin-top:auto;flex-direction:row;justify-content:space-between;align-items:center"><b>2 sel</b><span style="font-size:6.5px">Organize · Archive</span></div>`)},
+
+  // LANE 4: Things-Inspired Floating Overlays, Search & AI Companion (y: 768, 5 nodes)
+  {id:'quickfind', x:32, y:768, lane:4, cat:'things', badge:'Things', title:'Floating Quick Find', kbd:'⌘O / ⌘P', lab:'quickfind',
+   src:'QuickOpenPalette.tsx (Things-Inspired Elevation)',
+   desc:'Top-anchored translucent macOS floating card over softly dimmed workspace: pill search input, horizontal Inbox/All Notes/Archive/Pulse switcher pills, Recent notes/sheets, and instant Create “&lt;query&gt;” CTA.',
+   craft:'Directly inspired by Things IMG_8427 — keeps spatial context behind the card instead of a heavy modal box.',
+   mini: mw('Quick Find · ⌘O', `<div class="mw-card" style="margin:2px auto;width:92%"><div style="background:#f2f3f7;border-radius:99px;padding:2px 6px;font-size:7px">🔍 Quick Find…</div><div style="display:flex;gap:3px;margin:3px 0"><span class="mw-pill" style="color:#0867e9">Inbox ✓</span><span class="mw-pill">All</span><span class="mw-pill">Pulse</span></div><div class="mw-row on">Launch meeting</div><div class="mw-row">Q1 Launch Budget</div></div>`, 'dimmed')},
+
+  {id:'cmd_palette', x:308, y:768, lane:4, cat:'things', badge:'Things', title:'Command Palette + Ask AI', kbd:'⌘K', lab:'ai',
+   src:'CommandPalette.tsx · CommandPaletteAiMode.tsx',
+   desc:'Keyboard-first command runner across Navigation, Layout, Editor, Git, MCP, and Settings, with instant segmented toggle / Tab handoff into Ask AI mode.',
+   craft:'Shares the exact floating card elevation and pill input language as Quick Find.',
+   mini: mw('Commands · ⌘K', `<div class="mw-card" style="margin:2px auto;width:92%"><div style="display:flex;justify-content:space-between;background:#f2f3f7;border-radius:99px;padding:2px 6px;font-size:7px"><span>⌘ Type command…</span><span style="color:#8c52d6">Ask AI</span></div><div class="mw-row on">Toggle Inspector ⇧⌘I</div><div class="mw-row">Commit &amp; Push ⇧⌘G</div></div>`, 'dimmed')},
+
+  {id:'search_panel', x:584, y:768, lane:4, cat:'core', badge:'Desktop', title:'Full-Text Vault Search', kbd:'⇧⌘F',
+   src:'SearchPanel.tsx',
+   desc:'Dedicated full-text grep panel scanning every Markdown body across the vault, displaying context match snippets, folder badges, and instant arrow-key jumps.',
+   craft:'Upgraded into the floating card frame so ⌘O, ⌘K, and ⇧⌘F form one unified keyboard triad.',
+   mini: mw('Vault Search · ⇧⌘F', `<div class="mw-card" style="margin:2px auto;width:92%"><div style="background:#f2f3f7;border-radius:99px;padding:2px 6px;font-size:7px">🔍 "beta" · 3 matches</div><div class="mw-row on">Launch mtg · …ships in first beta</div><div class="mw-row">Launch plan · Private beta…</div></div>`, 'dimmed')},
+
+  {id:'compose_pop', x:860, y:768, lane:4, cat:'things', badge:'Things', title:'Dark Frosted Compose Popover', kbd:'New ▾', lab:'compose',
+   src:'New Things-Inspired macOS Creation Menu (CreateNote/Type/View/Folder/Sheet)',
+   desc:'Single-click New (or ⌘N) captures straight into Inbox; clicking New ▾ lifts a charcoal frosted popover with colored Phosphor icons + 2-line descriptions for Note, From Type (with inline submenu), Spreadsheet, Saved View, and Folder.',
+   craft:'Directly inspired by Things IMG_8428 — replaces scattered creation dialogs with one unmistakable tactile card.',
+   mini: mw('New ▾ Popover', `<div class="mw-dark" style="margin-left:auto;width:82%"><div><b style="color:#fff">+ New Note</b> · Inbox</div><div><b style="color:#6fb4ff">🧊 New From Type…</b></div><div><b style="color:#4ae0ad">▦ New Spreadsheet</b></div><div><b style="color:#fbbf24">📁 New Folder</b></div></div>`)},
+
+  {id:'ai_workspace', x:1136, y:768, lane:4, cat:'ai', badge:'AI', title:'AI Workspace Companion', kbd:'⌘J', lab:'ai',
+   src:'AiWorkspace.tsx · AiPanel.tsx · AiActionCard.tsx · WikilinkChatInput.tsx',
+   desc:'Multi-conversation AI companion (docked drawer, side panel, or popped-out macOS window) supporting Claude Code, Codex, OpenCode, and API models, Safe vs Power User permissions, [[note]] context chips, and Apply/Diff action cards.',
+   craft:'Clean native side-drawer chrome that swaps gracefully with the Properties Inspector on narrower screens.',
+   mini: mw('AI Workspace · ⌘J', `<div class="mw-cols c2"><div class="mw-pane"><b>Launch mtg</b><div style="color:#666974">Editor stays live</div></div><div class="mw-pane" style="background:#f8f6ff"><b style="color:#8c52d6">✦ Claude Opus</b><div class="mw-card" style="padding:3px;font-size:6.5px">Apply edit · Diff</div></div></div>`)},
+
+  // LANE 5: Vaults, Git Sync, Sharing, MCP & Settings (y: 1008, 6 nodes)
+  {id:'vault_pop', x:32, y:1008, lane:5, cat:'things', badge:'Things', title:'Vault Switcher Popover', kbd:'Titlebar',
+   src:'StatusBar.tsx · VaultMenu.tsx · WorkspaceSelector.tsx',
+   desc:'Elevated macOS popover anchored to the titlebar Vault pill & status bar: switch multi-workspaces, check sync status, open local folder, clone Git repo, or jump to Workspace settings.',
+   craft:'Unifies titlebar vault context + status bar switcher in one crisp Phosphor-led popover.',
+   mini: mw('Personal ▾', `<div class="mw-card" style="width:82%"><div class="mw-row on">📂 Personal ✓</div><div class="mw-row">📂 Studio · Local</div><div style="border-top:1px solid #eceef3;margin:3px 0"></div><div class="mw-row" style="color:#0867e9">+ Clone / Open Folder…</div></div>`)},
+
+  {id:'clone_modal', x:278, y:1008, lane:5, cat:'core', badge:'Git', title:'Clone Git Repository', kbd:'Vault Menu',
+   src:'CloneVaultModal.tsx',
+   desc:'Guided macOS sheet to clone any GitHub/GitLab HTTPS or SSH repository into a new local Tolaria workspace with destination picker and live clone progress.',
+   craft:'Clean single-column macOS sheet with URL validation and cancellable progress bar.',
+   mini: mw('Clone Repository', `<div class="mw-card"><div style="background:#f2f3f7;padding:3px 5px;border-radius:5px;font-size:6.8px">github.com/org/notes</div><div style="height:4px;background:#e3e5ec;border-radius:99px;margin:5px 0"><div style="width:65%;height:100%;background:#0867e9;border-radius:99px"></div></div><div class="mw-cta">Clone Vault</div></div>`)},
+
+  {id:'commit_dialog', x:524, y:1008, lane:5, cat:'core', badge:'Git', title:'Commit & Push Dialog', kbd:'⇧⌘G',
+   src:'CommitDialog.tsx · SyncPill.tsx',
+   desc:'Review pending modified file counts, select target repository, generate an AI commit message in one click, and Commit or Commit & Push cleanly.',
+   craft:'Compact floating macOS sheet paired directly with the Status Bar Sync Pill.',
+   mini: mw('Commit & Push', `<div class="mw-card"><div style="font-size:6.8px;color:#666974">3 modified · main</div><div style="background:#f2f3f7;padding:3px;border-radius:5px;margin:3px 0;font-size:6.8px">chore: refine launch plan</div><div style="display:flex;justify-content:space-between"><span style="color:#8c52d6">✦ AI msg</span><span class="mw-cta">Push</span></div></div>`)},
+
+  {id:'conflict_modal', x:770, y:1008, lane:5, cat:'recovery', badge:'Recovery', title:'Git Conflict Resolver', kbd:'Sync Alert', lab:'recovery',
+   src:'ConflictResolverModal.tsx · ConflictNoteBanner.tsx',
+   desc:'Side-by-side macOS conflict sheet comparing Local (This Mac) vs Remote versions per file with Keep Local, Keep Remote, Keep Both, Open in Editor, and Commit Resolution.',
+   craft:'Selectable elevation-highlighted comparison cards matching our upgraded iOS ConflictComparison.',
+   mini: mw('Resolve Conflict', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px"><div class="mw-halo"><b>Local</b><div style="font-size:6.2px">macOS edit</div></div><div class="mw-card" style="padding:3px"><b>Remote</b><div style="font-size:6.2px">iPhone edit</div></div></div><div class="mw-cta" style="margin-top:auto">Keep Both &amp; Commit</div>`)},
+
+  {id:'sharing', x:1016, y:1008, lane:5, cat:'ai', badge:'Collab', title:'Share & Collaborators', kbd:'Toolbar',
+   src:'ShareDialog.tsx · SharedWithMeDialog.tsx · SharedReadOnlyBanner · AccessRevokedDialog',
+   desc:'Invite collaborators by email with Editor/Viewer roles, manage shared links, browse Shared With Me notes, and gracefully surface Read-Only or Revoked Access states.',
+   craft:'Native macOS people-list card with role capsules and one-click link copy.',
+   mini: mw('Share Launch meeting', `<div class="mw-card"><div class="mw-row"><b>Mia Rossi</b><span class="mw-pill" style="margin-left:auto">Editor</span></div><div class="mw-row"><b>Team Link</b><span class="mw-pill" style="margin-left:auto">Viewer</span></div><div class="mw-cta" style="margin-top:4px">Copy Share Link</div></div>`)},
+
+  {id:'settings_mcp', x:1262, y:1008, lane:5, cat:'core', badge:'Desktop', title:'macOS Settings (8) + MCP', kbd:'⌘,',
+   src:'SettingsPanel.tsx (8 sections) · McpSetupDialog.tsx · FeedbackDialog.tsx',
+   desc:'Native 2-pane macOS Settings sheet with filled white Phosphor icons on colored badges across all 8 desktop sections (Appearance, Workspaces, Vault Content, Workflow, Sync & Updates, AutoGit, AI & MCP, Privacy) plus one-click MCP setup and Feedback.',
+   craft:'Brings our iOS Settings icon craft directly to macOS Preferences while keeping all desktop power controls.',
+   mini: mw('Settings · ⌘,', `<div class="mw-cols c2"><div class="mw-pane side"><div class="mw-row on">☀ Appear</div><div class="mw-row">📂 Vaults</div><div class="mw-row">✦ AI/MCP</div><div class="mw-row">🛡 Privacy</div></div><div class="mw-pane"><b>Appearance</b><div class="mw-row">Auto-rename <span style="margin-left:auto;color:#0867e9">●</span></div><div class="mw-row">MCP Ready <span style="margin-left:auto;color:#109369">✓</span></div></div></div>`)},
+];
+
+const EDGES = [
+  // Lane 1 Onboarding
+  ['startup','welcome','First launch'],
+  ['startup','vault_missing','Path missing', true],
+  ['startup','workspace','Cached ready'],
+  ['welcome','ai_onboard','CLI scan'],
+  ['ai_onboard','telemetry','Continue'],
+  ['telemetry','workspace','Enter vault'],
+  ['welcome','workspace','Start Writing'],
+  ['vault_missing','workspace','Locate folder'],
+  ['workspace','git_setup','Local vault', true],
+  ['git_setup','commit_dialog','Git enabled'],
+  // Lane 2 Core Workspace
+  ['workspace','neighborhood','Explore links'],
+  ['workspace','changes','Pending pill'],
+  ['workspace','pulse','Pulse feed'],
+  ['workspace','views','Views +'],
+  ['workspace','types','Types ⚙'],
+  ['workspace','detached','Pop out'],
+  ['workspace','empty_banners','Zero / Banner', true],
+  ['pulse','diff_view','Click file'],
+  ['changes','diff_view','Review diff'],
+  ['changes','commit_dialog','Commit & Push'],
+  // Lane 3 Editors & Inspector
+  ['workspace','editor_rich','Open .md'],
+  ['workspace','sheet_editor','Open .sheet'],
+  ['workspace','file_preview','Open PDF/Img'],
+  ['workspace','bulk_bar','⌘-Select rows'],
+  ['editor_rich','editor_raw','⌘\\ Raw'],
+  ['editor_rich','diff_view','Diff tab'],
+  ['editor_rich','inspector','⇧⌘I'],
+  ['inspector','neighborhood','Backlinks'],
+  ['inspector','diff_view','Git history'],
+  // Lane 4 Overlays & AI
+  ['workspace','quickfind','⌘O / ⌘P'],
+  ['workspace','cmd_palette','⌘K'],
+  ['workspace','search_panel','⇧⌘F'],
+  ['workspace','compose_pop','New ▾'],
+  ['workspace','ai_workspace','⌘J'],
+  ['quickfind','editor_rich','Jump / Create'],
+  ['cmd_palette','ai_workspace','Ask AI tab'],
+  ['cmd_palette','settings_mcp','⌘,'],
+  ['compose_pop','editor_rich','New Note/Type'],
+  ['compose_pop','sheet_editor','New Sheet'],
+  ['compose_pop','views','New View'],
+  ['ai_workspace','detached','Pop-out AI'],
+  ['ai_workspace','diff_view','Action diff'],
+  // Lane 5 Vaults, Git, Sharing & Settings
+  ['workspace','vault_pop','Vault pill'],
+  ['vault_pop','clone_modal','Clone Git'],
+  ['vault_pop','settings_mcp','Manage'],
+  ['vault_pop','commit_dialog','Sync now'],
+  ['commit_dialog','conflict_modal','Diverged', true],
+  ['conflict_modal','editor_rich','Open in editor'],
+  ['workspace','sharing','Share btn'],
+  ['workspace','settings_mcp','⌘,'],
+  ['settings_mcp','welcome','Replay Tour', true],
+];
+
+const bi = (k, sz=13, c='currentColor') => `<svg width="${sz}" height="${sz}" style="color:${c};flex:none;display:inline-block;vertical-align:-2px"><use href="#bi-${k}"/></svg>`;
+let selectedId = 'quickfind';
+let activeFilter = 'all';
+let zoomMode = 'fit';
+
+const stage = document.getElementById('stage');
+const edgesSvg = document.getElementById('edges');
+const viewport = document.getElementById('viewport');
+const inspectorEl = document.getElementById('inspector');
+
+const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+function buildBoard(){
+  stage.querySelectorAll('.node').forEach(e => e.remove());
+  NODES.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'node';
+    el.dataset.id = n.id;
+    el.dataset.cat = n.cat;
+    el.style.left = n.x + 'px';
+    el.style.top = n.y + 'px';
+    el.innerHTML = `
+      <div class="node-head"><span class="node-title">${n.title}</span><span class="tag ${n.cat}">${n.badge}</span></div>
+      ${n.mini}
+      <div class="node-foot"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n.src.split('·')[0].trim()}</span><span class="kbd">${n.kbd}</span></div>`;
+    el.addEventListener('click', () => selectNode(n.id));
+    el.addEventListener('mouseenter', () => highlight(n.id));
+    el.addEventListener('mouseleave', () => highlight(selectedId));
+    stage.appendChild(el);
+  });
+
+  // Render SVG edges
+  const defs = edgesSvg.querySelector('defs').outerHTML;
+  let paths = defs;
+  EDGES.forEach(([from, to, label, dashed], idx) => {
+    const a = nodeMap[from], b = nodeMap[to];
+    if(!a || !b) return;
+    const ax = a.x + 107, ay = a.y + 82, bx = b.x + 107, by = b.y + 82;
+    let x1, y1, x2, y2, cx1, cy1, cx2, cy2;
+    if(Math.abs(ay - by) < 40){
+      const right = bx >= ax;
+      x1 = right ? a.x + 214 : a.x; y1 = ay;
+      x2 = right ? b.x : b.x + 214; y2 = by;
+      const dx = Math.max(30, Math.abs(x2 - x1) * 0.45);
+      cx1 = x1 + (right ? dx : -dx); cy1 = y1;
+      cx2 = x2 + (right ? -dx : dx); cy2 = y2;
+    } else {
+      const down = by > ay;
+      x1 = ax; y1 = down ? a.y + 162 : a.y;
+      x2 = bx; y2 = down ? b.y : b.y + 162;
+      const dy = Math.max(38, Math.abs(y2 - y1) * 0.45);
+      cx1 = x1; cy1 = y1 + (down ? dy : -dy);
+      cx2 = x2; cy2 = y2 + (down ? -dy : dy);
+    }
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    paths += `<path class="edge-path ${dashed?'dashed':''}" data-i="${idx}" data-from="${from}" data-to="${to}" d="M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}" marker-end="url(#arr)"/>`;
+    paths += `<text class="edge-lbl" data-i="${idx}" x="${mx}" y="${my-3}" text-anchor="middle">${label}</text>`;
+  });
+  edgesSvg.innerHTML = paths;
+  applyFilter();
+  selectNode(selectedId);
+  applyZoom();
+}
+
+function applyFilter(){
+  stage.querySelectorAll('.node').forEach(el => {
+    const match = activeFilter === 'all' || el.dataset.cat === activeFilter;
+    el.classList.toggle('dim', !match);
+  });
+}
+
+function highlight(id){
+  const connected = new Set([id]);
+  edgesSvg.querySelectorAll('.edge-path').forEach(p => {
+    const hit = p.dataset.from === id || p.dataset.to === id;
+    p.classList.toggle('hi', hit);
+    p.classList.toggle('dim', !hit);
+    p.setAttribute('marker-end', hit ? 'url(#arr-hi)' : 'url(#arr)');
+    if(hit){ connected.add(p.dataset.from); connected.add(p.dataset.to); }
+  });
+  edgesSvg.querySelectorAll('.edge-lbl').forEach(l => {
+    const p = edgesSvg.querySelector(`.edge-path[data-i="${l.dataset.i}"]`);
+    l.classList.toggle('hi', p?.classList.contains('hi'));
+  });
+  stage.querySelectorAll('.node').forEach(el => {
+    const matchFilter = activeFilter === 'all' || el.dataset.cat === activeFilter;
+    el.classList.toggle('dim', !(matchFilter && (connected.has(el.dataset.id) || activeFilter !== 'all')));
+  });
+}
+
+function selectNode(id){
+  selectedId = id;
+  stage.querySelectorAll('.node').forEach(el => el.classList.toggle('selected', el.dataset.id === id));
+  highlight(id);
+  const n = nodeMap[id];
+  const incoming = EDGES.filter(e => e[1] === id);
+  const outgoing = EDGES.filter(e => e[0] === id);
+  inspectorEl.innerHTML = `
+    <div>
+      <div class="insp-head">
+        <h2>${n.title}</h2>
+        <span class="tag ${n.cat}">${n.badge}</span>
+        <span class="kbd">${n.kbd}</span>
+      </div>
+      <p class="insp-desc">${n.desc}</p>
+      <div class="insp-note"><strong>macOS Craft &amp; Source:</strong> ${n.craft}<div style="margin-top:5px;font-family:var(--mono);font-size:11px;color:var(--mut)">${n.src}</div></div>
+      ${n.lab ? `<button class="lab-jump" id="jump-lab" data-sc="${n.lab}">Try live in macOS Interaction Lab →</button>` : ''}
+    </div>
+    <div>
+      <div class="conn-group">
+        <div class="conn-label">Incoming Flows (${incoming.length})</div>
+        <div class="conn-pills">${incoming.length ? incoming.map(([f,,lbl])=>`<button class="conn-pill" data-jump="${f}">${nodeMap[f].title} <small>· ${lbl}</small></button>`).join('') : '<span style="font-size:12px;color:var(--mut)">Entry point</span>'}</div>
+      </div>
+      <div class="conn-group">
+        <div class="conn-label">Outgoing Flows (${outgoing.length})</div>
+        <div class="conn-pills">${outgoing.length ? outgoing.map(([,t,lbl])=>`<button class="conn-pill" data-jump="${t}">${nodeMap[t].title} <small>· ${lbl}</small></button>`).join('') : '<span style="font-size:12px;color:var(--mut)">Terminal modal / sheet</span>'}</div>
+      </div>
+    </div>`;
+  inspectorEl.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.jump;
+    selectNode(t);
+    const tn = nodeMap[t];
+    const scale = currentScale();
+    viewport.scrollTo({left: Math.max(0, tn.x * scale - 140), top: Math.max(0, tn.y * scale - 120), behavior:'smooth'});
+  }));
+  inspectorEl.querySelector('#jump-lab')?.addEventListener('click', e => {
+    labState.sc = e.currentTarget.dataset.sc;
+    switchTab('lab');
+  });
+}
+
+function currentScale(){
+  if(zoomMode === 'fit') return Math.min(1, Math.max(0.36, (viewport.clientWidth - 20) / 1940));
+  return parseFloat(zoomMode);
+}
+function applyZoom(){
+  const s = currentScale();
+  stage.style.transform = `scale(${s})`;
+  stage.style.width = (1940) + 'px';
+  stage.style.height = (1230) + 'px';
+}
+
+// Drag-to-pan viewport
+let panning = false, px = 0, py = 0, sx = 0, sy = 0;
+viewport.addEventListener('mousedown', e => {
+  if(e.target.closest('.node')) return;
+  panning = true; px = e.clientX; py = e.clientY; sx = viewport.scrollLeft; sy = viewport.scrollTop;
+});
+window.addEventListener('mousemove', e => {
+  if(!panning) return;
+  viewport.scrollLeft = sx - (e.clientX - px);
+  viewport.scrollTop = sy - (e.clientY - py);
+});
+window.addEventListener('mouseup', () => panning = false);
+
+// Filters & Zoom
+document.getElementById('filters').addEventListener('click', e => {
+  const c = e.target.closest('.chip');
+  if(!c) return;
+  activeFilter = c.dataset.filter;
+  document.querySelectorAll('#filters .chip').forEach(x => x.classList.toggle('active', x === c));
+  applyFilter();
+});
+document.querySelectorAll('.zbtn').forEach(b => b.addEventListener('click', () => {
+  zoomMode = b.dataset.zoom;
+  document.querySelectorAll('.zbtn').forEach(x => x.classList.toggle('active', x === b));
+  applyZoom();
+}));
+
+// TAB 2: Live macOS Things-Inspired Interaction Lab
+const labState = {sc:'tour', dark:false, tourStep:0, qf:'', composeSub:false, rec:'inbox', aiSent:false};
+function renderLab(){
+  const mac = document.getElementById('lab-mac');
+  mac.classList.toggle('dark', labState.dark);
+  document.querySelectorAll('.sc-card').forEach(c => c.classList.toggle('active', c.dataset.sc === labState.sc));
+  document.querySelectorAll('#rec-pills .sub-pill').forEach(p => p.classList.toggle('on', p.dataset.rec === labState.rec));
+
+  const baseChrome = (overlayHtml='', sideGlow='', listContent='', docContent='') => `
+    <div class="lm-bar">
+      <div style="display:flex;align-items:center;gap:8px"><span class="mw-dots"><i></i><i></i><i></i></span><span style="display:inline-flex;align-items:center;gap:5px">${bi('folder',13,'var(--m-blue)')}<b>Personal ▾</b></span></div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="mw-pill" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px" data-lab="sc:quickfind">${bi('search',11,'var(--m-sub)')}Quick Find ⌘O</span>
+        <span class="mw-pill" style="background:var(--m-blue);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:4px" data-lab="sc:compose">${bi('plus',11,'#fff')}New ▾</span>
+      </div>
+    </div>
+    <div class="lm-body">
+      <div class="lm-side">
+        <div class="${sideGlow==='inbox'?'mw-halo':''}">
+          <div class="lm-nav on">${bi('tray',13,'var(--m-blue)')}<span>Inbox</span><span style="margin-left:auto;opacity:.6">7</span></div>
+          <div class="lm-nav">${bi('files',13,'var(--m-blue)')}<span>All Notes</span></div>
+          <div class="lm-nav">${bi('pulse',13,'#109369')}<span>Pulse</span></div>
+        </div>
+        <div class="${sideGlow==='struct'?'mw-halo':''}" style="margin-top:6px">
+          <div style="font-size:9.5px;font-weight:700;color:var(--m-dim);padding:3px 6px">FAVORITES</div>
+          <div class="lm-nav">${bi('star',12,'#d58809')}<span>Dolomites</span></div>
+          <div style="font-size:9.5px;font-weight:700;color:var(--m-dim);padding:3px 6px">VIEWS &amp; TYPES</div>
+          <div class="lm-nav">${bi('funnel',12,'#109369')}<span>Beta Launch</span></div>
+          <div class="lm-nav">${bi('cal',12,'#d58809')}<span>Meetings</span></div>
+        </div>
+      </div>
+      <div class="lm-list">${listContent || `
+        <b style="font-size:13px">Inbox <span style="color:var(--m-dim);font-weight:500">7</span></b>
+        <div style="padding:7px;border-radius:8px;background:rgba(8,103,233,.11);border:1px solid rgba(8,103,233,.2)"><b>Launch meeting</b><div style="color:var(--m-sub);font-size:10px">Walk through Launch plan…</div></div>
+        <div style="padding:7px;border-radius:8px"><b>Dolomites in July ★</b><div style="color:var(--m-sub);font-size:10px">Early train to Bolzano…</div></div>
+        <div style="padding:7px;border-radius:8px"><b>Q1 Launch Budget</b><div style="color:var(--m-sub);font-size:10px">.sheet · $2,349 total</div></div>
+      `}</div>
+      <div class="lm-doc">${docContent || `
+        <div style="font-size:10.5px;color:var(--m-sub);margin-bottom:4px">Meeting · In progress · 9:32 AM ⌄</div>
+        <h3 style="margin:0 0 8px;font-size:18px;letter-spacing:-.4px">Launch meeting</h3>
+        <p style="margin:0 0 8px">Move the review to Friday and walk through <span style="color:var(--m-blue);text-decoration:underline">Launch plan</span> together.</p>
+        <div style="color:var(--m-dim);text-decoration:line-through">✓ Confirm the room</div>
+        <div style="color:var(--m-ink)">○ Share macOS &amp; TestFlight notes</div>
+      `}</div>
+      ${overlayHtml}
+    </div>`;
+
+  if(labState.sc === 'tour'){
+    const steps = [
+      {glow:'', card:`<div style="position:absolute;inset:0;background:rgba(15,18,26,.34);display:grid;place-items:center"><div class="mw-card" style="width:290px;padding:18px;border-radius:18px;text-align:center;color:var(--m-ink);background:var(--m-bg);border-color:var(--m-line)"><b style="font-size:16px">Welcome to Tolaria</b><p style="font-size:12px;color:var(--m-sub);margin:6px 0 12px">Plain Markdown on your Mac, organized with Things-like clarity.</p><button class="lab-jump" style="width:100%;justify-content:center" data-lab="tour:1">Let’s Go!</button></div></div>`},
+      {glow:'inbox', card:`<div style="position:absolute;left:154px;top:16px;width:250px" class="mw-card"><b style="font-size:13px;color:var(--m-ink)">Keep your mind clear</b><p style="font-size:11.5px;color:var(--m-sub);margin:4px 0 10px">Capture with ⌘N straight into Inbox. Organize when you’re ready.</p><button class="lab-jump" data-lab="tour:2">Continue →</button></div>`},
+      {glow:'struct', card:`<div style="position:absolute;left:154px;top:104px;width:250px" class="mw-card"><b style="font-size:13px;color:var(--m-ink)">Structure without lock-in</b><p style="font-size:11.5px;color:var(--m-sub);margin:4px 0 10px">Favorites, Saved Views, and Types sit directly on standard Markdown files.</p><button class="lab-jump" data-lab="tour:3">Continue →</button></div>`},
+      {glow:'', card:`<div style="position:absolute;right:14px;top:12px;width:260px" class="mw-card"><b style="font-size:13px;color:var(--m-ink)">Quick Find &amp; Dark Compose</b><p style="font-size:11.5px;color:var(--m-sub);margin:4px 0 10px">Press ⌘O to float Quick Find or click New ▾ for Types &amp; Sheets.</p><button class="lab-jump" data-lab="tour:0">Restart Tour</button></div>`},
+    ];
+    const st = steps[labState.tourStep];
+    mac.innerHTML = baseChrome(st.card, st.glow);
+  }
+  else if(labState.sc === 'quickfind'){
+    const items = [
+      {t:'Launch meeting', s:'Work/Launch meeting.md · Meeting'},
+      {t:'Dolomites in July ★', s:'Travel/Dolomites in July.md · Place'},
+      {t:'Q1 Launch Budget', s:'Work/Q1 Launch Budget.sheet · Sheet'},
+      {t:'Architecture Spec', s:'Assets/Architecture Spec.pdf · PDF'},
+    ].filter(x => !labState.qf.trim() || (x.t+x.s).toLowerCase().includes(labState.qf.toLowerCase()));
+    mac.innerHTML = baseChrome(`<div style="position:absolute;inset:0;background:rgba(15,18,26,.34);display:flex;justify-content:center;padding-top:20px">
+      <div class="mw-card" style="width:min(380px,92%);height:fit-content;padding:12px;border-radius:18px;background:var(--m-bg);border-color:var(--m-line)">
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <input id="lab-qf-in" value="${labState.qf.replaceAll('"','&quot;')}" placeholder="Quick Find notes, sheets, PDFs…" style="flex:1;height:32px;padding:0 11px;border-radius:99px;border:1px solid var(--m-line);background:var(--m-side);outline:none;font-size:12px">
+        </div>
+        <div style="display:flex;gap:5px;margin-bottom:8px"><span class="mw-pill" style="background:rgba(8,103,233,.14);color:var(--m-blue)">Inbox ✓</span><span class="mw-pill">All Notes</span><span class="mw-pill">Pulse</span></div>
+        ${items.length ? items.map((x,i)=>`<div style="padding:6px 8px;border-radius:8px;background:${i===0?'rgba(8,103,233,.11)':'transparent'}"><b style="display:block;font-size:12px">${x.t}</b><small style="color:var(--m-sub);font-size:10.5px">${x.s}</small></div>`).join('')
+          : `<div style="text-align:center;padding:14px"><b style="display:block;margin-bottom:6px">No match for “${labState.qf}”</b><button class="lab-jump" data-lab="qf:clear">+ Create note “${labState.qf}”</button></div>`}
+      </div>
+    </div>`);
+    const qfIn = document.getElementById('lab-qf-in');
+    if(qfIn){ qfIn.focus(); qfIn.setSelectionRange(qfIn.value.length, qfIn.value.length); qfIn.addEventListener('input', e => { labState.qf = e.target.value; renderLab(); }); }
+  }
+  else if(labState.sc === 'compose'){
+    mac.innerHTML = baseChrome(`<div class="mw-dark" style="position:absolute;top:10px;right:12px;width:248px;padding:10px;border-radius:16px">
+      ${labState.composeSub ? `
+        <button style="border:0;background:none;color:#fff;text-align:left;font-weight:700;font-size:12px;padding:4px" data-lab="csub:0">← New From Type</button>
+        <div style="padding:5px 7px;border-radius:8px;background:rgba(255,255,255,.08);font-size:11.5px">📅 New Meeting</div>
+        <div style="padding:5px 7px;font-size:11.5px">📍 New Place</div>
+        <div style="padding:5px 7px;font-size:11.5px">🧊 New Project</div>
+        <div style="padding:5px 7px;font-size:11.5px">🪶 New Essay</div>
+      ` : `
+        <div style="padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.1);display:flex;gap:8px;align-items:flex-start">${bi('plus',14,'#fff')}<div><b style="font-size:12px">New Note</b><div style="font-size:10px;opacity:.7">Capture straight into Inbox · ⌘N</div></div></div>
+        <button style="border:0;background:none;color:#fff;text-align:left;padding:6px 8px;border-radius:9px;display:flex;gap:8px;align-items:flex-start" data-lab="csub:1">${bi('cube',14,'#6fb4ff')}<div><b style="font-size:12px;color:#6fb4ff">New From Type…</b><div style="font-size:10px;opacity:.7">Click to preview inline Type picker →</div></div></button>
+        <div style="padding:6px 8px;display:flex;gap:8px;align-items:flex-start">${bi('table',14,'#4ae0ad')}<div><b style="font-size:12px;color:#4ae0ad">New Spreadsheet</b><div style="font-size:10px;opacity:.7">Formulas &amp; [[wikilink]] cells</div></div></div>
+        <div style="padding:6px 8px;display:flex;gap:8px;align-items:flex-start">${bi('folder',14,'#fbbf24')}<div><b style="font-size:12px;color:#fbbf24">New Folder / Saved View</b><div style="font-size:10px;opacity:.7">Organize directly on disk</div></div></div>
+      `}
+    </div>`);
+  }
+  else if(labState.sc === 'ai'){
+    mac.innerHTML = baseChrome('', '', '', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;height:100%">
+        <div>
+          <b style="font-size:14px">Launch meeting</b>
+          <p style="font-size:11px;color:var(--m-sub)">Walk through Launch plan and verify offline first-launch capture.</p>
+          ${labState.aiSent ? `<div style="padding:7px;border-radius:8px;background:rgba(8,103,233,.1);font-size:10.5px;color:var(--m-blue)"><b>✦ Applied AI Summary:</b> Verified offline capture + $420 relay cost.</div>` : ''}
+        </div>
+        <div style="border-left:1px solid var(--m-line);padding-left:10px;display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#8c52d6">✦ Claude Opus</b><span class="mw-pill">Safe</span></div>
+          <div style="padding:7px;border-radius:9px;background:var(--m-side);font-size:10.5px">Found 1 open question in <b>[[Launch meeting]]</b> + $420 relay estimate in <b>[[Q1 Budget]]</b>.</div>
+          <button class="lab-jump" style="font-size:11px;padding:5px 10px" data-lab="ai:apply">${labState.aiSent ? 'Applied to Note ✓' : 'Apply Edit to Note'}</button>
+        </div>
+      </div>`);
+  }
+  else if(labState.sc === 'recovery'){
+    const map = {
+      inbox:`<div style="text-align:center;margin:48px auto;max-width:240px"><div style="width:44px;height:44px;border-radius:14px;background:rgba(16,147,105,.14);color:#109369;display:grid;place-items:center;margin:0 auto 8px;font-size:20px">✓</div><b>Inbox Zero</b><p style="font-size:11.5px;color:var(--m-sub)">All thoughts organized. Capture anytime with ⌘N.</p></div>`,
+      missing:`<div style="text-align:center;margin:40px auto;max-width:260px"><div style="width:44px;height:44px;border-radius:14px;background:rgba(213,136,9,.14);color:#d58809;display:grid;place-items:center;margin:0 auto 8px;font-size:20px">⚠</div><b>Vault folder moved</b><p style="font-size:11.5px;color:var(--m-sub)">Your Markdown files are safe. Point Tolaria to the moved directory.</p><span class="mw-cta" style="padding:5px 12px;font-size:11px">Locate Folder…</span></div>`,
+      conflict:`<div style="padding:4px"><b>Sync Conflict · Launch meeting.md</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div class="mw-halo" style="padding:8px"><b>This Mac</b><div style="font-size:10px;color:var(--m-sub)">Invite design team</div></div><div class="mw-card" style="padding:8px"><b>iPhone</b><div style="font-size:10px;color:var(--m-sub)">Test airplane mode</div></div></div><span class="mw-cta" style="padding:5px 12px;font-size:11px">Keep Both &amp; Commit</span></div>`,
+      rename:`<div style="background:rgba(8,103,233,.11);padding:8px 10px;border-radius:9px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-size:11px"><span><b>Renamed externally</b> · Update 3 wikilinks?</span><span class="mw-cta" style="padding:3px 8px">Update</span></div><b>Launch meeting</b><p style="font-size:11.5px;color:var(--m-sub)">Non-blocking top banner preserves writing flow while updating backlinks safely.</p>`
+    };
+    mac.innerHTML = baseChrome('', '', '', map[labState.rec]);
+  }
+}
+
+document.getElementById('lab-mac').addEventListener('click', e => {
+  const el = e.target.closest('[data-lab]');
+  if(!el) return;
+  const v = el.dataset.lab;
+  if(v.startsWith('tour:')){ labState.tourStep = +v.slice(5); renderLab(); }
+  else if(v.startsWith('sc:')){ labState.sc = v.slice(3); renderLab(); }
+  else if(v.startsWith('csub:')){ labState.composeSub = v.slice(5)==='1'; renderLab(); }
+  else if(v === 'qf:clear'){ labState.qf = ''; renderLab(); }
+  else if(v === 'ai:apply'){ labState.aiSent = !labState.aiSent; renderLab(); }
+});
+document.querySelectorAll('.sc-card').forEach(c => c.addEventListener('click', e => {
+  const pill = e.target.closest('.sub-pill');
+  if(pill){ labState.rec = pill.dataset.rec; labState.sc = 'recovery'; renderLab(); return; }
+  labState.sc = c.dataset.sc; renderLab();
+}));
+document.getElementById('lab-theme').addEventListener('click', e => {
+  labState.dark = !labState.dark;
+  e.currentTarget.textContent = labState.dark ? 'Light Mode' : 'Dark Mode';
+  renderLab();
+});
+
+// TAB 3: Complete Desktop Screen Matrix
+function renderMatrix(){
+  const lanes = ['','1 · Onboarding','2 · Core Workspace','3 · Editor & Inspector','4 · Overlays & AI','5 · Vaults, Git & Settings'];
+  document.getElementById('view-matrix').innerHTML = `<div class="matrix-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div><b style="font-size:14px">All 32 Tolaria Desktop Screens Accounted For</b><div style="font-size:12px;color:var(--mut)">Every screen, dialog, panel, window, and banner from <code>src/components/</code> mapped into the macOS prototype</div></div>
+      <span class="tab-badge">100% Desktop Coverage</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="matrix-tbl">
+        <thead><tr><th>#</th><th>Screen / Surface</th><th>Lane</th><th>Shortcut</th><th>Desktop Source</th><th>Things / Native macOS Direction</th></tr></thead>
+        <tbody>
+          ${NODES.map((n,i)=>`<tr>
+            <td style="color:var(--mut);font-variant-numeric:tabular-nums">${i+1}</td>
+            <td><b>${n.title}</b> <span class="tag ${n.cat}" style="margin-left:4px">${n.badge}</span></td>
+            <td style="white-space:nowrap;color:var(--mut)">${lanes[n.lane]}</td>
+            <td><span class="kbd">${n.kbd}</span></td>
+            <td><code>${n.src}</code></td>
+            <td>${n.craft}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  ['board','lab','matrix'].forEach(k => document.getElementById('view-'+k).classList.toggle('hidden', k !== name));
+  if(name === 'board') applyZoom();
+  if(name === 'lab') renderLab();
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+window.addEventListener('resize', applyZoom);
+
+buildBoard();
+renderLab();
+renderMatrix();
+</script>
+</body>
+</html>
