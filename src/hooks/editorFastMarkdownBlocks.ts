@@ -76,9 +76,9 @@ interface SingleLineParseInput {
   line: MarkdownLine
 }
 
-const HEADING_RE = /^(#{1,6})[ \t]+(.+?)\s*#*\s*$/u
-const ORDERED_LIST_RE = /^([ \t]*)(\d+)[.)][ \t]+(.+)$/u
-const UNORDERED_LIST_RE = /^([ \t]*)([-*+])[ \t]+(.+)$/u
+const HEADING_RE = /^(#{1,6})(?=[ \t]|$)(.*?)(?:[ \t]+#+|)[ \t]*$/
+const ORDERED_LIST_RE = /^([ \t]*)(\d+)[.)](?:[ \t]+(.*)|)$/u
+const UNORDERED_LIST_RE = /^([ \t]*)([-*+])(?:[ \t]+(.*)|)$/u
 const CHECK_LIST_PREFIX_RE = /^([ \t]*)([-*+])[ \t]+\[([ xX])\]/u
 const THEMATIC_BREAK_RE = /^[ \t]{0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*$/u
 const MARKDOWN_IMAGE_RE = /(^|[^\\])!\[[^\]]*\]\(/u
@@ -140,7 +140,7 @@ function headingBlock(line: MarkdownLine): BlockLike | null {
       backgroundColor: 'default',
       textAlignment: 'left',
     },
-    content: parseInline(match[2]),
+    content: parseInline(match[2].trim()),
     children: [],
   }
 }
@@ -173,7 +173,7 @@ function listLine(line: MarkdownLine): ListLine | null {
       depth: listDepth(ordered[1]),
       marker: ordered[2],
       orderedStart: Number(ordered[2]),
-      text: ordered[3],
+      text: ordered[3] ?? '',
       type: 'numberedListItem',
     }
   }
@@ -183,7 +183,7 @@ function listLine(line: MarkdownLine): ListLine | null {
   return {
     depth: listDepth(unordered[1]),
     marker: unordered[2],
-    text: unordered[3],
+    text: unordered[3] ?? '',
     type: 'bulletListItem',
   }
 }
@@ -334,13 +334,19 @@ function markdownLine(lines: MarkdownLine[], index: LineIndex): MarkdownLine {
   return lines.at(index) ?? ''
 }
 
+/** Right below text, a list marker without text of its own (`-` or `2026.`) is more text. */
+function startsList(line: MarkdownLine): boolean {
+  const item = listLine(line)
+  return item !== null && (item.type === 'checkListItem' || item.text !== '')
+}
+
 function startsBlock(lines: MarkdownLine[], index: LineIndex): boolean {
   const line = markdownLine(lines, index)
   return Boolean(
     imageBlock(line) ||
       headingBlock(line) ||
       quoteBlock(line) ||
-      listLine(line) ||
+      startsList(line) ||
       readMarkdownFence(line) !== null ||
       THEMATIC_BREAK_RE.test(line) ||
       isTableStart({ line, nextLine: markdownLine(lines, index + 1) })
