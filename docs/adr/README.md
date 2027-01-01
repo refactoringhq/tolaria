@@ -334,7 +334,7 @@ proposed → active → superseded
 | [0342](0342-sheet-columns-fit-content-unless-width-is-saved.md) | Sheet columns fit their content unless the note saves a width | active |
 | [0343](0343-pdf-preview-legacy-build-and-webview-polyfills.md) | PDF preview uses the PDF.js legacy build plus webview polyfills | active |
 | [0344](0344-web-uses-the-desktop-frame.md) | Tolaria Web uses the desktop's frame, with web content in the sidebar's slots | active |
-| [0345](0345-living-ui-catalog-with-desktop-and-web-separation.md) | Living UI catalog with separated Desktop and Web capture pipelines | active |
+| [0345](0345-living-ui-catalog-with-desktop-and-web-separation.md) | Living interactive UI catalog in `refactoringhq/tolaria-ui` with separated Desktop and Web live mounts | active |
 | [0346](0346-web-sidebar-without-window-row.md) | Tolaria Web's sidebar has no window row, and mentions syncing only when something is wrong | active |
 | [0347](0347-shared-notes-have-a-page-of-their-own.md) | Someone else's single notes open without the vault around them, listed by the browser from what was shared | active |
 | [0348](0348-invitations-are-offers-until-accepted.md) | An invitation is an offer until it is accepted, and its seat is charged then; the server alone decides about seats | active |
