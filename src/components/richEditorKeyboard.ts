@@ -22,6 +22,11 @@ type ConsumableKeyboardEvent = Pick<KeyboardEvent, 'preventDefault'> & Partial<
   Pick<KeyboardEvent, 'stopImmediatePropagation' | 'stopPropagation'>
 >
 
+// WebKitGTK reports Shift+Tab (ISO_Left_Tab) as key "Unidentified", code "Tab".
+export function isTabKeyboardEvent(event: Pick<KeyboardEvent, 'code' | 'key'>): boolean {
+  return event.key === 'Tab' || event.code === 'Tab'
+}
+
 export function activeRichEditorView(editor: RichEditorViewOwner): RichEditorView | undefined {
   return editor._tiptapEditor?.view ?? editor.prosemirrorView
 }
