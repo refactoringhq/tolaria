@@ -15,7 +15,9 @@ import {
   type EditorBlocks,
 } from './editorParsedBlockCache'
 import { tryParseFastMarkdownBlocksOffThread } from './editorFastMarkdownBlocks'
+import type { BlockLike } from '../utils/durableMarkdownBlocks'
 import { logEditorBlockResolutionTrace } from '../utils/editorPerformanceTrace'
+import { withoutLineBreakSpaces } from '../utils/lineBreakSpaces'
 import {
   captureRichEditorMarkdownSource,
   injectRichEditorMarkdownBlocks,
@@ -200,9 +202,9 @@ function repairParsedMarkdownBlocks(parsed: MarkdownParseResult): EditorBlocks {
     repairMalformedEditorBlocks(parsed.blocks) as EditorBlocks,
   )
   if (parsed.usedSourceFallback) return parseSafeBlocks
-  return inferCodeBlockLanguages(
-    repairMalformedEditorBlocks(injectRichEditorMarkdownBlocks(parseSafeBlocks)) as EditorBlocks,
-  ) as EditorBlocks
+  // Only here, not in injectRichEditorMarkdownBlocks: the server's stored live notes have the space and would count as edited.
+  const blocks = withoutLineBreakSpaces(injectRichEditorMarkdownBlocks(parseSafeBlocks) as BlockLike[])
+  return inferCodeBlockLanguages(repairMalformedEditorBlocks(blocks) as EditorBlocks) as EditorBlocks
 }
 
 function traceResolvedState(
