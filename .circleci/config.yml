@@ -13,12 +13,6 @@ parameters:
     description: >-
       Run the core editor performance regression gate. Its thresholds are calibrated on Apple
       Silicon and fail on CircleCI Docker large, so it stays opt-in until CI baselines exist.
-  run_ui_catalog:
-    type: boolean
-    default: false
-    description: >-
-      Capture Tolaria Desktop and Tolaria Web UI catalog screenshots, compute visual diffs,
-      build the static catalog app, and upload artifacts (plus optional R2 sync when configured).
   frontend_coverage_shards:
     type: integer
     default: 6
@@ -1843,44 +1837,6 @@ jobs:
               --clobber \
               "${release_files[@]}"
 
-  ui-catalog-capture:
-    executor: browser
-    steps:
-      - checkout
-      - install_frontend_dependencies
-      - run:
-          name: Validate UI catalog scenarios, live mounts, and unit tests
-          command: |
-            pnpm ui-catalog:validate
-            pnpm ui-catalog:test
-      - run:
-          name: Build live UI catalog manifest and bundle
-          command: |
-            pnpm ui-catalog:merge --label "ci-${CIRCLE_SHA1:0:8}"
-            pnpm ui-catalog:build
-            pnpm ui-catalog:stats
-      - restore_cache:
-          keys:
-            - ui-catalog-playwright-v1-{{ checksum "pnpm-lock.yaml" }}
-            - web-gates-playwright-v1-{{ checksum "pnpm-lock.yaml" }}
-            - playwright-v1-
-      - run:
-          name: Install Playwright Chromium for UI catalog render-health smoke
-          command: pnpm exec playwright install --with-deps chromium
-      - save_cache:
-          key: ui-catalog-playwright-v1-{{ checksum "pnpm-lock.yaml" }}
-          paths:
-            - ~/.cache/ms-playwright
-      - run:
-          name: Verify every live component and scenario renders without runtime errors
-          command: pnpm ui-catalog:health
-      - store_artifacts:
-          path: apps/ui-catalog/dist
-          destination: ui-catalog
-      - store_artifacts:
-          path: apps/ui-catalog/public/catalog-data/catalog.json
-          destination: ui-catalog-manifest.json
-
   publish-docs:
     executor: node
     steps:
@@ -2117,16 +2073,6 @@ workflows:
     when: << pipeline.parameters.run_performance_gate >>
     jobs:
       - performance-regression:
-          filters:
-            branches:
-              ignore: gh-pages
-            tags:
-              ignore: /.*/
-
-  ui-catalog:
-    when: << pipeline.parameters.run_ui_catalog >>
-    jobs:
-      - ui-catalog-capture:
           filters:
             branches:
               ignore: gh-pages

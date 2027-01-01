@@ -7,9 +7,6 @@
 			"!target",
 			"!dist",
 			"!apps/web/dist",
-			"!apps/ui-catalog/dist",
-			"!apps/ui-catalog/data",
-			"!apps/ui-catalog/public/catalog-data",
 			"!node_modules"
 		]
 	},

@@ -9,9 +9,6 @@ export default eslintConfig.defineConfig([
 	eslintConfig.globalIgnores([
 		"dist",
 		"apps/web/dist",
-		"apps/ui-catalog/dist",
-		"apps/ui-catalog/data",
-		"apps/ui-catalog/public/catalog-data",
 		"coverage",
 		"site/.vitepress/cache/",
 		"site/.vitepress/dist/",

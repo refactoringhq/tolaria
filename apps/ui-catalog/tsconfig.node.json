@@ -1,9 +1,0 @@
-{
-	"extends": "./tsconfig.json",
-	"compilerOptions": {
-		"tsBuildInfoFile": "../../node_modules/.tmp/tsconfig.ui-catalog.node.tsbuildinfo",
-		"types": ["node"]
-	},
-	"include": ["engine", "scenarios", "test/engineAndSanitizer.test.ts"],
-	"exclude": ["dist", "public/catalog-data", "data"]
-}
