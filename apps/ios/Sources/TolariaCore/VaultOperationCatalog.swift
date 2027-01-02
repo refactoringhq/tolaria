@@ -89,7 +89,9 @@ struct VaultOperationCatalog {
         guard !name.isEmpty, validName(name), name.lowercased() != "node_modules" else { return false }
         #if canImport(UniformTypeIdentifiers)
         let suffix = (name as NSString).pathExtension
-        if !suffix.isEmpty, UTType(filenameExtension: suffix)?.conforms(to: .package) == true { return false }
+        // The same extension can describe a file or a directory (for example .app).
+        if !suffix.isEmpty, let type = UTType(filenameExtension: suffix, conformingTo: .directory),
+           type.conforms(to: .package) { return false }
         #endif
         return true
     }
