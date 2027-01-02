@@ -14,6 +14,13 @@ struct NoteExport: Identifiable, Sendable {
     private let unclosed: Bool
     private let sheet: Bool
 
+    /// An unopened row is only an index snapshot. Reject a replaced, removed or unindexed file.
+    static func checkedMarkdown(_ note: Note, on disk: VaultDisk) async throws -> Self {
+        let current = try await ListNoteReadback(note).readback(on: disk)
+        try Task.checkCancellation()
+        return Self(path: current.path, source: current.source, format: .markdown)
+    }
+
     init(path: String, source: String, format: Format) {
         let snapshot = Note(path: path, source: source, modified: .distantPast)
         self.path = path

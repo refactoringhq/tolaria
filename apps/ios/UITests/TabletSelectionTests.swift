@@ -110,9 +110,7 @@ final class TabletSelectionTests: XCTestCase {
         XCTAssertTrue(row(file).waitForExistence(timeout: 6))
         XCTAssertEqual(filename.label, active ?? file)
         capture("Inbox before organizing")
-        row(file).swipeLeft(velocity: .fast)
-        let action = app.buttons["Mark as Organized"].firstMatch
-        if action.exists && action.isHittable { action.tap() }
+        app.fileInboxNote(row(file))
     }
 
     private func assertAdvanced(from file: String, to next: String) {

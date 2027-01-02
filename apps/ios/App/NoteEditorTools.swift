@@ -8,7 +8,10 @@ final class NoteEditorTools: ObservableObject {
     @Published private(set) var findRequest = 0
     @Published var searching = false
     @Published var replacing = false
-    @Published var showingOutline = false
+    @Published var outlineSheet = false
+    @Published var outlinePopover = false
+    @Published var showingExamples = false
+    var showingOutline: Bool { outlineSheet || outlinePopover }
     @Published var blockSession: MarkdownBlockSession?
     @Published var linkSession: MarkdownLinkSession?
     @Published var query = "" {
@@ -19,7 +22,6 @@ final class NoteEditorTools: ObservableObject {
     @Published var regex = false { didSet { search() } }
     @Published private(set) var result = NoteTextSearch("", query: "")
     @Published private(set) var current = 0
-    @Published private(set) var headings = NoteOutline("")
 
     weak var session: EditorSession?
     weak var editor: NoteTextView.Coordinator?
@@ -41,7 +43,7 @@ final class NoteEditorTools: ObservableObject {
         searchedSource == editor?.sourceMode && searchedSource == session?.raw
     }
 
-    var editingForm: Bool { blockSession != nil || linkSession != nil }
+    var editingForm: Bool { blockSession != nil || linkSession != nil || showingExamples }
 
     var canReplace: Bool { currentMode && input?.isEditable == true && !result.ranges.isEmpty }
 
@@ -87,28 +89,39 @@ final class NoteEditorTools: ObservableObject {
         if resumeFocus { input?.becomeFirstResponder() }
     }
 
-    func outline() {
-        guard let input else { return }
+    func outline(anchored: Bool = false) {
+        guard let input, input.markedTextRange == nil, !showingOutline else { return }
         session?.reading = false
-        headings = outline(for: input)
-        showingOutline = true
+        if anchored { outlinePopover = true } else { outlineSheet = true }
     }
 
-    private func outline(for input: MarkdownTextInput) -> NoteOutline {
-        NoteOutline(input.text, title: session?.currentNote().title, raw: editor?.sourceMode == true)
+    func closeOutline() {
+        outlineSheet = false
+        outlinePopover = false
     }
 
-    func jump(to item: NoteOutline.Item) {
-        guard let input else { return }
-        guard let offset = headings.location(of: item, in: input.text) else {
-            headings = outline(for: input)
-            return
+    func loadOutline() async -> NoteOutline? {
+        guard let input, let raw = editor?.sourceMode, raw == session?.raw else { return nil }
+        let text = input.text ?? ""
+        let title = session?.currentNote().title
+        let work = Task.detached(priority: .userInitiated) {
+            NoteOutline(text, title: title, raw: raw)
         }
-        showingOutline = false
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: { work.cancel() }
+    }
+
+    func jump(to item: NoteOutline.Item, in outline: NoteOutline) -> Bool {
+        guard let input, input.markedTextRange == nil, editor?.sourceMode == outline.raw,
+              session?.raw == outline.raw, let offset = outline.location(of: item, in: input.text)
+        else { return false }
+        closeOutline()
         let target = NSRange(location: offset, length: 0)
         input.sections.reveal(target, in: input)
         input.selectedRange = target
         input.scrollRangeToVisible(target)
+        return true
     }
 
     func navigate(_ direction: Int) {
@@ -183,46 +196,19 @@ private struct NoteEditorPanels: ViewModifier {
             .sheet(item: $tools.linkSession, onDismiss: model.processIncomingLink) { session in
                 MarkdownLinkForm(session: session).workspaceSheet()
             }
-            .sheet(isPresented: $tools.showingOutline) {
-                NoteHeadings(tools: tools)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-                    .workspaceSheet()
+            .sheet(isPresented: $tools.outlineSheet) {
+                NoteBlockNavigator(tools: tools)
             }
-    }
-}
-
-private struct NoteHeadings: View {
-    @ObservedObject var tools: NoteEditorTools
-
-    var body: some View {
-        NavigationStack {
-            List(tools.headings.items) { item in
-                Button {
-                    tools.jump(to: item)
-                } label: {
-                    Text(item.title.isEmpty ? tr("tableOfContents.untitledHeading") : item.title)
-                        .font(item.level < 3 ? .headline : .body)
-                        .foregroundStyle(.primary)
-                        .padding(.leading, CGFloat(item.level - 1) * 13)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+            .sheet(isPresented: $tools.showingExamples, onDismiss: tools.resumeAfterExamples) {
+                NavigationStack {
+                    EditorExamples().toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(tr("common.done")) { tools.showingExamples = false }
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
+                .workspaceSheet()
             }
-            .overlay {
-                if tools.headings.items.isEmpty {
-                    PhosphorUnavailable(tr("tableOfContents.empty"), phosphor: "list-dashes")
-                }
-            }
-            .navigationTitle(tr("tableOfContents.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("tableOfContents.close"), phosphor: "x") { tools.showingOutline = false }
-                }
-            }
-        }
     }
 }
 

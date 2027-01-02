@@ -103,7 +103,7 @@ final class LibraryFlowTests: XCTestCase {
         let original = app.initialDocument()
         let row = try sample("tolaria-editor")
         capture("Visible guide before selection")
-        row.press(forDuration: 1.15)
+        row.selectFromPreview(in: app)
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Archive selected notes"].firstMatch.isEnabled)
@@ -192,8 +192,9 @@ final class LibraryFlowTests: XCTestCase {
         let result = XCTWaiter.wait(for: [visible], timeout: 6)
         capture(title)
         XCTAssertEqual(result, .completed)
-        XCTAssertLessThanOrEqual(bar.frame.width, 301)
-        XCTAssertEqual(search.exists && search.isHittable, app.frame.width >= 889)
+        let swapped = app.frame.width < 930 ? (app.frame.width * 0.344).rounded() : 0
+        XCTAssertLessThanOrEqual(bar.frame.width, max(310, swapped) + 1)
+        XCTAssertEqual(search.exists && search.isHittable, app.frame.width >= 930)
     }
 
     func testComposeProjectWithEmptyTaskList() throws {

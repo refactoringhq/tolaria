@@ -241,10 +241,8 @@ final class ComposeDuringSaveTests: XCTestCase {
     }
 
     private func changeFavorite(_ row: XCUIElement, action: String) {
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
-        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.15)
-        let button = app.buttons[action].firstMatch
+        row.revealFavoriteTray()
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", action)).firstMatch
         XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 3))
         button.tap()
     }

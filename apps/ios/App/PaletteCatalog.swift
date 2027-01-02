@@ -74,6 +74,7 @@ struct PaletteCatalog {
             },
             PaletteCommand("command.navigation.goInbox", "tray", "menu.view") { model.show(.inbox) },
             PaletteCommand("command.navigation.goAllNotes", "doc.on.doc", "menu.view") { model.show(.all) },
+            PaletteCommand(CollectionScope.favorites.title, "star", "menu.view") { model.show(.favorites) },
             PaletteCommand("command.navigation.goArchived", "archivebox", "menu.view") { model.show(.archive) }
         ]
         if model.navigationTrail.canGoBack {

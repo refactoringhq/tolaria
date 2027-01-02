@@ -24,7 +24,7 @@ struct RelationshipEditor {
         let declared = schema.filter { $0.kind == .relationship }.map(\.key)
         let names = declared + snapshot.relationships.map(\.key) + ["belongs_to", "related_to", "has"]
         var seen = Set<String>()
-        return names.filter { snapshot.canAddRelationship($0) && seen.insert(TypeField.canonical($0)).inserted }
+        return names.filter { snapshot.canAddRelationship($0) && seen.insert(InspectorSchema.slot($0)).inserted }
     }
 
     func selected(_ key: String) -> Set<String> {
@@ -134,7 +134,7 @@ struct RelationshipEditor {
 
     private func targetType(_ key: String?) throws -> String {
         guard let key, let note = try definition()?.note else { return "Note" }
-        let matching = note.fields.keys.filter { TypeField.canonical($0) == TypeField.canonical(key) }
+        let matching = note.fields.keys.filter { InspectorSchema.slot($0) == InspectorSchema.slot(key) }
         guard matching.count < 2 else { throw NoteCreationError.invalidDefault }
         guard let name = matching.first, let item = note.property(name), !item.isList,
               let value = item.text, InspectorLink(value) == nil else { return "Note" }

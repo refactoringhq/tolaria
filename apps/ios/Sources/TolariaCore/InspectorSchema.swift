@@ -34,14 +34,13 @@ struct InspectorSchema {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    // The dedicated icon row owns both icon and _icon. Never offer a second editable key for it.
-    private static let standard = [
-        TypeField(key: "status", value: ""), TypeField(key: "date", value: ""),
-        TypeField(key: "url", value: ""), TypeField(key: "belongs_to", links: []),
-        TypeField(key: "related_to", links: []), TypeField(key: "has", links: [])
-    ]
+    // Filename and icon have dedicated controls. Neither is a frontmatter placeholder.
+    private static let metadata = ["title", "date", "url", "tags"]
+    private static let groups = ["belongs_to", "related_to"]
+    private static let standard = (["status"] + metadata).map { TypeField(key: $0, value: "") }
+        + (groups + ["has"]).map { TypeField(key: $0, links: []) }
 
-    private static func slot(_ name: String) -> String {
+    static func slot(_ name: String) -> String {
         let key = TypeField.canonical(name)
         switch key {
         case "belongsto": return "belongs_to"
@@ -58,11 +57,36 @@ struct InspectorSchema {
         typeSlots = Set(declared.map { Self.slot($0.key) })
         if section?.definition == nil && !canInitialize { missingType = section?.name ?? note.type }
         let snapshot = snapshot ?? InspectorSnapshot(note: note)
-        var used = Set(snapshot.occupied.map(Self.slot))
+        var used = Set<String>()
         let missing = (declared + Self.standard).filter {
             snapshot.canAdd($0.key) && used.insert(Self.slot($0.key)).inserted
         }
         properties = missing.filter { $0.kind == .property }
         relationships = missing.filter { $0.kind == .relationship }
+    }
+
+    struct Row<Value>: Identifiable {
+        let key: String
+        let value: Value?
+        var id: String { key }
+    }
+
+    /// Only the form uses this ordering. The original spelling always goes to the editor.
+    func propertyRows(in snapshot: InspectorSnapshot) -> [Row<InspectorField>] {
+        rows(snapshot.fields, by: \.key, adding: properties, first: Self.metadata)
+            .filter { Self.slot($0.key) != "status" }
+    }
+
+    func relationshipRows(in snapshot: InspectorSnapshot) -> [Row<InspectorRelationship>] {
+        rows(snapshot.relationships, by: \.key, adding: relationships, first: Self.groups)
+    }
+
+    private func rows<Value>(
+        _ values: [Value], by key: KeyPath<Value, String>, adding missing: [TypeField], first keys: [String]
+    ) -> [Row<Value>] {
+        let existing = values.map { Row(key: $0[keyPath: key], value: $0) }
+        let suggestions = missing.map { Row<Value>(key: $0.key, value: nil) }
+        func priority(_ item: Row<Value>) -> Int { keys.firstIndex(of: Self.slot(item.key)) ?? keys.count }
+        return (existing + suggestions).sorted { priority($0) < priority($1) }
     }
 }

@@ -14,10 +14,28 @@ struct MarkdownLinkDraft {
 
     static func opens(command: Bool, control: Bool) -> Bool { command || control }
 
-    init?(_ source: String, selection: NSRange, syntax: [MarkdownToken]? = nil) {
+    init?(_ source: String, replacingSlash edit: MarkdownEdit, at caret: NSRange, syntax: [MarkdownToken]? = nil) {
+        // Keep the command in the snapshot until Save. The following token may be a link or inline code.
+        guard let match = MarkdownCompletion(in: source, selection: caret, syntax: syntax),
+              let span = match.slashRange,
+              MarkdownSlashCommand.linkToNote.edit(in: source, range: span) == edit else { return nil }
+        let surface = TableSearchSurface(source, rich: true)
+        guard surface.linkSelection(edit.range) == edit.range else { return nil }
+        snapshot = source
+        tables = surface
+        range = edit.range
+        originalTarget = nil
+        label = ""
+        destination = ""
+        wiki = true
+    }
+
+    init?(_ source: String, selection: NSRange, syntax: [MarkdownToken]? = nil, newWikilink: Bool = false) {
         guard let span = Range(selection, in: source),
               !source[span].contains(where: \.isNewline) else { return nil }
-        let tokens = (syntax ?? MarkdownSyntax.tokens(in: source)).filter { Self.intersects($0, selection) }
+        let tokens = (syntax ?? MarkdownSyntax.tokens(in: source)).filter {
+            Self.intersects($0, selection, newWikilink: newWikilink)
+        }
         guard !tokens.contains(where: { $0.kind == .code || $0.kind == .fence }) else { return nil }
         snapshot = source
         let surface = TableSearchSurface(source, rich: true)
@@ -28,7 +46,7 @@ struct MarkdownLinkDraft {
             originalTarget = nil
             label = surface.decodedLabel(String(source[selected]), at: adjusted.location)
             destination = ""
-            wiki = false
+            wiki = newWikilink
             range = adjusted
             return
         }
@@ -48,9 +66,11 @@ struct MarkdownLinkDraft {
         }
     }
 
-    private static func intersects(_ token: MarkdownToken, _ range: NSRange) -> Bool {
+    private static func intersects(_ token: MarkdownToken, _ range: NSRange, newWikilink: Bool) -> Bool {
         if range.length > 0 { return NSIntersectionRange(token.range, range).length > 0 }
-        return range.location >= token.range.location && range.location < NSMaxRange(token.range)
+        // A new insertion at the start of a link must not edit that neighbor.
+        if newWikilink, token.kind == .link, range.location == token.range.location { return false }
+        return NSLocationInRange(range.location, token.range)
     }
 
     func matches(_ text: String) -> Bool { snapshot.utf8.elementsEqual(text.utf8) }

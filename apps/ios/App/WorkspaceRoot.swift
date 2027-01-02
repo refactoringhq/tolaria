@@ -144,6 +144,8 @@ struct WorkspaceRoot: View {
             Button(tr("menu.view.commandPalette")) { model.presented = .commands }.keyboardShortcut("k")
             Button(tr("menu.file.quickOpen")) { model.presented = .search }.keyboardShortcut("o")
             Button(tr("menu.file.quickOpen")) { model.presented = .search }.keyboardShortcut("p")
+            Button(tr("menu.edit.findInVault")) { model.presented = .search }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
             Button(tr("command.note.newNote")) { model.create() }.keyboardShortcut("n")
             Button(tr("sidebar.action.createFolder")) { model.fileAction = .createFolder(nil) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])

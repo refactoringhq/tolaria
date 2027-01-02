@@ -1,61 +1,32 @@
 import SwiftUI
 
+/// A placeholder opens a prefilled form and never writes an empty key on appearance.
 struct InspectorSuggestionRow: View {
-    let field: TypeField
+    let key: String
     let choose: () -> Void
 
-    private var name: String { Self.title(field.key) }
-
-    static func title(_ key: String) -> String {
-        switch key {
-        case "status": InspectorKind.status.label
-        case "date": InspectorKind.date.label
-        case "url": InspectorKind.url.label
-        case "belongs_to": tr("neighborhood.belongsTo")
-        case "related_to": tr("neighborhood.relatedTo")
-        case "has": tr("neighborhood.has")
-        default: key
-        }
-    }
-
-    private var action: String {
-        tr(field.kind == .property ? "inspector.properties.addProperty" : "inspector.relationship.add")
-    }
-
-    private var leadingMark: String {
-        switch field.key {
-        case "status": InspectorKind.status.mark
-        case "date": InspectorKind.date.mark
-        case "url": InspectorKind.url.mark
-        default: field.kind == .property ? "tag" : "link"
+    static func mark(_ key: String, kind: InspectorKind) -> String {
+        switch InspectorSchema.slot(key) {
+        case "title": "file-text"
+        case "tags": "tag"
+        default: kind.mark
         }
     }
 
     var body: some View {
+        let name = InspectorField.displayName(for: key)
+        let empty = tr("mobile.properties.empty")
         Button(action: choose) {
-            HStack(spacing: 8) {
-                Label {
-                    Text(verbatim: name).foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    PhosphorMark(leadingMark).foregroundStyle(.secondary).accessibilityHidden(true)
-                }
-                .labelStyle(InspectorLabelStyle())
-                Spacer(minLength: 8)
-                let icon = field.kind == .property ? "plus.circle" : "link.badge.plus"
-                if field.kind == .property && !["status", "date", "url"].contains(field.key) {
-                    Label(action, phosphor: icon).foregroundStyle(.tint)
-                } else {
-                    Image(phosphor: icon).foregroundStyle(.tint).accessibilityHidden(true)
-                }
+            InspectorValueRow(name: name) {
+                PhosphorMark(Self.mark(key, kind: .suggested(for: key)), size: 19).foregroundStyle(.tint)
+            } value: {
+                Text(empty).foregroundStyle(.libraryDetail)
             }
-            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowInsets(InspectorLabelStyle.insets)
         .accessibilityLabel(name)
-        .accessibilityValue(action)
-        .accessibilityIdentifier("inspector.suggest." + field.key)
+        .accessibilityValue(empty)
+        .accessibilityHint(tr("inspector.properties.addProperty"))
+        .accessibilityIdentifier("inspector.suggest." + key)
     }
 }

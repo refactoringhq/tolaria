@@ -26,6 +26,12 @@ final class NeighborhoodListTests: XCTestCase {
         action("Open note's neighborhood")
         XCTAssertTrue(app.navigationBars["Workshop"].firstMatch.waitForExistence(timeout: 7))
         XCTAssertTrue(row("Recap").waitForExistence(timeout: 7))
+        row("Recap").press(forDuration: 0.85)
+        let close = app.buttons["preview.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["preview.select"].firstMatch.exists)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         capture("Modified order")
         assertOrder(first: "Venue", second: "Agenda")
         sort("Title")

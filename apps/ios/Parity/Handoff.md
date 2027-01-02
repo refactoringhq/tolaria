@@ -1,10 +1,12 @@
-# Native iOS handoff · 30 December 2026
+# Native iOS handoff · 2 January 2027
+
+[Current studio comparison and native changes](StudioParity.md) · [218-action baseline and verification steps](StudioCapabilities.csv)
 
 **Resume on `mobile-native-ui` in `apps/ios`.** The last signed development preview is 508 at [4e90648a6](https://github.com/refactoringhq/tolaria/commit/4e90648a6587c6fcac112e49ae6ddde03f8cb969). The 509 work in this handoff is a simulator build. It has not been installed on a personal device or distributed. Keep the existing React Native app available. The switch to Swift still needs a signed migration rehearsal.
 
 ## Development since the 509 snapshot
 
-Start with the [Things-inspired interactions and flow board pass](Verification.md#things-inspired-interactions-and-screen-flow-board), then the [hardening, visual parity, and performance pass](Verification.md#hardening-visual-parity-and-performance-pass), the [startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap), and the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit).
+Start with the [January studio comparison](Verification.md#january-studio-comparison). Earlier work includes the [Things-inspired interactions and flow board pass](Verification.md#things-inspired-interactions-and-screen-flow-board), then the [hardening, visual parity, and performance pass](Verification.md#hardening-visual-parity-and-performance-pass), the [startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap), and the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit).
 
 On `mobile-native-ui` through `15a45e9be`:
 - Mapped 21 screens across 4 swimlanes plus missing flows, empty states, and interactive interaction demos in [Tolaria-iOS-Flow-Board.html](Prototypes/Tolaria-iOS-Flow-Board.html).

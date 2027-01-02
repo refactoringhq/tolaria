@@ -109,7 +109,8 @@ struct ReadingRow: Identifiable {
     }
 }
 
-private enum ReadingRows {
+/// The reader and jump navigator share block boundaries in the original body.
+enum ReadingRows {
     static func parse(_ lines: [BlockLine]) -> [ReadingRow] {
         var rows = [ReadingRow]()
         var index = 0

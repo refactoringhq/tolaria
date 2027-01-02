@@ -75,7 +75,8 @@ struct InspectorRelationship: Identifiable, Hashable {
     init?(key: String, values: [String]) {
         let positions = values.indices.filter { !values[$0].allSatisfy(\.isWhitespace) }
         let links = positions.compactMap { InspectorLink(values[$0]) }
-        guard !links.isEmpty, links.count == positions.count else { return nil }
+        let emptyGroup = values.isEmpty && TypeField.isRelationshipKey(InspectorSchema.slot(key))
+        guard links.count == positions.count, !links.isEmpty || emptyGroup else { return nil }
         self.key = key
         self.links = links
         self.values = values
@@ -107,7 +108,7 @@ struct InspectorSnapshot {
 
     init(note: Note, displayModes: [String: InspectorKind] = [:]) {
         let properties = note.inspectorProperties
-        occupied = Set(properties.keys)
+        occupied = Set(properties.keys.map(InspectorSchema.slot))
         var simple = [InspectorField]()
         var related = [InspectorRelationship]()
         for item in properties.values.sorted(by: { $0.line < $1.line }) {
@@ -125,10 +126,11 @@ struct InspectorSnapshot {
 
     func canAdd(_ name: String) -> Bool {
         let key = NoteHeader.canonical(name)
-        return Self.visible(key) && !occupied.contains(key) && !name.contains(where: \.isNewline)
+        return Self.visible(key) && !occupied.contains(InspectorSchema.slot(name)) && !name.contains(where: \.isNewline)
     }
 
     func group(for name: String) -> InspectorRelationship? {
+        // An existing group must be edited with its stored YAML key, never a presentation alias.
         let key = NoteHeader.canonical(name)
         return relationships.first { NoteHeader.canonical($0.key) == key }
     }

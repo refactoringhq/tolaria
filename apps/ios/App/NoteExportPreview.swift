@@ -8,18 +8,61 @@ extension NoteExport {
 }
 
 struct NoteExportActions: View {
+    @Environment(Workspace.self) private var model
     let editor: EditorSession
     @Binding var export: NoteExport?
 
     var body: some View {
+        Button(tr("mobile.native.copyMarkdown"), phosphor: "clipboard-text") {
+            model.copyMarkdown(editor)
+        }
+        .accessibilityIdentifier("note.copyMarkdown")
         Button(tr("editor.toolbar.exportPdf"), phosphor: "file-text") {
-            export = NoteExport(editor: editor, format: .pdf)
+            export = model.snapshotForExport(editor, format: .pdf)
         }
         .accessibilityIdentifier("note.export.pdf")
         Button(tr("sharing.share.button") + " .md", phosphor: "export") {
-            export = NoteExport(editor: editor, format: .markdown)
+            export = model.snapshotForExport(editor, format: .markdown)
         }
         .accessibilityIdentifier("note.export.markdown")
+    }
+}
+
+extension Workspace {
+    func snapshotForExport(_ session: EditorSession, format: NoteExport.Format) -> NoteExport? {
+        guard editor === session, session.finishComposition(), editor === session else { return nil }
+        return NoteExport(editor: session, format: format)
+    }
+
+    func copyMarkdown(_ session: EditorSession) {
+        guard let snapshot = snapshotForExport(session, format: .markdown) else { return }
+        // The raw copy can contain private frontmatter. Keep it off Universal Clipboard.
+        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: snapshot.bytes]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+        session.markdownCopy = UUID()
+        state.telemetry.capture(.editor(.copyMarkdown))
+    }
+}
+
+struct MarkdownCopyNotice: View {
+    let editor: EditorSession
+
+    var body: some View {
+        if let receipt = editor.markdownCopy {
+            Text(tr("mobile.native.markdownCopied"))
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .padding(8)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("note.markdownCopied")
+                .task(id: receipt) {
+                    UIAccessibility.post(notification: .announcement, argument: tr("mobile.native.markdownCopied"))
+                    try? await Task.sleep(for: .seconds(2))
+                    if editor.markdownCopy == receipt { editor.markdownCopy = nil }
+                }
+        }
     }
 }
 

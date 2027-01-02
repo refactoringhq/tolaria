@@ -32,7 +32,7 @@ final class IndependentFavoriteTests: XCTestCase {
         XCTAssertFalse(fast.exists)
         capture("Favorite and organized note after restart")
         _ = favoriteAction(star, "Remove from Favorites")
-        star.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        star.dismissFavoriteTray()
         undoLast()
         undoLast()
         app.terminate()
@@ -80,7 +80,7 @@ final class IndependentFavoriteTests: XCTestCase {
         checkFavoriteOrder(prefix: "QA Bulk \(tag) ")
         for row in [first, second] {
             _ = favoriteAction(row, "Remove from Favorites")
-            row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+            row.dismissFavoriteTray()
         }
         undoLast()
         undoLast()
@@ -123,18 +123,14 @@ final class IndependentFavoriteTests: XCTestCase {
 
     private func organize(_ row: XCUIElement) {
         XCTAssertTrue(row.waitForExistence(timeout: 4))
-        row.swipeLeft(velocity: .fast)
-        let action = app.buttons["Mark as Organized"].firstMatch
-        if action.exists && action.isHittable { action.tap() }
+        app.fileInboxNote(row)
         XCTAssertTrue(row.waitForNonExistence(timeout: 2))
     }
 
     private func favoriteAction(_ row: XCUIElement, _ label: String) -> XCUIElement {
         XCTAssertTrue(row.waitForExistence(timeout: 4))
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
-        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.15)
-        let button = app.buttons[label].firstMatch
+        row.revealFavoriteTray()
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 2))
         return button
     }

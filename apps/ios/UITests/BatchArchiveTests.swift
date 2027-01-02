@@ -69,7 +69,7 @@ final class BatchArchiveTests: XCTestCase {
     }
 
     private func apply(_ label: String) {
-        row("B").press(forDuration: 0.95)
+        row("B").selectFromPreview(in: app)
         let action = app.buttons[label].firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: 6))
         let match = NSPredicate(format: "label CONTAINS %@", prefix + "C")

@@ -2,6 +2,27 @@
 
 The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 218 mapped requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
+## January studio comparison
+
+The [device map](StudioParity.md) compares `refactoringhq/tolaria-ui` at `b5c0ff9` with the native target at `5f7f54aba`. It links 132 phone and 133 tablet destinations. The [action inventory](StudioCapabilities.csv) is the original source audit. Keep that baseline intact when recording later acceptance.
+
+On 2 January 2027 the starting revision passed 1,440 Apple-platform Swift tests and eight focused UI tests with Xcode 27.1, iOS 27.0, an iPhone 16 Pro and an iPad Air 11-inch M3. Twelve paired screenshots exposed the largest differences in Browse, Settings, list density and narrow metadata. These results precede the studio edits.
+
+For the first studio changes, Linux checks covered 2,808 shared mobile tests, lint, type checking, 21 locale catalogs and focused Swift suites. Regressions covered UTF-16 block offsets, incomplete frontmatter, slash insertion and cancellation, alias collisions, empty relationships, 10,060-note Favorites ordering, bidirectional swipes and pane limits. Eight link-edit fixtures preserved bytes across save, reopen and undo. The existing body writer normalizes mixed line endings to the header style after editing. This pass did not change that policy.
+
+The next paired comparison covered 19 native and studio views. The landscape 1,180 × 820 iPad layout matched the target at 216, 316, 362 and 286 pt. The portrait inspector was 282 pt versus the studio’s 310 pt. The phone + matched its 54 pt size and position. Six ordinary rows fit above Search, compared with seven in the studio. Six of eight focused UI tests passed. The two Copy Markdown attempts matched an invisible command. A separate iPhone long press reproduced a presentation loop and the picker titles were missing in Settings. The follow-up addresses these with a direct compact sheet, explicit icon-and-text labels, denser rows and visible menu targeting.
+
+After adding on-disk export revalidation and the incomplete YAML guard in All Blocks, Xcode build-for-testing and all 1,300 core Swift tests passed. The 1,300 count excludes the separate Git and workspace-access packages. The two test vaults retained all 44 fixture hashes. The local clipboard, updated sheet and label changes require separate UI checks.
+
+Recheck the following on the disposable Apple targets before accepting the changes.
+
+- Use the same vault on both devices. Capture Browse, its create menu, Inbox, a selected note, Properties and Settings. Check long translated names, large type, right-to-left layout and dark appearance separately.
+- Use well-formed and incomplete YAML fixtures. Avoid exposing the header in previews, search or All Blocks. Run `NoteExportTests` with an externally replaced file and `CopyMarkdownFlowTests` on a disposable device. The latter uses a device-local, expiring clipboard item.
+- Try both swipe directions and a long press on a different row with unsaved edits open. Verify active text, selection, Undo and draft state. Use at least two favorites to exercise manual, filtered and alphabetical order.
+- Run the hardware-keyboard Tide fixture for typography and Find, plus the inspector shortcuts. Check divider reversal and snap distances on a wide iPad and in a narrow split. Record skips and exact simulator versions.
+
+The studio’s email account, invitations and AI screens require service contracts. GitHub device sign-in only authorizes repository access. Do not infer a hosted account from a stored GitHub name. Local Undo history can include draft discards, whole batches and transfers. Exposing its archive files as independent Trash items could corrupt Undo or restore the wrong note. Verify a separate recovery design before supporting per-item purge. Board, calendar and graph are deferred.
+
 ## Things-inspired interactions and screen flow board
 
 On 30 December 2026, four commits (`bdc3427e4` through `15a45e9be`) landed on `mobile-native-ui` delivering the [interactive screen flow board](Prototypes/Tolaria-iOS-Flow-Board.html) and cohesive Things-inspired native iOS interactions across iPhone and iPad:

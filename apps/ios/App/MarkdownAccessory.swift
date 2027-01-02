@@ -2,13 +2,13 @@ import UIKit
 
 enum MarkdownTool {
     case apply(MarkdownAction)
-    case complete(MarkdownEdit, timestamp: MarkdownTimestamp? = nil)
+    case complete(MarkdownEdit, timestamp: MarkdownTimestamp? = nil, command: MarkdownSlashCommand? = nil)
     case attachment, clipboard, undo, redo, done
 
     var timestamp: MarkdownTimestamp? {
         switch self {
         case .apply(let action): action.timestamp
-        case .complete(_, let kind): kind
+        case .complete(_, let kind, _): kind
         default: nil
         }
     }
@@ -150,7 +150,7 @@ final class MarkdownAccessory: UIInputView {
         hiddenMatch = nil
         guard let match else { suspend(); return }
         guard picker?.match != match else { return }
-        let candidates = catalog.choices(for: match, label: { $0.label })
+        let candidates = catalog.choices(for: match, label: { $0.label }, commandLabel: { $0.label })
         guard let suggestions = refreshedPicker(for: match, options: candidates) else { return }
         picker = suggestions
         clearItems()
@@ -215,7 +215,7 @@ final class MarkdownAccessory: UIInputView {
         guard let edit = picker.accept(option, in: host.text, selection: host.selectedRange,
                                        composing: host.markedTextRange != nil) else { return false }
         suspend()
-        onCommand?(.complete(edit, timestamp: option.action?.timestamp))
+        onCommand?(.complete(edit, timestamp: option.action?.timestamp, command: option.command))
         return true
     }
 

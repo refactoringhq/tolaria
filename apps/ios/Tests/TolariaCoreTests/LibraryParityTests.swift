@@ -67,7 +67,7 @@ extension LibraryParityTests {
         """, "Project")
         let active = note("A.md", "type: Projects\neffort: 0", "Active")
         let schema = InspectorSchema(note: active, catalog: TypeCollection(notes: [active, type]))
-        XCTAssertEqual(schema.properties.map(\.key), ["Milestone", "status", "date", "url"])
+        XCTAssertEqual(schema.properties.map(\.key), ["Milestone", "status", "title", "date", "url", "tags"])
         XCTAssertEqual(schema.relationships.map(\.key), ["belongs_to", "related_to", "has"])
         XCTAssertNil(schema.missingType)
         XCTAssertFalse(schema.canInitialize)
@@ -88,7 +88,7 @@ extension LibraryParityTests {
         _icon: star
         """, "Planning")
         let schema = InspectorSchema(note: current, catalog: TypeCollection(notes: [current, type]))
-        XCTAssertEqual(schema.properties.map(\.key), ["Editor", "status", "date"])
+        XCTAssertEqual(schema.properties.map(\.key), ["Editor", "status", "title", "date", "tags"])
         XCTAssertEqual(schema.relationships.map(\.key), ["has-part", "Related To", "has"])
         XCTAssertEqual(schema.properties.filter(schema.isTypeField).map(\.key), ["Editor"])
         XCTAssertEqual(schema.relationships.filter(schema.isTypeField).map(\.key), ["has-part", "Related To"])
@@ -112,7 +112,7 @@ extension LibraryParityTests {
     func testSuggestionsStillWorkWithoutADefinitionAndSkipInvalidSource() {
         let simple = note("Plain.md", "type: Note", "Field notes")
         let suggested = InspectorSchema(note: simple, catalog: TypeCollection(notes: [simple]))
-        XCTAssertEqual(suggested.properties.map(\.key), ["status", "date", "url"])
+        XCTAssertEqual(suggested.properties.map(\.key), ["status", "title", "date", "url", "tags"])
         XCTAssertEqual(suggested.relationships.map(\.key), ["belongs_to", "related_to", "has"])
         let broken = Note(path: "b.md", source: "---\ntype: value\n", modified: .distantPast)
         let invalid = InspectorSchema(note: broken, catalog: TypeCollection(notes: [broken]))

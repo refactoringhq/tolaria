@@ -16,13 +16,21 @@ final class NoteWidthTests: XCTestCase {
         launch()
     }
 
-    func testNoteMenuShowsIconControlsWithoutWidthOptions() {
+    func testNoteMenuOffersAnOverrideAndCanReturnToTheVaultDefault() {
         open("Atlas")
         appearance()
-        XCTAssertFalse(button("Default note width").exists)
-        XCTAssertFalse(button("Wide").exists)
-        XCTAssertFalse(button("Normal").exists)
-        capture("Note appearance")
+        tap("Note width")
+        XCTAssertTrue(button("Default").waitForExistence(timeout: 5))
+        capture("Inherited width and available overrides")
+        tap("Wide")
+        appearance()
+        tap("Note width")
+        XCTAssertTrue(button("Wide").isSelected)
+        tap("Default")
+        appearance()
+        tap("Note width")
+        XCTAssertTrue(button("Default").isSelected)
+        capture("Restored inheritance")
     }
 
     func testVaultWidthWithExplicitOverride() {

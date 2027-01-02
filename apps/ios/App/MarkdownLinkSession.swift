@@ -5,38 +5,55 @@ final class MarkdownLinkSession: Identifiable {
     let id = UUID()
     let draft: MarkdownLinkDraft
     private weak var editor: NoteTextView.Coordinator?
+    private weak var tools: NoteEditorTools?
+    private weak var originalInput: MarkdownTextInput?
     private let selection: NSRange
     private let restoreKeyboard: Bool
     private var applied = false
 
-    init?(editor: NoteTextView.Coordinator, selection: NSRange) {
-        guard let input = editor.input, input.markedTextRange == nil, !editor.sourceMode,
-              let draft = MarkdownLinkDraft(input.text, selection: selection, syntax: editor.style.tokens) else {
-            return nil
+    convenience init?(editor: NoteTextView.Coordinator, selection: NSRange, newWikilink: Bool = false) {
+        self.init(editor: editor) { input in
+            MarkdownLinkDraft(input.text, selection: selection, syntax: editor.style.tokens, newWikilink: newWikilink)
         }
+    }
+
+    convenience init?(editor: NoteTextView.Coordinator, replacingSlash edit: MarkdownEdit) {
+        self.init(editor: editor) { input in
+            MarkdownLinkDraft(input.text, replacingSlash: edit, at: input.selectedRange, syntax: editor.style.tokens)
+        }
+    }
+
+    private init?(editor: NoteTextView.Coordinator, makeDraft: (MarkdownTextInput) -> MarkdownLinkDraft?) {
+        guard let input = editor.input, input.markedTextRange == nil, !editor.sourceMode,
+              let draft = makeDraft(input) else { return nil }
         self.editor = editor
+        tools = editor.blockTools
+        originalInput = input
         self.draft = draft
         self.selection = input.selectedRange
         restoreKeyboard = input.isFirstResponder
     }
 
+    private var attachedInput: MarkdownTextInput? {
+        guard let editor, let tools, tools === editor.blockTools, editor === tools.editor, !editor.sourceMode,
+              let input = editor.input, input === originalInput, input.window != nil,
+              input.markedTextRange == nil else { return nil }
+        return input
+    }
+
     private var current: MarkdownTextInput? {
-        guard let editor, editor === editor.blockTools?.editor, !editor.sourceMode,
-              let input = editor.input, input.window != nil, input.markedTextRange == nil,
-              draft.matches(input.text) else { return nil }
+        guard let input = attachedInput, draft.matches(input.text) else { return nil }
         return input
     }
 
     func present() {
-        guard let input = current, input.isEditable, let tools = editor?.blockTools else { return }
+        guard let input = current, input.isEditable, let tools else { return }
         input.resignFirstResponder()
         tools.linkSession = self
     }
 
     func restore() {
-        guard let editor, editor === editor.blockTools?.editor, !editor.sourceMode,
-              let input = editor.input, input.window != nil, input.isEditable,
-              input.markedTextRange == nil else { return }
+        guard let input = attachedInput, input.isEditable else { return }
         if !applied {
             guard draft.matches(input.text), Range(selection, in: input.text) != nil else { return }
             input.selectedRange = selection

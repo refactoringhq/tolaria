@@ -1,47 +1,5 @@
 import Foundation
 
-struct NoteOutline {
-    struct Item: Identifiable, Equatable {
-        let id: Int
-        let title: String
-        let level: Int
-    }
-
-    private let snapshot: String
-    private let rootOffset: Int
-    let items: [Item]
-
-    init(_ text: String, title: String? = nil, raw: Bool = false) {
-        snapshot = text
-        let body = raw ? MarkdownDocument(text).body : text
-        let offset = text.utf16.count - body.utf16.count
-        let headings = Self.sections(body, offset: offset)
-        guard let title, !title.isEmpty else {
-            rootOffset = offset
-            items = headings
-            return
-        }
-        let duplicate = headings.first?.level == 1 && NotePreview(body).heading == title
-        rootOffset = duplicate ? headings.first?.id ?? offset : offset
-        let root = Item(id: -1, title: title, level: 1)
-        items = [root] + headings.dropFirst(duplicate ? 1 : 0)
-    }
-
-    private static func sections(_ body: String, offset: Int) -> [Item] {
-        let source = body as NSString
-        return MarkdownSyntax.tokens(in: body).compactMap { token in
-            guard case .heading(let level) = token.kind else { return nil }
-            let title = source.substring(with: token.content).trimmingCharacters(in: .whitespaces)
-            return Item(id: offset + token.range.location, title: title, level: level)
-        }
-    }
-
-    func location(of item: Item, in text: String) -> Int? {
-        guard snapshot.utf8.elementsEqual(text.utf8), items.contains(item) else { return nil }
-        return item.id < 0 ? rootOffset : item.id
-    }
-}
-
 struct NoteTextSearch {
     enum Problem {
         case invalid, emptyMatch

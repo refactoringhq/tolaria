@@ -2,6 +2,24 @@ import XCTest
 @testable import TolariaCore
 
 final class NoteExportTests: XCTestCase {
+    func testPreviewOnlySharesTheExactVersionStillOnDisk() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let source = "\u{FEFF}---\r\nprivate: example\r\n---\r\n# Café"
+        let note = Note(path: "Plan.md", source: source, modified: .distantPast)
+        try fixture.save(note.path, source)
+        let copy = try await NoteExport.checkedMarkdown(note, on: fixture.disk)
+        XCTAssertEqual(copy.bytes, Data(source.utf8))
+        for replacement in ["# Public copy", source.decomposedStringWithCanonicalMapping] {
+            try fixture.save(note.path, replacement)
+            do {
+                _ = try await NoteExport.checkedMarkdown(note, on: fixture.disk)
+                XCTFail("An outdated preview must not share removed content")
+            } catch WorkspaceFileError.externalChange {}
+            XCTAssertEqual(try fixture.bytes(note.path), Data(replacement.utf8))
+        }
+    }
+
     func testFilesReflectCurrentDraftAndExcludeMetadataOnlyFromPDF() {
         let source = "\u{FEFF}---\r\ntype: Essay\r\n---\r\n# Research Plan\r\nNow **writing**"
         let pdf = NoteExport(path: "Projects/Research Plan.md", source: source, format: .pdf)

@@ -4,7 +4,7 @@ import SwiftUI
 /// row prevents the list pan from beginning on iOS 17.
 struct NotePressStyle: ButtonStyle {
     let selecting: Bool
-    let select: @MainActor () -> Void
+    let preview: @MainActor () -> Void
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed && !selecting
@@ -16,7 +16,7 @@ struct NotePressStyle: ButtonStyle {
                 do {
                     try await Task.sleep(for: .milliseconds(480))
                     try Task.checkCancellation()
-                    select()
+                    preview()
                 } catch { return }
             }
     }

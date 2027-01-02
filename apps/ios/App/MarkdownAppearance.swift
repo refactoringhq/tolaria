@@ -1,20 +1,32 @@
 import UIKit
 
 extension MarkdownTypography {
-    @MainActor static func headingFont(_ level: Int, tablet: Bool) -> UIFont {
+    @MainActor var bodyFont: UIFont {
+        let size = CGFloat(pointSize)
+        var font = UIFont.systemFont(ofSize: size)
+        if family == .serif, let serif = font.fontDescriptor.withDesign(.serif) {
+            font = UIFont(descriptor: serif, size: size)
+        }
+        return UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
+    }
+
+    @MainActor func headingFont(_ level: Int, tablet: Bool) -> UIFont {
         let styles: [UIFont.TextStyle] = [.largeTitle, .title2, .title3, .headline, .subheadline, .footnote]
         let style = styles[min(max(level, 1), styles.count) - 1]
         if level > 2 {
-            return .systemFont(ofSize: UIFont.preferredFont(forTextStyle: style).pointSize, weight: .semibold)
+            let size = UIFont.preferredFont(forTextStyle: style).pointSize
+            return .systemFont(ofSize: scaled(size), weight: .semibold)
         }
-        let size = headingSize(level: level, tablet: tablet)
-        let font = UIFont.systemFont(ofSize: size, weight: level == 1 ? .bold : .semibold)
+        let size = self.size(for: .heading(level, tablet: tablet))
+        let font = UIFont(name: "InterTight-Bold", size: size)
+            ?? UIFont.systemFont(ofSize: size, weight: level == 1 ? .bold : .semibold)
         return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
     }
 }
 
 @MainActor
 final class MarkdownAppearance {
+    var typography = MarkdownTypography()
     private(set) var initialized = false
     private(set) var painting = false
     private var syntax = EditorSyntax()
@@ -36,10 +48,10 @@ final class MarkdownAppearance {
         let previous = changed.map { _ in previews(in: view) }
         length = view.textStorage.length
         let text = view.textStorage.string as NSString
-        view.decorations.update(source ? [] : tokens, in: text)
+        let font = bodyFont
+        view.decorations.update(source ? [] : tokens, in: text, fontSize: font.pointSize)
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
         // TextKit includes extra leading above the task label in the line rect.
-        let font = bodyFont
         view.taskBaselineAdjustment = (bodyHeight(font) - font.lineHeight) / 2
         view.formulas.rebuild(view, tokens: tokens, raw: source) { [weak self, weak view] span in
             guard let self, let view, !self.painting, !self.source, view.markedTextRange == nil,
@@ -54,6 +66,14 @@ final class MarkdownAppearance {
         activeLine = focusedLine(view)
         lastCaret = view.selectedRange.location
         paint(view, range: repaintRange(view, line: changed, previous: previous))
+    }
+
+    /// Change attributes without reloading source, resetting undo, or normalizing the caret.
+    func restyle(_ view: MarkdownTextInput, typography: MarkdownTypography) {
+        let selection = view.selectedRange
+        self.typography = typography
+        rebuild(view, source: source)
+        if view.selectedRange != selection { view.selectedRange = selection }
     }
 
     func refreshSections(_ view: MarkdownTextInput) {
@@ -111,9 +131,7 @@ final class MarkdownAppearance {
     }
 
     private var bodyFont: UIFont {
-        if source { return codeFont }
-        let font = UIFont.systemFont(ofSize: MarkdownTypography.bodySize)
-        return UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
+        source ? codeFont : typography.bodyFont
     }
 
     private func bodyHeight(_ font: UIFont) -> CGFloat {
@@ -122,7 +140,7 @@ final class MarkdownAppearance {
     }
 
     private var codeFont: UIFont {
-        let size = MarkdownTypography.codeSize(source: source)
+        let size = typography.size(for: source ? .source : .code)
         let font = UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
         return UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
     }
@@ -171,7 +189,7 @@ final class MarkdownAppearance {
 
     private func styleHeading(_ level: Int, storage: NSTextStorage, range: NSRange) {
         guard !source else { return }
-        let font = MarkdownTypography.headingFont(level, tablet: tablet)
+        let font = typography.headingFont(level, tablet: tablet)
         storage.addAttribute(.kern, value: tracking(level), range: range)
         let paragraph = NSMutableParagraphStyle()
         let opening = range.location == 0 || range.location == titleSeparator?.length

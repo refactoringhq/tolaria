@@ -131,9 +131,7 @@ final class FavoriteMoveTests: XCTestCase {
     }
 
     private func holdUnrelatedNote(_ row: XCUIElement) {
-        row.swipeLeft(velocity: .fast)
-        let button = app.buttons["Mark as Organized"].firstMatch
-        if button.exists && button.isHittable { button.tap() }
+        app.fileInboxNote(row)
         XCTAssertTrue(row.waitForNonExistence(timeout: 2))
     }
 

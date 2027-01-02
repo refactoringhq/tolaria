@@ -50,7 +50,7 @@ struct MarkdownLinkForm: View {
                     }
                 }
             }
-            .navigationTitle(tr(session.draft.existing ? "mobile.native.editLink" : "mobile.native.insertLink"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .toolbar { actions }
@@ -61,6 +61,11 @@ struct MarkdownLinkForm: View {
         }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(modified)
+    }
+
+    private var title: String {
+        if session.draft.existing { return tr("mobile.native.editLink") }
+        return tr(session.draft.wiki ? "editor.slash.linkToNote" : "mobile.native.insertLink")
     }
 
     private func field(_ title: String, value: Binding<String>, focus field: Field) -> some View {

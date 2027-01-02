@@ -37,12 +37,17 @@ struct ListProjection {
 
         private var inInbox: Bool { !organized && !archived && original.type != "Type" }
         private var inAllNotes: Bool { !archived && !original.isAttachment }
+        private var inFavorites: Bool { favorite && !archived }
 
         fileprivate func belongs(in scope: CollectionScope, showingArchived: Bool) -> Bool {
-            guard !removed else { return false }
+            !removed && matches(scope, showingArchived: showingArchived)
+        }
+
+        private func matches(_ scope: CollectionScope, showingArchived: Bool) -> Bool {
             switch scope {
             case .inbox: return inInbox
             case .all: return inAllNotes
+            case .favorites: return inFavorites
             case .archive: return archived
             case .folder, .type: return archived == showingArchived
             case .view: return !archived
@@ -92,8 +97,7 @@ struct ListProjection {
     func favorites(in library: Library) -> [Note] {
         guard !isEmpty else { return library.favorites }
         return library.notes.filter {
-            let item = state(of: $0)
-            return item.favorite && !item.archived && !item.removed
+            state(of: $0).belongs(in: .favorites, showingArchived: false)
         }.sorted { $0.favoriteOrder < $1.favoriteOrder }
     }
 

@@ -44,9 +44,12 @@ struct LibraryBar: View {
     @Binding var query: String
     let selection: SelectionBar?
     var startup: StartupSession?
+    var tablet = false
+
+    private var composeSize: CGFloat { tablet ? 48 : libraryActionSize }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: tablet ? 10 : 12) {
             if let selection {
                 selection
             } else if filtering {
@@ -56,7 +59,7 @@ struct LibraryBar: View {
                 compose
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, tablet ? 15 : 18)
         .padding(.vertical, 8)
         .opacity(model.presented == .search ? 0 : 1)
         .allowsHitTesting(model.presented != .search)
@@ -94,7 +97,7 @@ struct LibraryBar: View {
             }
             .foregroundStyle(.libraryDetail)
             .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: tablet ? 48 : 52, alignment: .leading)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -118,9 +121,9 @@ struct LibraryBar: View {
                 model.create()
             }
         } label: {
-            PhosphorMark("note-pencil", size: 25)
+            PhosphorMark("note-pencil", size: tablet ? 23 : 25)
                 .foregroundStyle(.white)
-                .frame(width: libraryActionSize, height: libraryActionSize)
+                .frame(width: composeSize, height: composeSize)
                 .contentShape(Circle())
                 .motionProbe(.compose)
                 .librarySurface(accent: true)

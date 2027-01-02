@@ -139,6 +139,7 @@ extension CollectionScope {
         case .inbox: tr("sidebar.nav.inbox")
         case .archive: tr("sidebar.nav.archive")
         case .all: tr("sidebar.nav.allNotes")
+        case .favorites: sidebarHeading("sidebar.group.favorites")
         case .folder(let name): (name as NSString).lastPathComponent
         case .type(let name), .view(let name): name
         case .neighborhood(let path): (path as NSString).lastPathComponent.stem

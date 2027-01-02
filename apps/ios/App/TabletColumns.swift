@@ -26,6 +26,9 @@ struct TabletColumns<Detail: View>: View {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var travel = TabletTravel()
+    @State private var preferredListWidth: Double?
+    @State private var resizing: TabletListResize?
+    @State private var proposedListWidth: Double?
     @State private var rotation = TabletKeyboardRotation()
     @GestureState private var dragging = false
     let stage: TabletLayout.Stage
@@ -37,7 +40,8 @@ struct TabletColumns<Detail: View>: View {
         GeometryReader { proxy in
             let space = keyboardSpace(proxy)
             let height = space.map { CGFloat(rotation.height(in: $0)) }
-            let slide = TabletSlide(width: proxy.size.width, layout: layout)
+            let slide = TabletSlide(width: proxy.size.width, layout: layout, stage: travel.destination ?? stage,
+                                    preferred: proposedListWidth ?? preferredListWidth)
             let rest = slide.position(stage)
             let current = travel.position ?? rest
             let visible = slide.leading(at: current)
@@ -81,17 +85,18 @@ struct TabletColumns<Detail: View>: View {
                 rotation = TabletKeyboardRotation()
             }
             .overlay(alignment: .leading) {
-                if model.editor?.inspector != true {
+                if model.editor?.inspector != true || canResize(slide) {
                     divider(slide)
                         .offset(x: signed(max(0, visible - 11)))
                 }
             }
-            .onChange(of: proxy.size.width) { travel.cancel() }
-            .onChange(of: layout.accessibilityText) { travel.cancel() }
-            .onChange(of: model.layoutRequest) { travel.cancel() }
-            .onChange(of: model.editor?.inspector == true) { travel.cancel() }
+            .onChange(of: proxy.size.width) { cancelDrag() }
+            .onChange(of: layout.accessibilityText) { cancelDrag() }
+            .onChange(of: model.layoutRequest) { cancelDrag() }
+            .onChange(of: model.editor?.inspector == true) { cancelDrag() }
             .onChange(of: dragging) {
-                if !dragging, travel.tracking { settle(stage, on: slide) }
+                if !dragging, travel.tracking { settle(stage, on: resizing?.slide ?? slide) }
+                if !dragging { cancelResize() }
             }
         }
     }
@@ -171,12 +176,44 @@ struct TabletColumns<Detail: View>: View {
         .contentShape(Rectangle())
         .gesture(pan(slide))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("menu.view"))
-        .accessibilityValue(tr(stage.label))
+        .accessibilityLabel(tr(canResize(slide) ? "mobile.native.resizeList" : "menu.view"))
+        .accessibilityValue(canResize(slide) ? widthLabel(slide) : tr(stage.label))
         .accessibilityIdentifier("tablet.divider")
         .accessibilityAdjustableAction { adjustment in
-            settle(travel.adjust(on: slide, from: stage, increment: adjustment == .increment), on: slide)
+            if canResize(slide) {
+                preferredListWidth = TabletListResize(slide: slide).width(at: adjustment == .increment ? 20 : -20)
+            } else {
+                settle(travel.adjust(on: slide, from: stage, increment: adjustment == .increment), on: slide)
+            }
         }
+    }
+
+    private func widthLabel(_ slide: TabletSlide) -> String {
+        tr("mobile.native.listWidth").replacingOccurrences(of: "{width}", with: Int(slide.list).formatted())
+    }
+
+    private func canResize(_ slide: TabletSlide) -> Bool {
+        !layout.accessibilityText && (stage == .notes || (stage == .library && slide.canFitBoth))
+    }
+
+    private func cancelDrag() {
+        cancelResize()
+        travel.cancel()
+    }
+
+    private func cancelResize() {
+        resizing = nil
+        proposedListWidth = nil
+    }
+
+    private func moveDivider(_ translation: CGFloat, on slide: TabletSlide) {
+        guard canResize(slide), resizing != nil || travel.position == nil else {
+            travel.drag(on: slide, from: stage, translation: translation)
+            return
+        }
+        let start = resizing ?? TabletListResize(slide: slide)
+        resizing = start
+        proposedListWidth = start.update(&travel, at: translation, from: stage, locked: model.editor?.inspector == true)
     }
 
     private func pan(_ slide: TabletSlide) -> some Gesture {
@@ -185,13 +222,19 @@ struct TabletColumns<Detail: View>: View {
             .onChanged { movement in
                 let delta = movement.translation
                 guard travel.tracking || abs(delta.width) > abs(delta.height) * 1.4 else { return }
-                travel.drag(on: slide, from: stage, translation: signed(delta.width))
+                moveDivider(signed(delta.width), on: slide)
             }
             .onEnded { movement in
-                guard travel.tracking, let position = travel.position else { return }
-                let target = slide.settle(at: position, velocity: movement.velocity.width,
-                                          rtl: direction == .rightToLeft)
-                settle(target, on: slide)
+                let original = resizing?.slide ?? slide
+                defer { cancelResize() }
+                guard travel.tracking, let position = travel.position else {
+                    if let proposedListWidth { preferredListWidth = proposedListWidth }
+                    return
+                }
+                let current = proposedListWidth.map { original.resized(to: $0, from: stage) } ?? slide
+                let target = current.settle(at: position, velocity: movement.velocity.width,
+                                            rtl: direction == .rightToLeft)
+                settle(target, on: original)
             }
     }
 

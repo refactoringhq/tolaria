@@ -1,8 +1,6 @@
 import SwiftUI
 
-enum SwipeChoice: Equatable {
-    case favorite, unfavorite, delete, organize, archive, restore
-
+extension SwipeChoice {
     var title: String {
         switch self {
         case .favorite: "command.note.addFavorite"
@@ -79,5 +77,73 @@ struct NoteSwipeTray: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(tr(choice.title))
+    }
+}
+
+struct TabletNoteSwipeTray: View {
+    let primary: SwipeChoice
+    let organized: Bool
+    let single: Bool
+    let perform: (SwipeChoice) -> Void
+    let file: () -> Void
+    private var leading: Bool { primary == .favorite || primary == .unfavorite }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if leading {
+                leadingActions
+            } else {
+                trailingActions
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(leading ? .leading : .trailing, 7)
+        .padding(.vertical, 3)
+        .motionProbe(.swipe)
+    }
+
+    @ViewBuilder private var leadingActions: some View {
+        control("star", label: primary == .favorite ? "mobile.swipe.favorite" : "mobile.swipe.unfavorite",
+                fullTitle: primary.title, tint: Color(red: 178 / 255, green: 113 / 255, blue: 2 / 255)) {
+            perform(primary)
+        }
+        .accessibilityIdentifier("swipe.favorite")
+        if !single {
+            control("tray", label: organized ? "sidebar.nav.inbox" : "menu.file",
+                    fullTitle: organized ? "command.note.markUnorganized" : "command.note.markOrganized",
+                    tint: Color(red: 0, green: 134 / 255, blue: 97 / 255), action: file)
+                .accessibilityIdentifier("swipe.file")
+        }
+    }
+
+    @ViewBuilder private var trailingActions: some View {
+        if !single {
+            control("trash", label: "mobile.swipe.delete", fullTitle: SwipeChoice.delete.title,
+                    tint: Color(red: 212 / 255, green: 54 / 255, blue: 68 / 255)) {
+                perform(.delete)
+            }
+        }
+        control("archive", label: primary == .restore ? "noteList.changes.restore" : "sidebar.nav.archive",
+                fullTitle: primary.title, tint: Color(red: 21 / 255, green: 93 / 255, blue: 1)) {
+            perform(primary)
+        }
+    }
+
+    private func control(
+        _ icon: String, label: String, fullTitle: String, tint: Color, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                PhosphorMark(icon, size: single ? 28 : 20, filled: icon == "star" && primary == .unfavorite)
+                Text(tr(label)).font(.caption2.weight(.semibold))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 2)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(tint, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(tr(fullTitle))
     }
 }

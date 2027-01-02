@@ -19,6 +19,7 @@ struct NoteRow: View {
     var display: [String] = []
     var highlight: ((String) -> AttributedString)?
     var draft: EditorSession?
+    var preferences = ListAppearancePreferences()
     @Environment(\.tabletListVisible) private var listVisible
 
     private var rowText: NoteRowPreview {
@@ -30,12 +31,14 @@ struct NoteRow: View {
     }
 
     var body: some View {
-        let request = NoteThumbnail.Request(note: note, vault: model.active, revision: model.assetRevision)
+        let style = preferences.style
+        let request = style.showsImages && note.canPreviewBody
+            ? NoteThumbnail.Request(note: note, vault: model.active, revision: model.assetRevision) : nil
         let label = rowText
-        return HStack(alignment: .top, spacing: 10) {
+        return HStack(alignment: .top, spacing: tablet ? 9 : 10) {
             NoteIcon(value: note.noteIcon, fallbackType: note.type)
                 .frame(width: iconWidth, height: iconWidth)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: tablet ? 4 : 3) {
                 heading(label.title)
                 HStack(alignment: .top, spacing: 10) {
                     if !label.snippet.isEmpty || draft?.createdUntitled == true {
@@ -45,10 +48,10 @@ struct NoteRow: View {
                             .modifier(LibraryText(.preview, tablet: tablet))
                             .foregroundStyle(.libraryDetail)
                             .lineSpacing(1)
-                            .lineLimit(textSize.isAccessibilitySize ? 3 : 2)
+                            .lineLimit(style.lineLimit)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if tablet {
+                    if tablet, let request {
                         Spacer(minLength: 0)
                         picture(request, size: 50)
                     }
@@ -56,7 +59,7 @@ struct NoteRow: View {
                 ListPropertyChips(note: note, keys: display)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !tablet { picture(request, size: 60) }
+            if !tablet, let request { picture(request, size: 60) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -65,18 +68,16 @@ struct NoteRow: View {
     }
 
     @ViewBuilder private func picture(_ request: NoteThumbnail.Request, size: CGFloat) -> some View {
-        if !textSize.isAccessibilitySize {
-            if let preview, preview.request.matches(request, departing: model.library[note.path] == nil) {
-                if let image = preview.image {
-                    Image(decorative: image, scale: 1)
-                        .resizable().scaledToFill()
-                        .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-            } else if !model.assets.isEmpty, NoteThumbnail.mayHavePicture(in: note.body) {
-                // Keep both the text width and row height stable until the local image resolves.
-                Color.clear.frame(width: size, height: size)
+        if let preview, preview.request.matches(request, departing: model.library[note.path] == nil) {
+            if let image = preview.image {
+                Image(decorative: image, scale: 1)
+                    .resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
             }
+        } else if !model.assets.isEmpty, NoteThumbnail.mayHavePicture(in: note.body) {
+            // Keep both the text width and row height stable until the local image resolves.
+            Color.clear.frame(width: size, height: size)
         }
     }
 
@@ -92,6 +93,7 @@ struct NoteRow: View {
         return layout {
             content(title)
                 .modifier(LibraryText(.title, tablet: tablet))
+                .foregroundStyle(tablet && draft != nil ? Color.selectedNoteTitle : Color.primary)
                 .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
@@ -116,8 +118,9 @@ struct NoteRow: View {
         let image: CGImage?
     }
 
-    private func loadPreview(_ request: NoteThumbnail.Request) async {
-        guard let vault = request.vault, !model.assets.isEmpty, NoteThumbnail.mayHavePicture(in: note.body) else {
+    private func loadPreview(_ request: NoteThumbnail.Request?) async {
+        guard let request, let vault = request.vault, !model.assets.isEmpty,
+              NoteThumbnail.mayHavePicture(in: note.body) else {
             preview = nil
             return
         }
@@ -140,37 +143,59 @@ private extension ReadingPictureLoader {
     }
 }
 
+private extension Color {
+    static let selectedNoteTitle = Color(uiColor: UIColor { traits in
+        if traits.accessibilityContrast == .high { return .label }
+        return traits.userInterfaceStyle == .dark
+            ? UIColor(red: 197/255, green: 217/255, blue: 1, alpha: 1)
+            : UIColor(red: 8/255, green: 62/255, blue: 185/255, alpha: 1)
+    })
+}
+
 /// Use the same Dynamic Type scale during the cached preview and the live list.
 struct LibraryText: ViewModifier {
     struct Role {
         let phone: (size: CGFloat, tracking: CGFloat)
         let tablet: (size: CGFloat, tracking: CGFloat)
-        let weight: Font.Weight
+        let face: String
         let style: Font.TextStyle
 
-        static let collection = Role(phone: (35, -1.5), tablet: (30, -1.1), weight: .bold, style: .largeTitle)
-        static let count = Role(phone: (22, -0.8), tablet: (19, -0.25), weight: .regular, style: .title2)
-        static let day = Role(phone: (19, -0.55), tablet: (17, -0.5), weight: .semibold, style: .headline)
-        static let title = Role(phone: (17, -0.46), tablet: (16, -0.4), weight: .semibold, style: .body)
-        static let preview = Role(phone: (15, -0.2), tablet: (14, -0.14), weight: .regular, style: .subheadline)
-        static let time = Role(phone: (13, -0.15), tablet: (12, -0.15), weight: .regular, style: .footnote)
+        static let collection = Role(phone: (36, -0.7), tablet: (27, 0), face: "InterTight-Bold", style: .largeTitle)
+        static let count = Role(phone: (20, -0.5), tablet: (16, 0), face: "InterVariable-TextMedium", style: .title2)
+        static let day = Role(phone: (19, 0), tablet: (14, -0.14), face: "InterVariable-TextSemiBold", style: .headline)
+        static let title = Role(phone: (16.5, -0.26), tablet: (15, -0.18),
+                                face: "InterVariable-TextSemiBold", style: .body)
+        static let preview = Role(phone: (14.5, -0.2), tablet: (14, -0.14),
+                                  face: "InterVariable-Text", style: .subheadline)
+        static let time = Role(phone: (13, -0.15), tablet: (12, 0), face: "InterVariable-Text", style: .footnote)
     }
 
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric private var size: CGFloat
+    @Environment(\.legibilityWeight) private var legibility
+    private let font: Font
     private let tracking: CGFloat
-    private let weight: Font.Weight
 
     init(_ role: Role, tablet: Bool) {
         let metrics = tablet ? role.tablet : role.phone
-        _size = ScaledMetric(wrappedValue: metrics.size, relativeTo: role.style)
+        font = .custom(role.face, size: metrics.size, relativeTo: role.style)
         tracking = metrics.tracking
-        weight = role.weight
     }
 
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: weight))
+        content.font(legibility == .bold ? font.bold() : font)
             .tracking(textSize.isAccessibilitySize ? 0 : tracking)
+    }
+}
+
+struct TabletCollectionHeading: ToolbarContent {
+    let title: String
+    let count: Int
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            CollectionHeading(title: title, tablet: true, count: count)
+                .minimumScaleFactor(0.82)
+        }
     }
 }
 
@@ -183,12 +208,14 @@ struct CollectionHeading: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
                 .modifier(LibraryText(.collection, tablet: tablet))
-                .lineLimit(2)
-            Text(count, format: .number)
-                .modifier(LibraryText(.count, tablet: tablet))
-                .foregroundStyle(.libraryDetail)
-                .contentTransition(.numericText())
-                .layoutPriority(1)
+                .lineLimit(tablet ? 1 : 2)
+            if count > 0 {
+                Text(count, format: .number)
+                    .modifier(LibraryText(.count, tablet: tablet))
+                    .foregroundStyle(.libraryDetail)
+                    .contentTransition(.numericText())
+                    .layoutPriority(1)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -201,10 +228,10 @@ struct DayHeading: View {
 
     var body: some View {
         Text(label)
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(tablet ? Color.libraryDetail : Color.primary)
             .modifier(LibraryText(.day, tablet: tablet))
             .textCase(nil)
-            .padding(.top, 8)
+            .padding(.top, 3)
             .accessibilityAddTraits(.isHeader)
     }
 

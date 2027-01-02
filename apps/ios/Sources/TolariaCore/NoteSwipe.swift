@@ -1,14 +1,40 @@
 import Foundation
 
+enum SwipeChoice: Equatable {
+    case favorite, unfavorite, delete, organize, archive, restore
+}
+
 /// A deliberate full drag is measured from touch down, even with the tray open.
 struct NoteSwipe {
     enum End { case close, reveal, apply }
+    enum Edge { case leading, trailing }
 
     let width: CGFloat
     var rtl = false
     var open = false
+    var edge: Edge = .trailing
+    var tablet = false
 
-    var tray: CGFloat { min(240, max(132, width * 0.62)) }
+    func trailingAction(inbox: Bool, archived: Bool) -> SwipeChoice {
+        if !tablet && inbox { return .organize }
+        return archived ? .restore : .archive
+    }
+
+    static func edge(for translation: CGFloat, rtl: Bool, tablet: Bool) -> Edge {
+        guard tablet else { return .trailing }
+        return (rtl ? -translation : translation) > 0 ? .leading : .trailing
+    }
+
+    private var twoActions: Bool { tablet || edge == .leading }
+
+    var tray: CGFloat {
+        twoActions ? min(width, 138) : min(240, max(132, width * 0.62))
+    }
+
+    private var revealThreshold: CGFloat {
+        if open { return tray * 0.55 }
+        return twoActions ? 34 : 54
+    }
 
     func accepts(horizontal: CGFloat, vertical: CGFloat) -> Bool {
         width > 0 && abs(horizontal) > abs(vertical) * 1.25 && (open || distance(horizontal) > 0)
@@ -19,17 +45,19 @@ struct NoteSwipe {
     }
 
     func armed(_ translation: CGFloat) -> Bool {
-        width > 0 && distance(translation) >= width * 0.68
+        let threshold = twoActions ? max(tray + 24, width * 0.66) : width * 0.68
+        return width > 0 && distance(translation) >= threshold
     }
 
     func finish(_ translation: CGFloat, cancelled: Bool = false) -> End {
         if cancelled { return open ? .reveal : .close }
         if armed(translation) { return .apply }
-        return reveal(translation) >= (open ? tray * 0.55 : 54) ? .reveal : .close
+        return reveal(translation) >= revealThreshold ? .reveal : .close
     }
 
     private func distance(_ translation: CGFloat) -> CGFloat {
-        rtl ? translation : -translation
+        let logical = rtl ? -translation : translation
+        return edge == .leading ? logical : -logical
     }
 }
 

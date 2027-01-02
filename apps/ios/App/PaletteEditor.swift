@@ -60,6 +60,9 @@ extension PaletteCatalog {
                 model.fileAction = .move(note.path)
             },
             PaletteCommand("command.note.copyDeepLink", "link", "menu.file") { model.copyLink(note) },
+            PaletteCommand("mobile.native.copyMarkdown", "clipboard-text", "menu.file") {
+                model.copyMarkdown(session)
+            },
             PaletteCommand("editor.toolbar.copyFilePath", "doc.on.doc", "menu.file") {
                 UIPasteboard.general.string = note.path
             },
@@ -68,10 +71,10 @@ extension PaletteCatalog {
                 session.fileActions.reveal((note.path as NSString).deletingLastPathComponent, in: model)
             },
             PaletteCommand("command.note.exportPdf", "doc.richtext", "menu.file") {
-                session.export = NoteExport(editor: session, format: .pdf)
+                session.export = model.snapshotForExport(session, format: .pdf)
             },
             PaletteCommand("sharing.share.button", "square.and.arrow.up", "menu.file") {
-                session.export = NoteExport(editor: session, format: .markdown)
+                session.export = model.snapshotForExport(session, format: .markdown)
             },
             PaletteCommand("command.note.deleteNote", "trash", "menu.file") { session.deleting = true }
         ]

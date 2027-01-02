@@ -29,7 +29,8 @@ private struct StartupChoice: Identifiable {
     }
 
     static var primary: [Self] {
-        [Self(.inbox, "tray", "inbox"), Self(.all, "files", "all"), Self(.archive, "archive-box", "archive")]
+        [Self(.inbox, "tray", "inbox"), Self(.all, "files", "all"),
+         Self(.favorites, "star", "favorites"), Self(.archive, "archive-box", "archive")]
     }
 
     static func type(_ item: StartupPreview.Category) -> Self {

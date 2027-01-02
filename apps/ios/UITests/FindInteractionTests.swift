@@ -7,6 +7,23 @@ final class FindInteractionTests: XCTestCase {
     private var replacement: XCUIElement { app.textFields["note.find.replacement"].firstMatch }
     private var editor: XCUIElement { app.textViews["note-text"].firstMatch }
 
+    func testShiftCommandFSearchesTheVaultFromAnActiveEditor() throws {
+        startNote()
+        editor.typeText("Trip ideas\nBring a notebook")
+        let original = try XCTUnwrap(editor.value as? String)
+        editor.typeKey("f", modifierFlags: [.command, .shift])
+        let field = app.searchFields["Search notes"].firstMatch
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        field.typeText("notebook")
+        XCTAssertFalse(query.exists)
+        capture("Vault search over a draft")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, original)
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+    }
+
     func testFindShortcutReturnsTypingToQueryWithoutEditingTheNote() throws {
         try openReplace()
         let original = try XCTUnwrap(editor.value as? String)

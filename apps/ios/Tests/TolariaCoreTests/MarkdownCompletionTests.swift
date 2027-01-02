@@ -100,7 +100,7 @@ final class MarkdownCompletionTests: XCTestCase {
 
     func testSlashAliasesLocalizedLabelsAndUndoableRange() throws {
         let catalog = MarkdownCatalog()
-        XCTAssertEqual(catalog.choices(for: try completion("/")).count, 18)
+        XCTAssertEqual(catalog.choices(for: try completion("/")).count, 25)
         let french = try completion("/tit")
         let localized = catalog.choices(for: french, label: { $0 == .heading3 ? "Titre" : $0.rawValue })
         XCTAssertEqual(localized.map(\.action), [.heading3])
@@ -108,6 +108,16 @@ final class MarkdownCompletionTests: XCTestCase {
         let option = try XCTUnwrap(catalog.choices(for: task).first)
         XCTAssertEqual(task.edit(for: option)?.applying(to: "Day\n/todo"), "Day\n- [ ] ")
         XCTAssertEqual(catalog.choices(for: try completion("/latex")).first?.action, .mathBlock)
+    }
+
+    func testDiagramDrawingAndNavigationAliasesWorkWithLocalizedTitles() throws {
+        let catalog = MarkdownCatalog()
+        XCTAssertEqual(catalog.choices(for: try completion("/diagram")).first?.action, .mermaid)
+        XCTAssertEqual(catalog.choices(for: try completion("/canvas")).first?.action, .whiteboard)
+        let translated = catalog.choices(for: try completion("/avanti"), commandLabel: {
+            $0 == .nextBlock ? "Avanti" : $0.rawValue
+        })
+        XCTAssertEqual(translated.map(\.command), [.nextBlock])
     }
 
     func testSlashAtTheStartOfAHeadingReplacesItsMarkerAndKeepsTheRest() throws {

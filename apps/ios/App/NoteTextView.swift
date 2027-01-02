@@ -18,6 +18,7 @@ struct NoteTextView: UIViewRepresentable {
     var scrollTitle: EditorScrollTitle?
     var reading = false
     var onRefresh: EditorPullToSync.Action?
+    var typography = EditorTypographyPreferences()
 
     func makeCoordinator() -> Coordinator { Coordinator(owner: self) }
 
@@ -66,7 +67,6 @@ struct NoteTextView: UIViewRepresentable {
 
 extension NoteTextView {
     @MainActor
-
     final class Coordinator: NSObject, UITextViewDelegate {
         private(set) var owner: NoteTextView
         private(set) weak var input: MarkdownTextInput?
@@ -101,10 +101,16 @@ extension NoteTextView {
             view.smartDashesType = .no
             view.smartQuotesType = .no
             let picturesChanged = view.pictures.update(next.pictureSource)
+            let typography = next.typography.value
             if needsReload(view, switchMode: switchMode) {
+                style.typography = typography
                 reload(view, switchMode: switchMode)
-            } else if picturesChanged && !publishingEdit {
-                refresh(view)
+            } else if !publishingEdit {
+                if style.typography != typography {
+                    style.restyle(view, typography: typography)
+                    owner.scrollTitle?.scroll(view)
+                    refreshMatches()
+                } else if picturesChanged { refresh(view) }
             }
             if refreshedCatalog { refreshSelection() }
             if view.window != nil, next.focused != view.isFirstResponder {
@@ -207,11 +213,12 @@ extension NoteTextView {
             owner.scrollTitle?.refresh(view.text, tokens: style.tokens, raw: owner.sourceMode)
             owner.scrollTitle?.scroll(view)
             refreshSelection()
-            if owner.tools?.searching == true {
-                DispatchQueue.main.async { [weak self] in
-                    self?.owner.tools?.refreshSearch()
-                }
-            }
+            refreshMatches()
+        }
+
+        private func refreshMatches() {
+            guard let tools = owner.tools, tools.searching else { return }
+            DispatchQueue.main.async { [weak tools] in tools?.refreshSearch() }
         }
 
         private func updatePull(_ view: UITextView) {
@@ -227,10 +234,7 @@ extension NoteTextView {
 
         func command(_ action: MarkdownTool) {
             guard let input, input.isEditable, !owner.readOnly, input.markedTextRange == nil else { return }
-            if case .apply(.link) = action, !sourceMode, blockTools != nil {
-                MarkdownLinkSession(editor: self, selection: input.selectedRange)?.present()
-                return
-            }
+            if presentLink(for: action, selection: input.selectedRange) { return }
             execute(action, on: input)
             if let kind = action.timestamp { owner.insertedTimestamp(kind) }
         }
@@ -240,7 +244,7 @@ extension NoteTextView {
             case .apply(let action):
                 apply(action.edit(in: input.text, selection: input.selectedRange, sourceMode: sourceMode,
                                   placeholder: MarkdownPlaceholder(action.sourcePlaceholder)))
-            case .complete(let edit, _): apply(edit)
+            case .complete(let edit, _, let command): complete(edit, command: command, in: input)
             case .clipboard: pastePlainText(input)
             case .attachment:
                 owner.attach(AttachmentInsertion(text: input.text, raw: sourceMode, range: input.selectedRange))

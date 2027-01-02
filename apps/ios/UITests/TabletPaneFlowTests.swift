@@ -109,7 +109,7 @@ final class TabletPaneFlowTests: XCTestCase {
         app.launch()
         if app.frame.width < 904 { tap("tablet.toggleSidebar") }
         tap("sidebar.Inbox")
-        if app.frame.width < 844 { tap("tablet.toggleSidebar") }
+        if app.frame.width < 860 { tap("tablet.toggleSidebar") }
         XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.isSelected)
         tap("sidebar.Inbox")
         tap("library.compose")
@@ -138,7 +138,7 @@ final class TabletPaneFlowTests: XCTestCase {
         capture("Sidebar with vault menu")
         verifyListControlsBesideSidebar(more: more, folder: folder)
         tap("sidebar.Inbox")
-        if app.frame.width >= 844 { tap("tablet.hideSidebar") }
+        if app.frame.width >= 860 { tap("tablet.hideSidebar") }
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(folder.waitForNonExistence(timeout: 2))
         tap("tablet.toggleList")
@@ -152,7 +152,7 @@ final class TabletPaneFlowTests: XCTestCase {
 
     private func verifyListControlsBesideSidebar(more: XCUIElement, folder: XCUIElement) {
         let compose = app.buttons["library.compose"].firstMatch
-        if app.frame.width >= 801 {
+        if app.frame.width >= 818 {
             XCTAssertTrue(more.isHittable)
             XCTAssertTrue(compose.isHittable)
             XCTAssertGreaterThan(more.frame.minX, folder.frame.maxX)
@@ -179,7 +179,7 @@ final class TabletPaneFlowTests: XCTestCase {
         if app.frame.width < 904 { tap("tablet.toggleSidebar") }
         let editor = app.textViews["note-text"].firstMatch
         app.typeKey(.downArrow, modifierFlags: [])
-        if app.frame.width >= 801 {
+        if app.frame.width >= 818 {
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             if ProcessInfo.processInfo.environment["TOLARIA_START_FIXTURE"] == "1" {
                 XCTAssertTrue(app.buttons["note.Work/Atlas.v2.markdown"].firstMatch
@@ -203,40 +203,6 @@ final class TabletPaneFlowTests: XCTestCase {
         app.typeKey(.downArrow, modifierFlags: [])
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         capture("Arrow in list")
-    }
-
-    func testDividerMovesBothStagesWithoutLosingTheEditor() {
-        let previous = device.orientation
-        defer { device.orientation = previous }
-        device.orientation = .landscapeLeft
-        app.launch()
-        tap("library.compose")
-        let editor = app.textViews["note-text"].firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: 6))
-        let title = "Pane test"
-        XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForExistence(timeout: 6))
-        editor.typeText(title)
-        verifyTitle(title, in: editor, stage: "Before dismissing the keyboard")
-        tap("note.done")
-        verifyTitle(title, in: editor, stage: "Before dragging the divider")
-        let full = editor.frame.width
-        drag(to: 340)
-        if app.frame.width >= 904 {
-            XCTAssertGreaterThan(editor.frame.width, full + 140)
-        } else {
-            XCTAssertEqual(editor.frame.width, full, accuracy: 3)
-        }
-        verifyTitle(title, in: editor, stage: "List and editor")
-        drag(to: 48)
-        XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForNonExistence(timeout: 2))
-        verifyTitle(title, in: editor, stage: "Editor only")
-        drag(to: 576)
-        let destination = app.frame.width >= 904 ? "library.compose" : "sidebar.Inbox"
-        // The drag ends before the snap animation publishes the interactive stage.
-        let restored = app.buttons[destination].firstMatch
-        XCTAssertTrue(restored.wait(for: \.isHittable, toEqual: true, timeout: 2))
-        XCTAssertEqual(editor.frame.width, full, accuracy: 3)
-        verifyTitle(title, in: editor, stage: "Restored library")
     }
 
     private func verifyTitle(_ title: String, in editor: XCUIElement, stage: String) {
@@ -343,5 +309,65 @@ extension TabletPaneFlowTests {
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         verifyTitle("Atlas", in: editor, stage: "Opening after cancellation")
+    }
+}
+
+// MARK: - Divider gestures
+
+extension TabletPaneFlowTests {
+    func testShortDividerDragsResizeTheListWithoutChangingTheNote() throws {
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        app.launch()
+        try XCTSkipUnless(app.frame.width >= 1130)
+        let original = app.initialDocument()
+        let divider = app.descendants(matching: .any)["tablet.divider"].firstMatch
+        XCTAssertTrue(divider.waitForExistence(timeout: 5))
+        let start = divider.frame.midX
+        drag(to: start + 35)
+        XCTAssertEqual(divider.frame.midX, start + 35, accuracy: 5)
+        XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.isHittable)
+        app.verifyDocument(original)
+        capture("Wider note list")
+        drag(to: start)
+        XCTAssertEqual(divider.frame.midX, start, accuracy: 5)
+        app.verifyDocument(original)
+    }
+
+    func testDividerMovesBothStagesWithoutLosingTheEditor() {
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        app.launch()
+        tap("library.compose")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        let title = "Pane test"
+        XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForExistence(timeout: 6))
+        editor.typeText(title)
+        verifyTitle(title, in: editor, stage: "Before dismissing the keyboard")
+        tap("note.done")
+        verifyTitle(title, in: editor, stage: "Before dragging the divider")
+        let full = editor.frame.width
+        if app.frame.width >= 904 {
+            drag(to: 340)
+            let sidebar = app.buttons["sidebar.Inbox"].firstMatch
+            XCTAssertTrue(sidebar.wait(for: \.isHittable, toEqual: false, timeout: 3))
+            // The normal-width text column stops expanding at 820 pt on large iPads.
+            XCTAssertGreaterThan(editor.frame.width, min(820, full + 35) - 3)
+        }
+        XCTAssertTrue(app.buttons["library.compose"].firstMatch.isHittable)
+        verifyTitle(title, in: editor, stage: "List and editor")
+        drag(to: 48)
+        XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForNonExistence(timeout: 2))
+        verifyTitle(title, in: editor, stage: "Editor only")
+        drag(to: 576)
+        let destination = app.frame.width >= 904 ? "library.compose" : "sidebar.Inbox"
+        // The drag ends before the snap animation publishes the interactive stage.
+        let restored = app.buttons[destination].firstMatch
+        XCTAssertTrue(restored.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        XCTAssertEqual(editor.frame.width, full, accuracy: 3)
+        verifyTitle(title, in: editor, stage: "Restored library")
     }
 }

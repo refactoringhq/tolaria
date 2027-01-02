@@ -1,5 +1,7 @@
 # Native iOS capability map
 
+[Current studio comparison and native changes](StudioParity.md) · [218-action baseline and verification steps](StudioCapabilities.csv)
+
 The original reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/tolaria/tree/b258dfdb1a16ca9bdeac2a4740d4e79dd5a93608/apps/mobile). [Mobile changes through 860b4a1f1](https://github.com/refactoringhq/tolaria/compare/b258dfdb1...860b4a1f1) add three slash commands. The other mobile change in this interval handles Android folder imports. iOS continues to link folders with Files. [Changes through 498746c8f](https://github.com/refactoringhq/tolaria/compare/860b4a1f1...498746c8f94226f01bb986f673a9fa2062043c46) switch both GitHub access links to the Tolaria app installation page. The Swift picker uses the same destination in [V15](StorageStatus.md). The remaining changes under `apps/mobile` in this interval are tests. Each matrix lists what to preserve, the intended native interaction and the checks required to claim parity. Each row needs separate verification.
 
 | Capability | Where to find its reference behavior and native acceptance criteria |

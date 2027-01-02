@@ -26,7 +26,8 @@ extension MarkdownChoice {
         case .wiki: return "doc.text"
         case .media: return isImage ? "photo" : "paperclip"
         case .person: return "person"
-        case .slash, .emoji, .tag: return nil
+        case .slash: return command?.symbol
+        case .emoji, .tag: return nil
         }
     }
 }

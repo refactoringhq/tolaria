@@ -126,7 +126,7 @@ struct NoteRowPreview {
     let snippet: String
 
     init(note: Note, draft: String? = nil, placeholder: String? = nil) {
-        guard let draft else {
+        guard let draft, note.canPreviewBody else {
             title = note.title
             snippet = note.snippet
             return

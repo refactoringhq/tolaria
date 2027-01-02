@@ -3,6 +3,8 @@ import XCTest
 @MainActor
 final class NoteSwipeFlowTests: XCTestCase {
     let app = XCUIApplication()
+    private var tablet: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var inboxAction: XCUIElement { app.buttons[tablet ? "Archive Note" : "Mark as Organized"].firstMatch }
     private var undo: XCUIElement { app.buttons["workspace.undo"].firstMatch }
     private var notes: XCUIElementQuery {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.' AND identifier ENDSWITH '.md'"))
@@ -21,17 +23,63 @@ final class NoteSwipeFlowTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         let row = app.buttons[target.identifier].firstMatch
         capture("Inbox before trailing swipe")
-        drag(row, fraction: 0.66, speed: 1_300)
+        drag(row, fraction: tablet ? 0.58 : 0.66, speed: 1_300)
         capture("Actions after partial swipe")
         checkTray()
         XCTAssertTrue(row.exists)
         XCTAssertFalse(undo.exists)
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["Mark as Organized"].firstMatch.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(inboxAction.waitForNonExistence(timeout: 4))
         XCTAssertTrue(row.isHittable)
         app.verifyDocument(original)
         XCTAssertFalse(undo.exists)
         capture("Closed without choosing an action")
+    }
+
+    func testTabletLeadingSwipeOffersFilingAndFullSwipeOnlyTogglesFavorite() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let original = app.initialDocument()
+        let target = app.markdownRows.matching(NSPredicate(format: "selected == NO")).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        let row = app.buttons[target.identifier].firstMatch
+        let star = app.buttons["swipe.favorite"].firstMatch
+        let file = app.buttons["swipe.file"].firstMatch
+        swipeLeading(row, fraction: 0.38)
+        XCTAssertTrue(star.waitForExistence(timeout: 4))
+        XCTAssertTrue(file.isHittable)
+        XCTAssertEqual(file.label, "Mark as Organized")
+        XCTAssertFalse(app.buttons["Delete Note"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Archive Note"].firstMatch.exists)
+        XCTAssertGreaterThanOrEqual(star.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(file.frame.width, 44)
+        XCTAssertLessThanOrEqual(star.frame.maxX, file.frame.minX + 1)
+        let prior = star.label
+        capture("Leading Favorite and File actions")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        XCTAssertTrue(star.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(undo.exists)
+        swipeLeading(row, fraction: 0.76)
+        XCTAssertTrue(row.isHittable)
+        swipeLeading(row, fraction: 0.38)
+        XCTAssertTrue(star.waitForExistence(timeout: 4))
+        XCTAssertNotEqual(star.label, prior)
+        star.tap()
+        XCTAssertTrue(star.waitForNonExistence(timeout: 4))
+        swipeLeading(row, fraction: 0.38)
+        XCTAssertTrue(star.waitForExistence(timeout: 4))
+        XCTAssertEqual(star.label, prior)
+        file.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        app.verifyDocument(original)
+    }
+
+    private func swipeLeading(_ row: XCUIElement, fraction: CGFloat) {
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5))
+        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.12 + fraction, dy: 0.5))
+        start.press(forDuration: 0.06, thenDragTo: end, withVelocity: 420, thenHoldForDuration: 0.1)
     }
 
     func testDeleteRequiresAnExplicitTapAndCancelKeepsTheRow() {
@@ -55,7 +103,7 @@ final class NoteSwipeFlowTests: XCTestCase {
         XCTAssertFalse(undo.exists)
     }
 
-    func testSlowFullSwipeOrganizesExactlyOneNoteAndUndoSurvivesRelaunch() {
+    func testSlowFullSwipeMovesExactlyOneNoteAndUndoSurvivesRelaunch() {
         let path = notes.firstMatch.identifier
         let row = app.buttons[path].firstMatch
         let next = app.buttons[notes.element(boundBy: 1).identifier].firstMatch
@@ -64,7 +112,7 @@ final class NoteSwipeFlowTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 6))
         XCTAssertTrue(row.waitForNonExistence(timeout: 4))
         XCTAssertTrue(next.isHittable)
-        capture("One organized note")
+        capture(tablet ? "One archived note" : "One organized note")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 6))
         XCTAssertTrue(undo.waitForNonExistence(timeout: 4))
@@ -74,6 +122,25 @@ final class NoteSwipeFlowTests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: path).count, 1)
         XCTAssertTrue(next.exists)
         capture("Restored once after restart")
+    }
+
+    func testTabletFullSwipesArchiveAndRestoreTheSameInboxNote() throws {
+        try XCTSkipUnless(tablet)
+        let path = notes.firstMatch.identifier
+        let row = app.buttons[path].firstMatch
+        drag(row, fraction: 0.76, speed: 450)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Delete Note"].firstMatch.exists)
+        show("Archive")
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        capture("Inbox note archived by full swipe")
+        drag(row, fraction: 0.76, speed: 450)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Delete Note"].firstMatch.exists)
+        show("Inbox")
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        XCTAssertEqual(app.buttons.matching(identifier: path).count, 1)
+        capture("Full swipe restored the same Inbox note")
     }
 
     func testFastFullSwipeArchivesAndExplicitRestoreSurvivesRelaunch() {
@@ -120,14 +187,20 @@ final class NoteSwipeFlowTests: XCTestCase {
             format: "label IN %@", ["Remove from Favorites", "Add to Favorites"]
         )).firstMatch
         let remove = app.buttons["Delete Note"].firstMatch
-        let primary = app.buttons["Mark as Organized"].firstMatch
+        let primary = inboxAction
         XCTAssertTrue(primary.waitForExistence(timeout: 4))
-        for button in [favorite, remove, primary] {
+        for button in tablet ? [remove, primary] : [favorite, remove, primary] {
             XCTAssertTrue(button.isHittable)
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         }
-        XCTAssertLessThanOrEqual(favorite.frame.maxX, remove.frame.minX + 1)
+        if tablet {
+            XCTAssertFalse(favorite.exists)
+            XCTAssertFalse(app.buttons["swipe.file"].firstMatch.exists)
+            XCTAssertEqual(remove.frame.width, primary.frame.width, accuracy: 1)
+        } else {
+            XCTAssertLessThanOrEqual(favorite.frame.maxX, remove.frame.minX + 1)
+        }
         XCTAssertLessThanOrEqual(remove.frame.maxX, primary.frame.minX + 1)
     }
 

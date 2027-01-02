@@ -148,7 +148,7 @@ enum MarkdownAction: String, CaseIterable {
     static let lists: [Self] = [.bulletList, .orderedList, .taskList]
     static let blocks: [Self] = [.divider, .codeBlock, .mathBlock, .mermaid, .whiteboard, .table]
     static let slashOptions = [Self.paragraph] + headings + lists
-        + [.quote, .codeBlock, .divider, .table, .mathBlock, .date, .time, .datetime]
+        + [.quote, .codeBlock, .divider, .table, .mathBlock, .date, .time, .datetime, .mermaid, .whiteboard]
 
     func edit(
         in text: String, selection: NSRange, sourceMode: Bool = false, placeholder: MarkdownPlaceholder = ""

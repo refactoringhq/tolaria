@@ -26,9 +26,7 @@ final class IndependentBatchTests: XCTestCase {
         app.launch()
         XCTAssertTrue(slow.waitForExistence(timeout: 20))
         capture("Three notes before organizing")
-        slow.swipeLeft(velocity: .fast)
-        let single = app.buttons["Mark as Organized"].firstMatch
-        if single.exists && single.isHittable { single.tap() }
+        app.fileInboxNote(slow)
         XCTAssertTrue(slow.waitForNonExistence(timeout: 2))
         applyPair(first, other: prefix + "C", deleting: deleting)
         let undo = app.buttons["workspace.undo"].firstMatch
@@ -102,7 +100,7 @@ final class IndependentBatchTests: XCTestCase {
     }
 
     private func applyPair(_ first: XCUIElement, other: String, deleting: Bool) {
-        first.press(forDuration: 0.9)
+        first.selectFromPreview(in: app)
         let name = deleting ? "Permanently delete selected notes" : "Organize selected notes"
         let action = app.buttons[name].firstMatch
         let visible = action.waitForExistence(timeout: 2)

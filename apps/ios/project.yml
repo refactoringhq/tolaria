@@ -30,6 +30,8 @@ targets:
       - path: Sources/TolariaCore
       - path: Resources/Icons.xcassets
         buildPhase: resources
+      - path: Resources/Fonts
+        buildPhase: resources
       - path: ../mobile/modules/tolaria-crash-reporting/ios/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: ../../node_modules/unicode-emoji-json/data-by-emoji.json

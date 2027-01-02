@@ -2,9 +2,12 @@ import SwiftUI
 
 /// The same columns for a field, linked note, or insertion action in a Properties form.
 struct InspectorLabelStyle: LabelStyle {
-    @ScaledMetric private var iconWidth = 24.0
+    @ScaledMetric private var iconWidth = 20.0
 
-    static let insets = EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
+    @MainActor static var insets: EdgeInsets {
+        let edge: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 12 : 15
+        return EdgeInsets(top: 0, leading: edge, bottom: 0, trailing: edge)
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 9) {
@@ -21,7 +24,7 @@ struct InspectorLabelStyle: LabelStyle {
 /// give the value the full row width, including the space below the icon.
 struct InspectorValueRow<Icon: View, Value: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric private var iconWidth = 24.0
+    @ScaledMetric private var iconWidth = 20.0
     let name: String
     var expanded: Bool?
     @ViewBuilder let icon: () -> Icon
@@ -89,7 +92,7 @@ struct InspectorActionLabel: View {
         Label {
             Text(title).foregroundStyle(Color.inspectorAction)
                 .fixedSize(horizontal: false, vertical: true)
-        } icon: { PhosphorMark(icon) }
+        } icon: { PhosphorMark(icon, size: 19).foregroundStyle(Color.inspectorAction) }
         .labelStyle(InspectorLabelStyle())
         .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
         .contentShape(Rectangle())
@@ -105,7 +108,7 @@ struct InspectorFilenameRow: View {
         let filename = FileAction.rename(path, folder: false).filename
         Button(action: edit) {
             InspectorValueRow(name: name) {
-                PhosphorMark("file-text").foregroundStyle(.tint)
+                PhosphorMark("file-text", size: 19).foregroundStyle(.tint)
             } value: {
                 Text(verbatim: filename).foregroundStyle(.libraryDetail)
             }

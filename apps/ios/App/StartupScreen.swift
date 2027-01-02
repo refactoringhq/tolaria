@@ -22,6 +22,7 @@ final class StartupSession {
     }
 
     func usesCustomOrder(first: StartupPreview.Item?) -> Bool {
+        if preview.scope == .favorites { return true }
         guard case .type = preview.scope else { return false }
         return first?.order != nil
     }
@@ -53,6 +54,7 @@ struct StartupScreen: View {
     @State private var window = LibraryWindow()
 
     private var split: Bool { width == .regular && UIDevice.current.userInterfaceIdiom == .pad }
+    private var hasTabletHeading: Bool { split && textSize <= .xLarge }
 
     var body: some View {
         layout.background { StartupContactMonitor(contact: session.contact) }
@@ -60,7 +62,7 @@ struct StartupScreen: View {
 
     @ViewBuilder private var layout: some View {
         if split {
-            let slide = TabletSlide(width: layoutSize.width, layout: layoutSize)
+            let slide = TabletSlide(width: layoutSize.width, layout: layoutSize, stage: layoutSize.initial)
             NavigationSplitView(columnVisibility: $columns) {
                 navigation.navigationSplitViewColumnWidth(slide.sidebar)
             } content: {
@@ -107,10 +109,12 @@ struct StartupScreen: View {
                 StartupRecovery(failure: failure, preview: true, compact: true)
                     .listRowInsets(EdgeInsets())
             }
-            CollectionHeading(title: session.title, tablet: split, count: total)
-                .reportsTitleVisibility($collapsed)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: split ? 16 : 20, bottom: 14, trailing: 16))
+            if !hasTabletHeading {
+                CollectionHeading(title: session.title, tablet: split, count: total)
+                    .reportsTitleVisibility($collapsed)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: split ? 16 : 20, bottom: 4, trailing: 16))
+            }
             if case .folder = session.preview.scope { filter }
             if case .type = session.preview.scope { filter }
             if ordered {
@@ -123,16 +127,23 @@ struct StartupScreen: View {
             }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 30)
         .motionProbe(.list)
-        .navigationTitle(collapsed ? session.title : "")
+        .navigationTitle(collapsed && !hasTabletHeading ? session.title : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.startupFailure == nil {
-                LibraryBar(filtering: .constant(false), query: .constant(""), selection: nil, startup: session)
+                LibraryBar(filtering: .constant(false), query: .constant(""), selection: nil,
+                           startup: session, tablet: split)
             }
         }
-        .toolbar { actions }
+        .toolbar {
+            if hasTabletHeading {
+                TabletCollectionHeading(title: session.title, count: total)
+            }
+            actions
+        }
         .disabled(session.preview.request != nil)
     }
 
@@ -175,7 +186,7 @@ struct StartupScreen: View {
                     status(note)
                 }
                 .padding(.horizontal, split ? 16 : 20)
-                .padding(.vertical, 14)
+                .padding(.vertical, split ? 11 : 10)
                 .frame(minHeight: 60)
                 .contentShape(Rectangle())
             }

@@ -37,17 +37,18 @@ struct NoteInspector: View {
                     } else {
                         setupActions(schema)
                             .listRowInsets(InspectorLabelStyle.insets)
-                        properties(snapshot)
-                        if inSplitView { placeholders(schema, beforeLinks: true) }
-                        relationships(snapshot)
+                        properties(schema, snapshot)
+                        relationships(schema, snapshot)
+                        addRelationship
                     }
                     InspectorReferences(result: result) { follow($0, action: .linked) }
-                    if !note.invalidFrontmatter { additions(schema) }
                     InspectorInfo(editor: editor)
                 }
             }
+            .font(inSplitView ? .subheadline : .callout)
+            .environment(\.defaultMinListRowHeight, inSplitView ? 46 : 47)
             .contentMargins(.top, 12, for: .scrollContent)
-            .listSectionSpacing(14)
+            .listSectionSpacing(inSplitView ? 12 : 14)
             .motionProbe(.inspector)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorWidth = $0 }
             .simultaneousGesture(inSplitView ? dismissInspector : nil)
@@ -88,7 +89,7 @@ struct NoteInspector: View {
                     if let detent {
                         InspectorResizeButton(detent: detent)
                     } else if !note.invalidFrontmatter {
-                        addProperty
+                        addProperty(toolbar: true)
                     }
                 }
             }
@@ -123,30 +124,29 @@ struct NoteInspector: View {
         }
     }
 
-    private var addProperty: some View {
+    private func addProperty(toolbar: Bool = false) -> some View {
         Button { destination = .property(nil) } label: {
-            if detent == nil {
+            if toolbar {
                 PhosphorMark("plus").toolbarHitArea()
             } else {
                 InspectorActionLabel(title: tr("inspector.properties.addProperty"), icon: "plus")
             }
         }
         .accessibilityLabel(tr("inspector.properties.addProperty"))
-        .accessibilityIdentifier("inspector.add")
+        .accessibilityIdentifier(!toolbar && inSplitView ? "inspector.add.inline" : "inspector.add")
         .disabled(model.syncing)
     }
 
-    @ViewBuilder private func additions(_ schema: InspectorSchema) -> some View {
-        if detent != nil { Section { addProperty.listRowInsets(InspectorLabelStyle.insets) } }
-        placeholders(schema, beforeLinks: false)
+    private var addRelationship: some View {
         Section {
             Button {
                 destination = .relationship("")
             } label: {
-                InspectorActionLabel(title: tr("mobile.properties.addRelationships"), icon: "link")
+                InspectorActionLabel(title: tr("mobile.properties.addRelationship"), icon: "plus")
             }
             .listRowInsets(InspectorLabelStyle.insets)
             .accessibilityIdentifier("inspector.relationship")
+            .disabled(!model.canEditAppearance(editor))
         }
     }
 
@@ -173,28 +173,6 @@ struct NoteInspector: View {
         }
     }
 
-    @ViewBuilder private func placeholders(_ schema: InspectorSchema, beforeLinks: Bool) -> some View {
-        let include: (TypeField) -> Bool = { (inSplitView && schema.isTypeField($0)) == beforeLinks }
-        let other = schema.properties.filter { include($0) && NoteHeader.canonical($0.key) != "status" }
-        let links = schema.relationships.filter(include)
-        if !other.isEmpty {
-            Section {
-                ForEach(other) { field in
-                    InspectorSuggestionRow(field: field) { destination = .placeholder(field.key) }
-                }
-            }
-            .disabled(!model.canEditAppearance(editor))
-        }
-        if !links.isEmpty {
-            Section {
-                ForEach(links) { field in
-                    InspectorSuggestionRow(field: field) { destination = .relationship(field.key) }
-                }
-            }
-            .disabled(!model.canEditAppearance(editor))
-        }
-    }
-
     private enum OverviewField { case type, status, folder }
 
     private func expansion(_ field: OverviewField) -> Binding<Bool> {
@@ -213,11 +191,6 @@ struct NoteInspector: View {
                                     expanded: expansion(.type))
                 status(schema, snapshot)
                 InspectorFolderRow(path: note.path, expanded: expansion(.folder))
-                InspectorFilenameRow(path: note.path) {
-                    guard editor.finishComposition() else { return }
-                    expanded = nil
-                    destination = .filename(note.path, editor.currentNote().title)
-                }
             }
             .listRowInsets(InspectorLabelStyle.insets)
             .disabled(!model.canEditAppearance(editor))
@@ -252,11 +225,25 @@ struct NoteInspector: View {
         }
     }
 
-    private func properties(_ snapshot: InspectorSnapshot) -> some View {
-        let other = snapshot.fields.filter { NoteHeader.canonical($0.key) != "status" }
-        return Section {
-            ForEach(other) { field in property(field) }
+    private func properties(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
+        Section {
+            InspectorFilenameRow(path: editor.note.path) {
+                guard editor.finishComposition() else { return }
+                expanded = nil
+                destination = .filename(editor.note.path, editor.currentNote().title)
+            }
+            headingAction
+            ForEach(schema.propertyRows(in: snapshot)) { row in
+                if let field = row.value {
+                    property(field)
+                } else {
+                    InspectorSuggestionRow(key: row.key) { destination = .placeholder(row.key) }
+                }
+            }
+            addProperty()
         }
+        .listRowInsets(InspectorLabelStyle.insets)
+        .disabled(!model.canEditAppearance(editor))
     }
 
     private func property(_ field: InspectorField) -> some View {
@@ -271,6 +258,27 @@ struct NoteInspector: View {
 }
 
 private extension NoteInspector {
+    @ViewBuilder var headingAction: some View {
+        let note = editor.note
+        let first = note.body.drop(while: \.isWhitespace).prefix { !$0.isNewline }
+        let filename = (note.path as NSString).lastPathComponent.stem
+        if first.hasPrefix("# "), let heading = NotePreview(String(first)).heading,
+           filename.caseInsensitiveCompare(CreationPaths.slug(heading)) != .orderedSame {
+            Button {
+                guard model.canEditAppearance(editor), editor.note.path == note.path else { return }
+                model.renameToTitle(note)
+            } label: {
+                Text(tr("mobile.properties.useHeading"))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.inspectorAction)
+                    .padding(.leading, 29)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("inspector.filename.useHeading")
+        }
+    }
+
     @ViewBuilder var preferenceNotice: some View {
         if model.vaultPreferencesUnavailable, let vault = model.active {
             Section { VaultPreferenceRecovery(vault: vault) }
@@ -289,40 +297,49 @@ private extension NoteInspector {
 }
 
 extension NoteInspector {
-    @ViewBuilder private func relationships(_ snapshot: InspectorSnapshot) -> some View {
-        let links = model.referenceLinks
-        ForEach(snapshot.relationships) { group in
+    @ViewBuilder private func relationships(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
+        ForEach(schema.relationshipRows(in: snapshot)) { row in
+            let title = InspectorField.displayName(for: row.key)
             Section {
-                ForEach(group.links.indices, id: \.self) { index in
-                    HStack(spacing: 8) {
-                        InspectorTarget(editor: editor, link: group.links[index], links: links,
-                                        relationship: (group, index), follow: { follow($0, action: .linked) },
-                                        edit: { editRelationship(index, from: group) })
-                            .accessibilityActions {
-                                neighborhood(group.links[index], links: links)
-                                editButton(index, from: group)
-                            }
-                        InspectorUnlinkButton(name: group.links[index].display) { remove(index, from: group) }
-                            .disabled(!model.canEditAppearance(editor))
-                    }
-                    .buttonStyle(.borderless)
-                    .frame(minHeight: 46)
-                    .listRowInsets(InspectorLabelStyle.insets)
-                    .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
-                    .contextMenu {
-                        editButton(index, from: group)
-                        neighborhood(group.links[index], links: links)
-                        removeButton(index, from: group)
-                    }
-                }
+                if let group = row.value { linkedNotes(group) }
                 Button {
-                    destination = .relationship(group.key)
+                    destination = .relationship(row.key)
                 } label: {
                     InspectorActionLabel(title: tr("inspector.relationship.add"), icon: "plus")
                 }
                 .listRowInsets(InspectorLabelStyle.insets)
+                .accessibilityIdentifier((row.value == nil ? "inspector.suggest." : "inspector.relationship.add.")
+                                         + row.key)
+                .accessibilityHint(title)
+                .disabled(!model.canEditAppearance(editor))
             } header: {
-                Text(InspectorSuggestionRow.title(group.key)).font(.title3.bold()).textCase(nil)
+                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(nil)
+            }
+        }
+    }
+
+    private func linkedNotes(_ group: InspectorRelationship) -> some View {
+        let links = model.referenceLinks
+        return ForEach(group.links.indices, id: \.self) { index in
+            HStack(spacing: 8) {
+                InspectorTarget(editor: editor, link: group.links[index], links: links,
+                                relationship: (group, index), follow: { follow($0, action: .linked) },
+                                edit: { editRelationship(index, from: group) })
+                    .accessibilityActions {
+                        neighborhood(group.links[index], links: links)
+                        editButton(index, from: group)
+                    }
+                InspectorUnlinkButton(name: group.links[index].display) { remove(index, from: group) }
+                    .disabled(!model.canEditAppearance(editor))
+            }
+            .buttonStyle(.borderless)
+            .frame(minHeight: 46)
+            .listRowInsets(InspectorLabelStyle.insets)
+            .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
+            .contextMenu {
+                editButton(index, from: group)
+                neighborhood(group.links[index], links: links)
+                removeButton(index, from: group)
             }
         }
     }

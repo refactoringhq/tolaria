@@ -13,7 +13,7 @@ final class ConfirmedDeletionTests: XCTestCase {
         let second = create("Grove")
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertTrue(second.waitForExistence(timeout: 10))
-        first.press(forDuration: 1.15)
+        first.selectFromPreview(in: app)
         XCTAssertTrue(app.buttons[remove].firstMatch.waitForExistence(timeout: 5))
         second.tap()
         let count = app.staticTexts["2 selected"].firstMatch
@@ -54,7 +54,7 @@ final class ConfirmedDeletionTests: XCTestCase {
         app.launch()
         let field = app.buttons["note.Field.md"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20))
-        field.press(forDuration: 1.15)
+        field.selectFromPreview(in: app)
         let trash = app.buttons[remove].firstMatch
         XCTAssertTrue(trash.waitForExistence(timeout: 5))
         let count = app.staticTexts["1 selected"].firstMatch

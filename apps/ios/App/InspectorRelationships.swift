@@ -47,7 +47,7 @@ struct InspectorRelationshipForm: View {
             targets(relationships).disabled(!valid || !model.canEditAppearance(editor))
         }
         .navigationTitle(selection == nil
-                         ? tr("mobile.properties.addRelationships") : InspectorSuggestionRow.title(key))
+                         ? tr("mobile.properties.addRelationship") : InspectorField.displayName(for: key))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .releaseNoteKeyboard(editor)

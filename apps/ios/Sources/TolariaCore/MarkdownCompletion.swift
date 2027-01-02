@@ -104,7 +104,10 @@ struct MarkdownCompletion: Equatable {
 
     func edit(for choice: MarkdownChoice) -> MarkdownEdit? {
         guard choice.trigger == trigger else { return nil }
-        if let action = choice.action { return action.slashEdit(in: snapshot, range: range) }
+        if trigger == .slash {
+            return choice.action?.slashEdit(in: snapshot, range: range)
+                ?? choice.command?.edit(in: snapshot, range: range)
+        }
         let suffix = (snapshot as NSString).substring(from: NSMaxRange(range))
         let replacement = choice.insertion
         switch trigger {
@@ -139,6 +142,7 @@ struct MarkdownChoice: Equatable {
     let title: String
     let insertion: String
     var action: MarkdownAction?
+    var command: MarkdownSlashCommand?
     var detail: String?
     var isImage = false
 }
@@ -155,7 +159,8 @@ struct MarkdownPicker {
         let choice: MarkdownChoice
 
         func matches(_ item: MarkdownChoice) -> Bool {
-            choice.trigger == item.trigger && choice.insertion == item.insertion && choice.action == item.action
+            choice.trigger == item.trigger && choice.insertion == item.insertion
+                && choice.action == item.action && choice.command == item.command
         }
     }
 

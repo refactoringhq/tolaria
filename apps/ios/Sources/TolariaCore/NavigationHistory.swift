@@ -3,6 +3,7 @@ import Foundation
 enum CollectionScope: Hashable {
     case inbox
     case all
+    case favorites
     case archive
     case folder(String)
     case type(String)

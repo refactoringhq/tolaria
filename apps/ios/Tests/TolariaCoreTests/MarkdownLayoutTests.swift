@@ -93,11 +93,11 @@ final class MarkdownLayoutTests: XCTestCase {
             let tracking = (0...3).map {
                 MarkdownTypography.tracking(level: $0, tablet: tablet, accessibility: false)
             }
-            XCTAssertEqual(tracking, tablet ? [-0.3, -1.3, -0.5, 0] : [-0.24, -1.1, -0.6, 0])
+            XCTAssertEqual(tracking, tablet ? [-0.3, 0, 0, 0] : [-0.24, 0, 0, 0])
             for level in 0...3 {
                 XCTAssertEqual(MarkdownTypography.tracking(level: level, tablet: tablet, accessibility: true), 0)
             }
-            XCTAssertEqual(MarkdownTypography.headingSize(level: 1, tablet: tablet), tablet ? 33 : 32)
+            XCTAssertEqual(MarkdownTypography.headingSize(level: 1, tablet: tablet), tablet ? 34 : 30.6)
             XCTAssertEqual(MarkdownTypography.headingSize(level: 2, tablet: tablet), 21)
         }
     }

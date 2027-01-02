@@ -7,6 +7,7 @@ final class EditorSession: Identifiable {
     let tools = NoteEditorTools()
     let fileActions = NativeFileActions()
     var export: NoteExport?
+    var markdownCopy: UUID?
     var deleting = false
     var choosingIcon = false
     var reading = false

@@ -29,7 +29,14 @@
     <key>UIFileSharingEnabled</key>
     <true/>
     <key>UIAppFonts</key>
-    <array><string>Phosphor.ttf</string><string>Phosphor-Fill.ttf</string></array>
+    <array>
+        <string>Phosphor.ttf</string>
+        <string>Phosphor-Fill.ttf</string>
+        <string>InterTight-Bold.ttf</string>
+        <string>InterVariable-Text.ttf</string>
+        <string>InterVariable-TextMedium.ttf</string>
+        <string>InterVariable-TextSemiBold.ttf</string>
+    </array>
     <key>CFBundleLocalizations</key>
     <array>
         <string>en</string>

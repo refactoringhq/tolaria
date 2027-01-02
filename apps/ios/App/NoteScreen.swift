@@ -22,7 +22,6 @@ struct NoteScreen: View {
     @State private var filename = NoteFilename("", occupied: [])
     @State private var renaming = false
     @State private var attachments = DocumentPickerSession<AttachmentRequest>()
-    private var files: NativeFileActions { editor.fileActions }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -69,7 +68,8 @@ struct NoteScreen: View {
         }
         .sheet(isPresented: $editor.choosingIcon) { NoteIconSheet(editor: editor).workspaceSheet() }
         .sheet(item: $editor.export) { NoteExportPreview(export: $0).workspaceSheet() }
-        .nativeFileActions(files)
+        .overlay(alignment: .top) { MarkdownCopyNotice(editor: editor) }
+        .nativeFileActions(editor.fileActions)
     }
 
     private var inspectorSwipe: some Gesture {
@@ -191,9 +191,7 @@ struct NoteScreen: View {
             if toolbarContext && !navigationHeading.isEmpty {
                 Text(navigationHeading).font(.headline).lineLimit(1).padding(.trailing, 10)
             }
-            Button {
-                editor.inspector = true
-            } label: {
+            Button { editor.inspector = true } label: {
                 HStack(spacing: 8) {
                     EditorMetadata(note: editor.note, inToolbar: toolbarContext)
                     PhosphorMark("caret-down", size: 13)
@@ -208,8 +206,10 @@ struct NoteScreen: View {
             .accessibilityHint(tr("inspector.title.properties"))
             .accessibilityIdentifier("note.metadata")
             if model.editor === editor, model.showsRenameInHeader(compact: compact) {
-                UndoNotice(inline: true)
-                    .layoutPriority(1)
+                UndoNotice(inline: true).layoutPriority(1)
+            }
+            if !toolbarContext && !editor.note.displaysAsSheet {
+                NoteJumpButton(tools: tools).padding(.trailing, -9)
             }
         }
         .buttonStyle(.plain)
@@ -332,7 +332,7 @@ extension NoteScreen {
                 tools.find(replace: true)
             }
             source
-            if model.appearanceActions(for: editor).contains(.chooseIcon) {
+            if !model.appearanceActions(for: editor).isEmpty {
                 Menu(tr("settings.appearance.title"), phosphor: "paint-brush") {
                     NoteAppearanceActions(editor: editor)
                 }

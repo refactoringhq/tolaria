@@ -6,28 +6,28 @@ final class TabletColumnFitTests: XCTestCase {
         let slide = TabletSlide(width: 820)
         XCTAssertEqual(TabletLayout(width: 820).initial, .notes)
         XCTAssertTrue(slide.canFitBoth)
-        XCTAssertEqual(slide.sidebar, 212)
-        XCTAssertEqual(slide.list, 279)
-        XCTAssertEqual(820 - slide.leading(at: slide.position(.library)), 329)
+        XCTAssertEqual(slide.sidebar, 198)
+        XCTAssertEqual(slide.list, 258)
+        XCTAssertEqual(820 - slide.leading(at: slide.position(.library)), 364)
     }
 
     func testRoomForThreeColumnsDoesNotForceTheSidebarOpenAtLaunch() {
-        XCTAssertFalse(TabletSlide(width: 800).canFitBoth)
-        XCTAssertTrue(TabletSlide(width: 801).canFitBoth)
+        XCTAssertFalse(TabletSlide(width: 817).canFitBoth)
+        XCTAssertTrue(TabletSlide(width: 818).canFitBoth)
         XCTAssertEqual(TabletLayout(width: 903).initial, .notes)
         XCTAssertEqual(TabletLayout(width: 904).initial, .library)
         XCTAssertEqual(TabletLayout(width: 1024).initial, .library)
-        XCTAssertEqual(TabletSlide(width: 1024).extent, 557)
+        XCTAssertEqual(TabletSlide(width: 1024).extent, 510)
     }
 
     func testPropertiesLeaveRoomForTheListAsSoonAsTheNoteFits() {
-        XCTAssertEqual(TabletLayout(width: 888).inspecting(from: .library), .editor)
-        XCTAssertEqual(TabletLayout(width: 889).inspecting(from: .library), .notes)
-        XCTAssertEqual(TabletLayout(width: 889).inspecting(from: .editor), .editor)
-        let small = TabletLayout(width: 889)
-        XCTAssertEqual(TabletSlide(width: 589, layout: small).list, 261)
+        XCTAssertEqual(TabletLayout(width: 929).inspecting(from: .library), .editor)
+        XCTAssertEqual(TabletLayout(width: 930).inspecting(from: .library), .notes)
+        XCTAssertEqual(TabletLayout(width: 930).inspecting(from: .editor), .editor)
+        let small = TabletLayout(width: 930)
+        XCTAssertEqual(TabletSlide(width: 620, layout: small).list, 258)
         let regular = TabletLayout(width: 1024)
-        XCTAssertEqual(TabletSlide(width: 724, layout: regular).list, 345)
+        XCTAssertEqual(TabletSlide(width: 714, layout: regular).list, 274)
     }
 
     func testLargerTextRetainsTheWiderControlsAndReadingArea() {
@@ -45,10 +45,10 @@ final class TabletColumnFitTests: XCTestCase {
         for width in stride(from: 615.0, through: 1600.0, by: 1) {
             let slide = TabletSlide(width: width)
             XCTAssertGreaterThanOrEqual(width - slide.leading(at: slide.extent), 328)
-            XCTAssertTrue((255...345).contains(slide.list))
-            XCTAssertEqual(slide.canFitBoth, width >= 801)
+            XCTAssertTrue((258...410).contains(slide.list))
+            XCTAssertEqual(slide.canFitBoth, width >= 818)
         }
-        XCTAssertTrue(TabletLayout(width: 843).returnsToList)
-        XCTAssertFalse(TabletLayout(width: 844).returnsToList)
+        XCTAssertTrue(TabletLayout(width: 859).returnsToList)
+        XCTAssertFalse(TabletLayout(width: 860).returnsToList)
     }
 }

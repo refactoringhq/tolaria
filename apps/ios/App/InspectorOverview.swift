@@ -114,7 +114,7 @@ private struct InspectorStatusRow: View {
 
     var body: some View {
         let name = InspectorKind.status.label
-        let text = value.isEmpty ? tr("inspector.properties.none") : value
+        let text = value.isEmpty ? tr("mobile.properties.empty") : value
         Button(action: action) {
             InspectorChoice(name: name, value: text, expanded: expanded) { StatusMark(value: value) }
         }

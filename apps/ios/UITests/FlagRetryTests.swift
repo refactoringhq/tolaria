@@ -16,9 +16,7 @@ final class FlagRetryTests: XCTestCase {
         let row = app.buttons[identifier].firstMatch
         let title = try XCTUnwrap(row.label.split(separator: ",").first).description
         capture("Original Inbox")
-        row.swipeLeft(velocity: .fast)
-        let action = app.buttons["Mark as Organized"].firstMatch
-        if action.exists, action.isHittable { action.tap() }
+        app.fileInboxNote(row)
         let retry = app.alerts.buttons["Retry"].firstMatch
         let offered = retry.waitForExistence(timeout: 6)
         capture("Failed write")

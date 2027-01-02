@@ -18,9 +18,20 @@ struct NoteAppearanceActions: View {
                 }
                 .accessibilityIdentifier("note.icon.remove")
             case .width:
-                EmptyView()
+                Menu(tr("mobile.native.noteWidth"), phosphor: "arrows-horizontal") {
+                    Picker(tr("mobile.native.noteWidth"), selection: width) {
+                        Text(tr("mobile.native.inherit")).tag(NoteWidth?.none)
+                        Text(tr("settings.noteWidth.normal")).tag(NoteWidth?.some(.normal))
+                        Text(tr("settings.noteWidth.wide")).tag(NoteWidth?.some(.wide))
+                    }
+                    .pickerStyle(.inline)
+                }
             }
         }
+    }
+
+    private var width: Binding<NoteWidth?> {
+        Binding(get: { editor.note.noteWidth }, set: { model.setNoteWidth($0, in: editor) })
     }
 }
 

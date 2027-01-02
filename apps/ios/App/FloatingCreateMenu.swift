@@ -1,34 +1,42 @@
 import SwiftUI
 
-/// Dark frosted floating creation popover rising from the Compose button,
-/// pairing colored Phosphor icons with bold titles and concise descriptions.
+/// The note-list pencil and Browse plus share creation commands, never their anchors.
 struct FloatingCreateMenu: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @ScaledMetric(relativeTo: .subheadline) private var typeRowHeight: CGFloat = 42
-    @State private var choosingType = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.layoutDirection) private var direction
+    @ScaledMetric(relativeTo: .body) private var preferredWidth: CGFloat = 226
+    @State private var page = Page.choices
+    @State private var turned = false
+    @State private var editingTemplate: TypeDraft?
 
-    private let charcoal = Color(red: 0.17, green: 0.18, blue: 0.21)
+    private enum Page { case choices, types, templates }
+    private var tablet: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = cardLayout(in: proxy.frame(in: .global))
+            let bounds = proxy.frame(in: .global)
+            let anchor = model.browseComposeAnchor ?? model.composeAnchor
             ZStack(alignment: .bottomLeading) {
-                Color.black.opacity(0.18)
+                Phosphor.color("#101521").opacity(tablet ? 0.12 : 0.19)
                     .ignoresSafeArea()
                     .onTapGesture(perform: dismiss)
                     .accessibilityHidden(true)
-                card(width: layout.width)
-                    .padding(.leading, layout.leading)
-                    .padding(.bottom, layout.bottom)
-                    .transition(reduced
-                        ? .opacity
-                        : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
+                card(at: anchor, in: bounds)
+                if let source = model.browseComposeAnchor {
+                    closeButton(at: source, in: bounds)
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .onChange(of: proxy.size.width) { if editingTemplate == nil { dismiss() } }
         }
         .workspaceSheet()
+        .defersVaultChange(while: editingTemplate != nil)
+        .sheet(item: $editingTemplate) { TypeEditor(draft: $0).workspaceSheet() }
         .accessibilityAddTraits(.isModal)
+        .onAppear {
+            withAnimation(reduced ? nil : .snappy(duration: 0.29)) { turned = true }
+        }
         .background {
             Button(tr("common.cancel"), action: dismiss)
                 .keyboardShortcut(.cancelAction)
@@ -38,146 +46,145 @@ struct FloatingCreateMenu: View {
         }
     }
 
-    private struct Placement {
-        let width: CGFloat
-        let leading: CGFloat
-        let bottom: CGFloat
+    private func closeButton(at source: CGRect, in bounds: CGRect) -> some View {
+        Button(action: dismiss) {
+            BrowseCreateMark(size: source.width, closing: turned)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr("window.close"))
+        .accessibilityIdentifier("createMenu.close")
+        .position(x: source.midX - bounds.minX, y: source.midY - bounds.minY)
     }
 
-    private func cardLayout(in bounds: CGRect) -> Placement {
-        let fallbackWidth = min(286, max(220, bounds.width - 28))
-        guard let anchor = model.composeAnchor, anchor.width > 0 else {
-            return Placement(width: fallbackWidth, leading: max(14, bounds.width - fallbackWidth - 16), bottom: 86)
+    private func card(at anchor: CGRect?, in bounds: CGRect) -> some View {
+        let width = min(preferredWidth, max(0, bounds.width - 20))
+        let trailing = direction == .rightToLeft
+            ? (anchor?.minX ?? bounds.minX + 16) - bounds.minX
+            : bounds.maxX - (anchor?.maxX ?? bounds.maxX - 16)
+        let leading = max(10, bounds.width - width - max(10, trailing))
+        let bottom = max(12, bounds.maxY - (anchor?.minY ?? bounds.maxY - 74) + 12)
+        let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
+        return ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
         }
-        let localMaxX = anchor.maxX - bounds.minX
-        let localMinY = anchor.minY - bounds.minY
-        let rightAlignedFit = localMaxX - 14
-        let width = rightAlignedFit >= 220 ? min(286, rightAlignedFit) : fallbackWidth
-        let clampedLeading = min(max(14, localMaxX - width), max(14, bounds.width - width - 14))
-        let bottom = min(max(24, bounds.height - localMinY + 12), max(24, bounds.height - 220))
-        return Placement(width: width, leading: clampedLeading, bottom: bottom)
-    }
-
-    private func card(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if choosingType {
-                typeChoices
-            } else {
-                rootChoices
-            }
-        }
-        .padding(8)
+        .padding(6)
         .frame(width: width)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(charcoal.opacity(0.92))
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
-        }
-        .shadow(color: .black.opacity(0.32), radius: 24, y: 12)
+        .background(Phosphor.color("#1f2330").opacity(opaque ? 1 : 0.93), in: shape)
+        .background(.ultraThinMaterial, in: shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.13), lineWidth: 0.75))
+        .shadow(color: .black.opacity(0.22), radius: 21, y: 16)
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("createMenu.card")
+        .transition(reduced ? .opacity : .scale(scale: 0.65, anchor: .bottomTrailing).combined(with: .opacity))
+        .padding(.leading, leading)
+        .padding(.bottom, bottom)
+        .padding(.top, 10)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if page == .choices { rootChoices } else { typeChoices }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var rootChoices: some View {
-        CreateMenuRow(title: tr("command.note.newNote"), subtitle: tr("mobile.native.createNoteHint"),
-                      icon: "plus", tint: .white, identifier: "createMenu.note") {
+        CreateMenuRow(title: tr("mobile.native.browseNote"), icon: "note-pencil", color: "#87b6ff", id: "note") {
             dismiss()
             model.create()
         }
-        CreateMenuRow(title: tr("mobile.native.createFromType"), subtitle: tr("mobile.native.createFromTypeHint"),
-                      icon: "cube", tint: Color(red: 0.43, green: 0.70, blue: 1.0),
-                      identifier: "createMenu.fromType") {
-            if model.typeCatalog.visible.isEmpty {
-                dismiss()
-                model.presented = .newType
-            } else {
-                withAnimation(reduced ? nil : .snappy(duration: 0.2)) { choosingType = true }
-            }
+        CreateMenuRow(title: tr("mobile.native.browseTyped"), icon: "files", color: "#9fe2d7", id: "fromType") {
+            navigate(to: .types)
         }
-        CreateMenuRow(title: tr("sidebar.action.createView"), subtitle: tr("mobile.native.createViewHint"),
-                      icon: "funnel-simple", tint: Color(red: 0.37, green: 0.92, blue: 0.83),
-                      identifier: "createMenu.view") {
+        if tablet { templates }
+        separator
+        newType
+        CreateMenuRow(title: tr("mobile.native.browseFolder"), icon: "folder-plus", color: "#ffcb78", id: "folder") {
+            let folder = model.browseComposeAnchor == nil ? model.currentFolder : nil
+            dismiss()
+            model.fileAction = .createFolder(folder)
+        }
+        CreateMenuRow(title: tr("mobile.native.browseView"), icon: "funnel-simple", color: "#9ad5ff", id: "view") {
             dismiss()
             model.presented = .newView
         }
-        CreateMenuRow(title: tr("sidebar.action.createFolder"), subtitle: tr("mobile.native.createFolderHint"),
-                      icon: "folder", tint: Color(red: 0.98, green: 0.75, blue: 0.14),
-                      identifier: "createMenu.folder") {
+    }
+
+    private var separator: some View {
+        Divider().overlay(Color.white.opacity(0.18)).padding(.horizontal, 13).padding(.vertical, 5.5)
+    }
+
+    private var templates: some View {
+        CreateMenuRow(title: tr("mobile.native.browseTemplate"), icon: "list-checks",
+                      color: "#fca7af", id: "template") {
+            navigate(to: .templates)
+        }
+    }
+
+    private var newType: some View {
+        CreateMenuRow(title: tr("mobile.native.browseType"), icon: "tag", color: "#d9adff", id: "newType") {
             dismiss()
-            model.fileAction = .createFolder(model.currentFolder)
+            model.presented = .newType
         }
     }
 
-    private var typeChoices: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                withAnimation(reduced ? nil : .snappy(duration: 0.2)) { choosingType = false }
-            } label: {
-                HStack(spacing: 6) {
-                    PhosphorMark("caret-left", size: 15).foregroundStyle(.white.opacity(0.75))
-                    Text(tr("mobile.native.createFromType"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Divider().overlay(Color.white.opacity(0.12))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(model.typeCatalog.visible) { section in
-                        typeRow(section)
-                    }
-                    Button {
-                        dismiss()
-                        model.presented = .newType
-                    } label: {
-                        HStack(spacing: 10) {
-                            PhosphorMark("plus", size: 18).foregroundStyle(Color(red: 0.43, green: 0.70, blue: 1.0))
-                            Text(tr("command.note.newType")).font(.subheadline.weight(.medium)).foregroundStyle(.white)
-                            Spacer()
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 9)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.bottom, 4)
-            }
-            .scrollIndicators(.visible)
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(340, CGFloat(model.typeCatalog.visible.count + 1) * typeRowHeight + 10))
+    private var sections: [TypeSection] {
+        let visible = model.typeCatalog.visible
+        guard page == .templates else { return visible }
+        return visible.filter { section in
+            guard let template = section.definition?.template else { return false }
+            return !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 
-    private func typeRow(_ section: TypeSection) -> some View {
+    @ViewBuilder private var typeChoices: some View {
+        let types = sections
+        let needsTemplate = types.isEmpty && page == .templates
+        let title = page == .templates ? tr("customize.template") : tr("mobile.native.browseTyped")
+        CreateMenuRow(title: title, icon: "caret-left", color: "#ffffff", id: "back") {
+            navigate(to: page == .templates && !tablet ? .types : .choices)
+        }
+        separator
+        if !tablet && page == .types { templates }
+        if needsTemplate {
+            Text(tr("mobile.native.noTemplates"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(14)
+        }
+        ForEach(needsTemplate ? model.typeCatalog.visible : types) { section in
+            typeRow(section, configure: needsTemplate)
+        }
+        newType
+    }
+
+    private func typeRow(_ section: TypeSection, configure: Bool) -> some View {
         Button {
-            dismiss()
-            model.create(type: section.name, in: model.currentFolder)
-        } label: {
-            HStack(spacing: 10) {
-                TypeBadge(name: section.name)
-                Text(section.label).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                Spacer()
+            if configure {
+                editingTemplate = section.draft
+            } else {
+                dismiss()
+                model.create(type: section.name, in: model.currentFolder)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
+        } label: {
+            HStack(spacing: 12) {
+                TypeBadge(name: section.name)
+                Text(section.label).font(.callout.weight(.medium)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                if configure { PhosphorMark("pencil-simple", size: 17).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 47)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("createMenu.type." + section.name)
+    }
+
+    private func navigate(to destination: Page) {
+        withAnimation(reduced ? nil : .snappy(duration: 0.2)) { page = destination }
     }
 
     private func dismiss() {
@@ -187,36 +194,27 @@ struct FloatingCreateMenu: View {
 
 private struct CreateMenuRow: View {
     let title: String
-    let subtitle: String
     let icon: String
-    let tint: Color
-    let identifier: String
+    let color: String
+    let id: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                PhosphorMark(icon, size: 20)
-                    .foregroundStyle(tint)
-                    .frame(width: 24, height: 24)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Text(subtitle)
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.68))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            HStack(spacing: 12) {
+                PhosphorMark(icon, size: 21).foregroundStyle(Phosphor.color(color))
+                Text(title)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 47)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
+        .accessibilityIdentifier("createMenu." + id)
     }
 }

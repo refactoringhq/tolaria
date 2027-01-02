@@ -72,7 +72,7 @@ struct TypeField: Identifiable, Equatable {
         return try current.settingTypedProperty(key, to: target, now: now)
     }
 
-    private static func isRelationshipKey(_ key: String) -> Bool {
+    static func isRelationshipKey(_ key: String) -> Bool {
         let name = canonical(key)
         return ["has", "belongs_to", "related_to"].contains(name) || name.hasPrefix("has_")
     }

@@ -6,6 +6,7 @@ struct ReadingRichText: UIViewRepresentable {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.readerTypography) private var typography
     let parts: [ReadingInline]
     let actions: ReadingActions
     let level: Int
@@ -30,7 +31,7 @@ struct ReadingRichText: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         let format = ReadingFormat(parts: parts, level: level, completed: completed, editable: actions.editable,
-                                   dark: scheme == .dark, size: dynamicTypeSize,
+                                   dark: scheme == .dark, size: dynamicTypeSize, typography: typography,
                                    tablet: width == .regular && UIDevice.current.userInterfaceIdiom == .pad)
         context.coordinator.refresh(view, owner: self, format: format)
     }
@@ -60,6 +61,7 @@ struct ReadingRichText: UIViewRepresentable {
             task?.cancel()
             view.accessibilityTraits = owner.level == 0 ? .staticText : [.header, .staticText]
             view.attributedText = format.richText(images: [:])
+            view.invalidateIntrinsicContentSize()
             guard format.parts.contains(where: { $0.equation != nil }) else { return }
             task = Task { [weak view] in
                 var images = [Int: UIImage]()
@@ -107,6 +109,7 @@ private struct ReadingFormat: Equatable {
     let editable: Bool
     let dark: Bool
     let size: DynamicTypeSize
+    let typography: MarkdownTypography
     let tablet: Bool
 
     @MainActor
@@ -135,9 +138,7 @@ private struct ReadingFormat: Equatable {
     }
 
     @MainActor private var baseFont: UIFont {
-        if level > 0 { return MarkdownTypography.headingFont(level, tablet: tablet) }
-        let font = UIFont.systemFont(ofSize: MarkdownTypography.bodySize)
-        return UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
+        level > 0 ? typography.headingFont(level, tablet: tablet) : typography.bodyFont
     }
 
     @MainActor private func fragment(

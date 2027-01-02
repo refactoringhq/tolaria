@@ -48,7 +48,8 @@ struct Sidebar: View {
             Section {
                 destination(.inbox, icon: "tray")
                 destination(.all, icon: "files")
-                destination(.archive, icon: "archive-box")
+                destination(.favorites, icon: "star", tint: .orange)
+                destination(.archive, icon: "archive-box", tint: .secondary)
                 if !model.assets.isEmpty {
                     Button { browsing = FolderBrowser(path: nil) } label: {
                         SidebarRowLabel(title: tr("mobile.native.files"), count: model.assets.count,
@@ -102,6 +103,13 @@ struct Sidebar: View {
         }
         .onChange(of: model.fileAction?.id) { trackFolderCreation() }
         .listStyle(.sidebar)
+        .contentMargins(.bottom, inSplitView ? 134 : 100, for: .scrollContent)
+        .overlay(alignment: .bottomTrailing) {
+            BrowseCreateButton(split: inSplitView)
+                .padding(.trailing, inSplitView ? 16 : 21)
+                .padding(.bottom, inSplitView ? 76 : 29)
+                .ignoresSafeArea(.container, edges: .bottom)
+        }
         .headerProminence(.increased)
         .textCase(nil)
         .motionProbe(.sidebar)
@@ -113,17 +121,15 @@ struct Sidebar: View {
         .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil).workspaceSheet() }
         .sheet(item: $browsing) { AssetBrowser(folder: $0.path).workspaceSheet() }
         .nativeFileActions(files)
-        .navigationTitle(model.active?.label ?? tr("menu.vault"))
+        .navigationTitle(inSplitView ? model.active?.label ?? tr("menu.vault") : tr("mobile.native.browse"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { model.presented = .settings } label: {
-                    Image(phosphor: "gear-six").toolbarHitArea()
-                }
-                .accessibilityLabel(tr("settings.title"))
-                .accessibilityIdentifier("sidebar.settings")
+                if inSplitView { settings } else { VaultMenu(showName: true) }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                if inSplitView && sidebarExposed {
+                if !inSplitView {
+                    settings
+                } else if sidebarExposed {
                     // Group VaultMenu and Hide Sidebar into one trailing item so a
                     // 212pt three-column iPad sidebar never overflows into a More menu.
                     HStack(spacing: 0) {
@@ -143,6 +149,14 @@ struct Sidebar: View {
                 }
             }
         }
+    }
+
+    private var settings: some View {
+        Button { model.presented = .settings } label: {
+            Image(phosphor: "gear-six").toolbarHitArea()
+        }
+        .accessibilityLabel(tr("settings.title"))
+        .accessibilityIdentifier("sidebar.settings")
     }
 
     private func favoriteLabel(_ note: Note, among visible: [Note]) -> some View {
@@ -238,7 +252,7 @@ struct Sidebar: View {
         return CGFloat(min(3, depth)) * (typeSize.isAccessibilitySize ? 8 : 12)
     }
 
-    private func destination(_ scope: CollectionScope, icon: String) -> some View {
+    private func destination(_ scope: CollectionScope, icon: String, tint: Color = .accentColor) -> some View {
         // Keep selection changes local to visible buttons instead of rebuilding the entire List.
         DeferredListRow {
             let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
@@ -248,7 +262,7 @@ struct Sidebar: View {
             } label: {
                 SidebarRowLabel(title: model.sidebarTitle(scope), count: count, selected: selected,
                                 split: inSplitView) {
-                    PhosphorMark(icon, size: 25).foregroundStyle(.tint)
+                    PhosphorMark(icon, size: 25).foregroundStyle(tint)
                 }
             }
             .accessibilityIdentifier("sidebar." + scope.title)
@@ -318,6 +332,7 @@ extension Workspace {
 
 struct VaultMenu: View {
     @Environment(Workspace.self) private var model
+    var showName = false
     private var name: String { model.active?.label ?? tr("menu.vault") }
 
     var body: some View {
@@ -339,7 +354,18 @@ struct VaultMenu: View {
             Button(tr("status.vault.createEmpty"), phosphor: "plus") { model.presented = .create }
             Button(tr("status.vault.manageWorkspaces"), phosphor: "folder") { model.presented = .vaults }
         } label: {
-            Image(phosphor: "folder-open").toolbarHitArea()
+            if showName {
+                HStack(spacing: 7) {
+                    PhosphorMark("folder-open", size: 19).foregroundStyle(.tint)
+                    Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        .truncationMode(.middle).frame(maxWidth: 146).fixedSize(horizontal: false, vertical: true)
+                    PhosphorMark("caret-down", size: 12).foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(.primary)
+            } else {
+                Image(phosphor: "folder-open").toolbarHitArea()
+            }
         }
         .accessibilityLabel(name)
         .accessibilityValue(model.syncStatus)

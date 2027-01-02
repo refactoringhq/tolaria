@@ -16,6 +16,7 @@ extension Workspace {
     var rows: [Note] { rows(in: library) }
 
     func rows(in library: Library) -> [Note] {
+        if scope == .favorites { return pendingRows.favorites(in: library) }
         if case .view = scope { return currentView?.rows(in: library) ?? [] }
         if case .type(let name) = scope {
             return typeCatalog(in: library).rows(name, in: library.notes, archived: showArchived)

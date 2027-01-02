@@ -1,8 +1,13 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var readerTypography = MarkdownTypography()
+}
+
 /// Overlay the live note input. Never create a second editor, reload from disk or change the selection.
 struct MarkdownReader: View {
     @Environment(Workspace.self) private var model
+    var typography = EditorTypographyPreferences()
     let editor: EditorSession
     let scrollTitle: EditorScrollTitle
     let inset: CGFloat
@@ -76,6 +81,7 @@ struct MarkdownReader: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .environment(\.readerTypography, typography.value)
         .modifier(ReaderPosition(editor: editor))
         .modifier(ReaderViewport(editor: editor))
         .pullToSync(model, editor: editor)
@@ -251,7 +257,8 @@ private struct ReadingHeading: View {
 }
 
 private struct ReadingRowContent: View {
-    @ScaledMetric(relativeTo: .body) private var bodySize = MarkdownTypography.bodySize
+    @Environment(\.readerTypography) private var typography
+    @ScaledMetric(relativeTo: .body) private var defaultSize = MarkdownTypography.bodySize
     let row: ReadingRow
     let actions: ReadingActions
     let opening: Bool
@@ -284,9 +291,11 @@ private struct ReadingRowContent: View {
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(Color(uiColor: .systemBlue)).frame(width: 3) }
         case .list(let marker):
+            let bodySize = typography.scaled(defaultSize)
             let layout = ListMarkerLayout(fontSize: bodySize, columns: row.indent)
             HStack(alignment: .top, spacing: layout.gap) {
                 ReadingListMarker(marker: marker, bodySize: bodySize)
+                    .font(.system(size: bodySize, design: typography.family == .serif ? .serif : .default))
                     .fixedSize()
                     .frame(minWidth: layout.column)
                     .foregroundStyle(Color(uiColor: .systemBlue))

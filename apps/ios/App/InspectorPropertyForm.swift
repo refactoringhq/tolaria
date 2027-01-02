@@ -6,6 +6,7 @@ struct InspectorPropertyForm: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let editor: EditorSession
     let field: InspectorField?
+    private let suggestedKey: String
     @State private var baseline: InspectorBaseline
     @State private var key: String
     @State private var value: String
@@ -24,6 +25,7 @@ struct InspectorPropertyForm: View {
     ) {
         self.editor = editor
         self.field = field
+        self.suggestedKey = suggestedKey
         _baseline = State(initialValue: InspectorBaseline(editor.note.source))
         _key = State(initialValue: field?.key ?? suggestedKey)
         _value = State(initialValue: field?.text ?? "")
@@ -86,7 +88,7 @@ struct InspectorPropertyForm: View {
     }
 
     private var changed: Bool {
-        guard let field else { return !name.isEmpty || !value.isEmpty }
+        guard let field else { return name != suggestedKey || !value.isEmpty }
         return field.text != value || field.kind != kind
     }
 

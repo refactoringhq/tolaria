@@ -3,6 +3,7 @@
 struct SidebarCounts {
     private var inbox = 0
     private var all = 0
+    private var favorites = 0
     private var archive = 0
     private var folders = [String: Int]()
 
@@ -13,6 +14,7 @@ struct SidebarCounts {
     mutating func update(from old: Note?, to new: Note?) {
         inbox += delta(old?.inInbox, new?.inInbox)
         all += delta(old?.inAllNotes, new?.inAllNotes)
+        favorites += delta(old?.inFavorites, new?.inFavorites)
         archive += delta(old?.archived, new?.archived)
 
         // Library replacements always address one path. A move removes the
@@ -34,6 +36,7 @@ struct SidebarCounts {
         switch scope {
         case .inbox: inbox
         case .all: all
+        case .favorites: favorites
         case .archive: archive
         case .folder(let name): folders[name, default: 0]
         default: nil

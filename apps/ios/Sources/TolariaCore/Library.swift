@@ -30,7 +30,7 @@ struct Library {
     subscript(path: String) -> Note? { byPath[path]?.note }
 
     private static func computeFavorites(_ notes: [Note]) -> [Note] {
-        notes.filter { $0.favorite && !$0.archived }.sorted { $0.favoriteOrder < $1.favoriteOrder }
+        notes.filter(\.inFavorites).sorted { $0.favoriteOrder < $1.favoriteOrder }
     }
 
     private static func computeTypes(_ notes: [Note]) -> [String] {
@@ -48,12 +48,8 @@ struct Library {
 
     func members(of scope: CollectionScope, archived: Bool = false) -> [Note] {
         switch scope {
-        case .inbox:
-            return notes.filter(\.inInbox)
-        case .all:
-            return notes.filter(\.inAllNotes)
-        case .archive:
-            return notes.filter(\.archived)
+        case .inbox, .all, .favorites, .archive:
+            return primaryRows(scope)
         case .type(let name):
             return notes.filter { $0.matches(name, archived: archived) }
         case .folder(let name):
@@ -62,6 +58,16 @@ struct Library {
             return neighborhood(of: self[path])
         case .view:
             return []
+        }
+    }
+
+    private func primaryRows(_ scope: CollectionScope) -> [Note] {
+        switch scope {
+        case .inbox: notes.filter(\.inInbox)
+        case .all: notes.filter(\.inAllNotes)
+        case .favorites: favorites
+        case .archive: notes.filter(\.archived)
+        default: []
         }
     }
 
@@ -218,6 +224,7 @@ struct Library {
 extension Note {
     var inInbox: Bool { !organized && !archived && type != "Type" }
     var inAllNotes: Bool { !archived && !isAttachment }
+    var inFavorites: Bool { favorite && !archived }
 
     func matches(_ name: String, archived: Bool) -> Bool {
         self.archived == archived && type.folded == name.folded

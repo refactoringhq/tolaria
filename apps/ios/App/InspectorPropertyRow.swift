@@ -9,9 +9,14 @@ struct InspectorPropertyRow: View {
         HStack(spacing: 12) {
             Button(action: edit) {
                 InspectorValueRow(name: field.displayName) {
-                    PhosphorMark(field.kind.mark).foregroundStyle(.tint)
+                    PhosphorMark(InspectorSuggestionRow.mark(field.key, kind: field.kind), size: 19)
+                        .foregroundStyle(.tint)
                 } value: {
-                    if field.switchValue == nil { InspectorDisplayValue(field: field) }
+                    if field.text.isEmpty {
+                        Text(tr("mobile.properties.empty")).foregroundStyle(.libraryDetail)
+                    } else if field.switchValue == nil {
+                        InspectorDisplayValue(field: field)
+                    }
                 }
             }
             .buttonStyle(.plain)
@@ -36,14 +41,22 @@ struct InspectorPropertyRow: View {
 }
 
 extension InspectorField {
-    var displayName: String {
-        switch NoteHeader.canonical(key) {
-        case "status": InspectorKind.status.label
-        case "tags": InspectorKind.list.label
-        case "title": tr("inspector.relationship.noteTitle")
-        default: key
-        }
+    private static let titles = [
+        "title": tr("noteList.sort.title"),
+        "status": InspectorKind.status.label,
+        "date": InspectorKind.date.label,
+        "url": InspectorKind.url.label,
+        "tags": InspectorKind.list.label,
+        "belongs_to": tr("neighborhood.belongsTo"),
+        "related_to": tr("mobile.properties.related"),
+        "has": tr("neighborhood.has")
+    ]
+
+    static func displayName(for key: String) -> String {
+        titles[InspectorSchema.slot(key)] ?? key
     }
+
+    var displayName: String { Self.displayName(for: key) }
 }
 
 extension InspectorKind {

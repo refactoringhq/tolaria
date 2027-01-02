@@ -5,7 +5,33 @@ final class InspectorOrderTests: XCTestCase {
     let app = XCUIApplication()
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-    func testExistingRelationshipAndMissingFieldFollowDeviceOrder() {
+    func testDefaultRowsAreEditableWithoutMaterializingMetadataOnCancel() {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "0"
+        app.launch()
+        create("---\ntype: Note\n---\n# Default rows")
+        openInspector()
+        let fields = ["title", "date", "url", "tags"].map { app.buttons["inspector.suggest." + $0].firstMatch }
+        var previous = app.buttons["inspector.filename"].firstMatch
+        for field in fields {
+            XCTAssertTrue(field.waitForExistence(timeout: 4))
+            XCTAssertEqual(field.value as? String, "Empty")
+            XCTAssertLessThan(previous.frame.midY, field.frame.midY)
+            previous = field
+        }
+        capture("Default properties and links")
+        tap("inspector.suggest.tags")
+        let key = app.textFields["inspector.key"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 4))
+        XCTAssertEqual(key.value as? String, "tags")
+        XCTAssertFalse(app.buttons["inspector.save"].firstMatch.isEnabled)
+        tap("Cancel")
+        XCTAssertTrue(previous.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["inspector.edit.tags"].firstMatch.exists)
+    }
+
+    func testExistingRelationshipFollowsMissingTypeFieldsOnBothDevices() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -24,12 +50,8 @@ final class InspectorOrderTests: XCTestCase {
         XCTAssertTrue(missing.waitForExistence(timeout: 4))
         XCTAssertGreaterThan(linked.frame.height, 0)
         XCTAssertGreaterThan(missing.frame.height, 0)
-        if phone {
-            XCTAssertLessThan(linked.frame.maxY, missing.frame.minY)
-        } else {
-            XCTAssertLessThan(missing.frame.maxY, linked.frame.minY)
-        }
-        XCTAssertEqual(missing.value as? String, "Add property")
+        XCTAssertLessThan(missing.frame.maxY, linked.frame.minY)
+        XCTAssertEqual(missing.value as? String, "Empty")
         missing.tap()
         let key = app.textFields["inspector.key"].firstMatch
         XCTAssertTrue(key.waitForExistence(timeout: 4))
@@ -68,7 +90,7 @@ final class InspectorOrderTests: XCTestCase {
 
     func testLinkedPickerChoiceIsSelectedAndUnavailable() {
         _ = startLinks()
-        tap("Add")
+        tap("inspector.relationship.add.related_to")
         let search = app.textFields["inspector.relationship.target"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 6))
         search.tap()

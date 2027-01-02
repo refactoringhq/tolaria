@@ -106,10 +106,21 @@ struct NoteListEmptyState: View {
             filterEmpty
         } else if model.scope == .inbox {
             inboxZero
+        } else if model.scope == .favorites {
+            favoritesEmpty
         } else if model.scope == .archive {
             TolariaEmptyState(tr("noteList.empty.noArchived"), phosphor: "archive-box", tint: .secondary)
         } else {
             collectionEmpty
+        }
+    }
+
+    private var favoritesEmpty: some View {
+        TolariaEmptyState(tr("mobile.native.noFavorites"), phosphor: "star", tint: .orange,
+                          description: Text(tr("mobile.native.noFavoritesHint"))) {
+            Button(tr("mobile.native.seeAllNotes")) { model.show(.all) }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("favorites.seeAll")
         }
     }
 

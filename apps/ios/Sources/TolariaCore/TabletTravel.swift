@@ -4,7 +4,7 @@ import Foundation
 /// ends, unless a newer drag, inspector or window change has superseded it.
 struct TabletTravel {
     private var origin: CGFloat?
-    private var destination: TabletLayout.Stage?
+    private(set) var destination: TabletLayout.Stage?
     private var pending: UUID?
     private(set) var position: CGFloat?
     var tracking: Bool { origin != nil }
@@ -27,7 +27,7 @@ struct TabletTravel {
         let token = UUID()
         pending = token
         destination = target
-        position = slide.position(target)
+        position = slide.destination(target)
         origin = nil
         return token
     }

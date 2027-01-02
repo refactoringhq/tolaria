@@ -34,8 +34,11 @@ final class Workspace {
     var workspaceSheets = Set<UUID>()
     private(set) var layoutRequest = UUID()
     var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
-    @ObservationIgnored var createMenuStorage = false
+    @ObservationIgnored var createMenuStorage = false {
+        didSet { if !createMenuStorage { browseComposeAnchor = nil } }
+    }
     @ObservationIgnored var composeAnchor: CGRect?
+    @ObservationIgnored var browseComposeAnchor: CGRect?
     @ObservationIgnored var welcomeStepStorage: WelcomeTourStep?
     @ObservationIgnored var presentedStorage: Presentation?
 

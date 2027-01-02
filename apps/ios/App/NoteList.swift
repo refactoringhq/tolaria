@@ -13,8 +13,8 @@ struct NoteList: View {
     @State private var window = LibraryWindow()
     @State private var collapsed = false
     @Environment(\.tabletColumnSpace) private var columnSpace
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var customizing = false
-
     @State private var editMode: EditMode = .inactive
     @State private var marked = MarkedNotes()
     @State private var heldPath: String?
@@ -63,7 +63,8 @@ struct NoteList: View {
     }
 
     private func visibleGroups(_ notes: [Note]) -> [NoteDay] {
-        if customOrder || sortByTitle { return window.visible([NoteDay(date: nil, notes: notes)]) }
+        let ungrouped = model.scope == .favorites || customOrder || sortByTitle
+        if ungrouped { return window.visible([NoteDay(date: nil, notes: notes)]) }
         let calendar = Calendar.current
         return window.visibleDays(notes) { calendar.startOfDay(for: $0.modified) }
     }
@@ -90,24 +91,29 @@ struct NoteList: View {
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
-            if columnSpace == .full {
+            if columnSpace == .full && !hasTabletHeading {
                 CollectionHeading(title: title, tablet: tablet, count: rows.count + files.count)
                     .reportsTitleVisibility($collapsed)
-                    .selectionDisabled()
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: tablet ? 16 : 20, bottom: 14, trailing: 16))
+                    .selectionDisabled().listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: tablet ? 16 : 20, bottom: 4, trailing: 16))
             }
-            if showsFilter { filter.selectionDisabled() }
+            if showsFilter { filter.frame(minHeight: 44).selectionDisabled() }
             ForEach(groups, id: \.date) { group in day(group, edge: edge, count: count) }
             if !files.isEmpty {
                 Section(tr("mobile.native.files")) {
                     ForEach(files) { file in
-                        DeferredListRow { fileRow(file) }.selectionDisabled()
+                        DeferredListRow { fileRow(file).frame(minHeight: 44) }.selectionDisabled()
                     }
                 }
             }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 30)
+        .toolbar {
+            if hasTabletHeading && !editMode.isEditing {
+                TabletCollectionHeading(title: title, count: rows.count + files.count)
+            }
+        }
         .motionProbe(.list)
         .overlay {
             if groups.first?.notes.isEmpty != false && files.isEmpty {
@@ -156,7 +162,9 @@ struct NoteList: View {
         }
         .pullToSync(model)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !toolbarControls { LibraryBar(filtering: $searching, query: $query, selection: selectionBar) }
+            if !toolbarControls {
+                LibraryBar(filtering: $searching, query: $query, selection: selectionBar, tablet: tablet)
+            }
         }
         .navigationTitle(showsInlineTitle ? title : "")
         .toolbarRole(.editor)
@@ -184,7 +192,8 @@ struct NoteList: View {
     }
 
     private var toolbarControls: Bool { columnSpace == .toolbar && !searching && !editMode.isEditing }
-    private var showsInlineTitle: Bool { !canSelect || collapsed || columnSpace != .full }
+    private var hasTabletHeading: Bool { tablet && textSize <= .xLarge && canSelect && model.selectedType == nil }
+    private var showsInlineTitle: Bool { !hasTabletHeading && (!canSelect || collapsed || columnSpace != .full) }
 
     private var title: String {
         if case .neighborhood(let path) = model.scope { return model.library[path]?.title ?? model.scope.title }
@@ -208,8 +217,9 @@ struct NoteList: View {
 
     private func row(_ note: Note) -> some View {
         NoteSwipeRow(note: note, tablet: tablet, selecting: editMode.isEditing, swipes: swipes,
+                     canMoveFavorite: model.scope == .favorites && !sortByTitle && !searching && query.isEmpty,
                      openNote: { if !editMode.isEditing { model.open(note) } },
-                     select: { select(note) }, perform: { perform($0, on: note) })
+                     select: canSelect ? { select(note) } : nil, perform: { perform($0, on: note) })
         .modifier(NoteDeletionDialog(deletion: $deletion, source: .row(note.path), finish: finish))
     }
 
@@ -324,9 +334,7 @@ private extension NoteList {
         ToolbarItem(placement: .principal) {
             Text(selectionSummary).font(.headline).contentTransition(.numericText()).motionProbe(.bulk)
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(tr("common.done"), action: finish)
-        }
+        ToolbarItem(placement: .topBarTrailing) { Button(tr("common.done"), action: finish) }
     }
 
     var selectionBar: SelectionBar? {
@@ -345,8 +353,9 @@ private extension NoteList {
                 Button(tr("sidebar.action.editView"), phosphor: "sliders-horizontal") { editingView = current }
             }
         } else if model.board == nil && (model.selectedType?.definition?.sort ?? "").isEmpty {
+            let order = model.scope == .favorites ? "mobile.native.favoriteOrder" : "noteList.sort.modified"
             Picker(tr("noteList.title.notes"), selection: $sortByTitle) {
-                Text(tr("noteList.sort.modified")).tag(false)
+                Text(tr(order)).tag(false)
                 Text(tr("noteList.sort.title")).tag(true)
             }
         }

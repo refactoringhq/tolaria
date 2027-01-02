@@ -19,9 +19,7 @@ final class PendingRowTests: XCTestCase {
         other.tap()
         let cancel = app.buttons["note.read.cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 3))
-        target.swipeLeft(velocity: .fast)
-        let organize = app.buttons["Mark as Organized"].firstMatch
-        if organize.exists, organize.isHittable { organize.tap() }
+        app.fileInboxNote(target)
         let hidden = target.waitForNonExistence(timeout: 2)
         capture("Inbox before the read finishes")
         XCTAssertTrue(cancel.exists)
@@ -119,25 +117,19 @@ final class PendingRowTests: XCTestCase {
         undo()
         _ = reveal(target, "Remove from Favorites")
         capture("Undo restored the first tap")
-        dismissSwipe(target)
+        target.dismissFavoriteTray()
         undo()
         _ = reveal(target, "Add to Favorites")
         capture("Second Undo restored the original row")
     }
 
     private func reveal(_ row: XCUIElement, _ action: String) -> XCUIElement {
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
-        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.15)
-        let button = app.buttons[action].firstMatch
+        row.revealFavoriteTray()
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", action)).firstMatch
         let visible = button.exists || button.waitForExistence(timeout: 1.5)
         if !visible { capture("Swipe actions expecting " + action) }
         XCTAssertTrue(visible, action)
         return button
-    }
-
-    private func dismissSwipe(_ row: XCUIElement) {
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
     }
 
     private func undo() {

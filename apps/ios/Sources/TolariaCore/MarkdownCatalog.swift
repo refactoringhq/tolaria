@@ -57,14 +57,16 @@ struct MarkdownCatalog {
         for match: MarkdownCompletion,
         media: [MarkdownMedia]? = nil,
         emojis: @autoclosure () -> [MarkdownEmoji] = MarkdownEmoji.catalog,
-        label: ActionLabel = { $0.rawValue }
+        label: ActionLabel = { $0.rawValue },
+        commandLabel: (MarkdownSlashCommand) -> String = { $0.rawValue }
     ) -> [MarkdownChoice] {
         switch match.trigger {
         case .wiki, .person: return notes(for: match)
         case .tag: return tagChoices(match)
         case .emoji: return MarkdownEmoji.choices(for: match.query.folded, in: emojis())
         case .media: return mediaChoices(match, source: media)
-        case .slash: return slashChoices(match, label: label)
+        case .slash:
+            return slashChoices(match, label: label) + MarkdownSlashCommand.choices(for: match, label: commandLabel)
         }
     }
 
@@ -190,6 +192,7 @@ private extension MarkdownAction {
             .paragraph: "text normal", .bulletList: "bullet unordered list", .taskList: "todo task check list",
             .orderedList: "numbered ordered list", .quote: "blockquote quote", .divider: "divider rule separator",
             .mathBlock: "math equation latex", .codeBlock: "code block", .table: "table",
+            .mermaid: "mermaid diagram flowchart", .whiteboard: "whiteboard canvas drawing tldraw",
             .date: "date today", .time: "time clock", .datetime: "datetime timestamp"
         ]
         return keywords[self] ?? rawValue

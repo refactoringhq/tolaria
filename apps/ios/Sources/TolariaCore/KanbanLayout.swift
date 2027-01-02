@@ -34,7 +34,7 @@ extension CollectionScope {
         case .archive: "builtin:archived"
         case .folder(let path): "folder:" + path
         case .type(let name): "type:" + name
-        case .view, .neighborhood: nil
+        case .favorites, .view, .neighborhood: nil
         }
     }
 }

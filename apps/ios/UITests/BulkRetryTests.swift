@@ -73,7 +73,7 @@ final class BulkRetryTests: XCTestCase {
 
     private func selectPair(_ first: XCUIElement, title: String) {
         let organize = app.buttons["Organize selected notes"].firstMatch
-        first.press(forDuration: 1.15)
+        first.selectFromPreview(in: app)
         XCTAssertTrue(organize.waitForExistence(timeout: 6))
         let match = NSPredicate(format: "label CONTAINS %@", title)
         let second = app.collectionViews.descendants(matching: .any).matching(match).firstMatch

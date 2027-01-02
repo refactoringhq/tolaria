@@ -40,7 +40,9 @@ struct Note: Hashable, Identifiable {
         let parsed = split.unclosed ? nil : try? NoteHeader(split.yaml)
         invalidFrontmatter = parsed == nil
         let metadata = parsed ?? previous?.header
-        let preview = NotePreview(split.body)
+        // An unclosed header leaves the entire document in body for raw repair.
+        // None of those bytes can safely supply excerpts or links to the index.
+        let preview = NotePreview(split.unclosed ? "" : split.body)
         let retained = split.unclosed ? previous : nil
         document = split
         header = metadata
@@ -56,6 +58,7 @@ struct Note: Hashable, Identifiable {
 
     var id: String { path }
     var body: String { document.body }
+    var canPreviewBody: Bool { !document.unclosed }
     var status: String { header?.first("status") ?? "" }
     var tags: [String] { header?.items("tags") ?? [] }
     var aliases: [String] { header?.items("aliases") ?? [] }

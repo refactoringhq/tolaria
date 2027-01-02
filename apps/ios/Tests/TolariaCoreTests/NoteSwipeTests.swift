@@ -2,6 +2,35 @@ import XCTest
 @testable import TolariaCore
 
 final class NoteSwipeTests: XCTestCase {
+    func testTrailingActionNeverDeletesAndFilingStaysOnThePhoneTrayOnly() {
+        let phone = NoteSwipe(width: 350)
+        let tablet = NoteSwipe(width: 350, tablet: true)
+        XCTAssertEqual(phone.trailingAction(inbox: true, archived: false), .organize)
+        XCTAssertEqual(phone.trailingAction(inbox: false, archived: false), .archive)
+        XCTAssertEqual(phone.trailingAction(inbox: false, archived: true), .restore)
+        for inbox in [true, false] {
+            XCTAssertEqual(tablet.trailingAction(inbox: inbox, archived: false), .archive)
+            XCTAssertEqual(tablet.trailingAction(inbox: inbox, archived: true), .restore)
+        }
+    }
+
+    func testBothTabletTraysMatchAtRevealAndCommitInEitherWritingDirection() {
+        for rtl in [true, false] {
+            let sign: CGFloat = rtl ? 1 : -1
+            for width: CGFloat in [240, 350, 612] {
+                let trailing = NoteSwipe(width: width, rtl: rtl, tablet: true)
+                let leading = NoteSwipe(width: width, rtl: rtl, edge: .leading, tablet: true)
+                XCTAssertEqual(trailing.tray, leading.tray)
+                let threshold = max(162, width * 0.66)
+                XCTAssertEqual(trailing.finish(33 * sign), .close)
+                XCTAssertEqual(trailing.finish(34 * sign), .reveal)
+                XCTAssertEqual(trailing.finish((threshold - 1) * sign), .reveal)
+                XCTAssertEqual(trailing.finish(threshold * sign), .apply)
+                XCTAssertEqual(trailing.finish(threshold * sign, cancelled: true), .close)
+            }
+        }
+    }
+
     func testReleaseNeedsSixtyEightPercentOfThisRowInTheTrailingDirection() {
         for width: CGFloat in [300, 375, 402, 612, 1_024] {
             for rtl in [true, false] {

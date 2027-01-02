@@ -108,17 +108,18 @@ final class EditorDecorations {
     private let marks = CAShapeLayer()
     private let dividers = CAShapeLayer()
     private var items = [EditorDecoration]()
+    private var fontSize = MarkdownTypography.bodySize
     var needsLayout: Bool { !items.isEmpty || marks.superlayer != nil || dividers.superlayer != nil }
 
-    func update(_ tokens: [MarkdownToken], in text: NSString) {
+    func update(_ tokens: [MarkdownToken], in text: NSString, fontSize: CGFloat) {
+        self.fontSize = fontSize
         items = tokens.compactMap { EditorDecoration($0, in: text) }
     }
 
     func layout(in input: MarkdownTextInput, visible: ClosedRange<Int>) {
-        let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: MarkdownTypography.bodySize)
         let inset = input.textContainerInset
         let width = max(0, input.bounds.width - inset.left - inset.right)
-        let paths = EditorDecoration.Paths(width: width, fontSize: size)
+        let paths = EditorDecoration.Paths(width: width, fontSize: fontSize)
         for item in items where visible.overlaps(item.extent) {
             guard !input.sections.contains(item.range.location),
                   let box = item.bounds(in: input) else { continue }

@@ -41,12 +41,14 @@ struct StartupPreview: Codable {
         let archived: Bool
         let badge: Badge?
         var order: Int?
+        var favoriteRank: Int?
         var id: String { path }
 
         func belongs(to scope: CollectionScope) -> Bool {
             switch scope {
             case .folder(let name): path.hasPrefix(name + "/")
             case .type(let name): badge?.type == name
+            case .favorites: badge?.favorite == true
             default: false
             }
         }
@@ -88,11 +90,13 @@ struct StartupPreview: Codable {
     private struct Totals: Codable {
         let inbox: Int?
         let all: Int?
+        let favorites: Int?
         let archive: Int?
 
         init(_ counts: SidebarCounts) {
             inbox = counts[.inbox]
             all = counts[.all]
+            favorites = counts[.favorites]
             archive = counts[.archive]
         }
     }
@@ -117,13 +121,16 @@ struct StartupPreview: Codable {
         let definitions = Dictionary(types.map { ($0.name.folded, $0) }, uniquingKeysWith: { first, _ in first })
         let catalog = TypeCollection(names: library.types, definitions: Array(definitions.values))
         navigation = Navigation(folders: folders, catalog: catalog)
-        let visible = Self.visibleNotes(library.notes)
+        let visible = Self.visibleNotes(library.notes, favorites: library.favorites)
         totals = visible.count < library.notes.count ? Totals(library.sidebarCounts) : nil
         let ranks = Self.ranks(for: visible, catalog: catalog)
+        let favoriteRanks = Dictionary(library.favorites.enumerated().map { ($1.path, $0) },
+                                       uniquingKeysWith: { first, _ in first })
         notes = visible.map { note in
             let name = catalog.canonical(note.type)
             var item = Item(note, canonical: name, definition: definitions[name.folded])
             item.order = ranks[note.path]
+            item.favoriteRank = favoriteRanks[note.path]
             return item
         }
         resetScope()
@@ -131,7 +138,7 @@ struct StartupPreview: Codable {
 
     // A large recent archive can otherwise hide every Inbox row until the
     // live index arrives. Reserve one window per primary list in library order.
-    private static func visibleNotes(_ notes: [Note]) -> ArraySlice<Note> {
+    private static func visibleNotes(_ notes: [Note], favorites: [Note]) -> ArraySlice<Note> {
         let limit = 10_000
         guard notes.count > limit else { return notes[...] }
         let window = LibraryWindow().limit
@@ -139,6 +146,10 @@ struct StartupPreview: Codable {
         var selected = IndexSet(indices.lazy.filter { notes[$0].inInbox }.prefix(window))
         selected.formUnion(IndexSet(indices.lazy.filter { notes[$0].inAllNotes }.prefix(window)))
         selected.formUnion(IndexSet(indices.lazy.filter { notes[$0].archived }.prefix(window)))
+        let starred = Set(favorites.prefix(window).map(\.path))
+        if !starred.isEmpty {
+            selected.formUnion(IndexSet(indices.lazy.filter { starred.contains(notes[$0].path) }.prefix(window)))
+        }
         let recent = indices.lazy.filter { !selected.contains($0) }.prefix(limit - selected.count)
         return selected.union(IndexSet(recent)).map { notes[$0] }[...]
     }
@@ -147,6 +158,7 @@ struct StartupPreview: Codable {
         switch scope {
         case .inbox: totals?.inbox
         case .all: totals?.all
+        case .favorites: totals?.favorites
         case .archive: totals?.archive
         default: nil
         }
@@ -178,6 +190,9 @@ struct StartupPreview: Codable {
         case .archive: notes.filter(\.archived)
         case .inbox: notes.filter(\.inbox)
         case .all: notes.filter(\.all)
+        case .favorites:
+            notes.filter { !$0.archived && $0.belongs(to: filter) }
+                .sorted { ($0.favoriteRank ?? .max) < ($1.favoriteRank ?? .max) }
         case .type:
             orderedRows(in: filter, archived: archived)
         default: notes.filter { $0.archived == archived && $0.belongs(to: filter) }
@@ -203,7 +218,7 @@ struct StartupPreview: Codable {
         switch scope {
         case .folder(let name): folders.contains(name)
         case .type(let name): types().visible.contains { $0.name == name }
-        case .all, .inbox, .archive: true
+        case .all, .inbox, .favorites, .archive: true
         default: false
         }
     }

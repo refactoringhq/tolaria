@@ -38,7 +38,7 @@ final class SelectionBarTests: XCTestCase {
         let baseline = compose.frame
         capture("Inbox before selection")
 
-        note.press(forDuration: 1.1)
+        note.selectFromPreview(in: app)
         let archive = app.buttons["Archive selected notes"].firstMatch
         XCTAssertTrue(archive.waitForExistence(timeout: 5))
         XCTAssertTrue(archive.isEnabled)
@@ -63,7 +63,7 @@ final class SelectionBarTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         let identifier = button.identifier
         let label = button.label
-        button.press(forDuration: 1.1)
+        button.selectFromPreview(in: app)
         let selected = app.staticTexts["1 selected"].firstMatch
         XCTAssertTrue(selected.waitForExistence(timeout: 5))
         let row = notes[identifier].firstMatch
@@ -75,6 +75,7 @@ final class SelectionBarTests: XCTestCase {
         capture("Trailing swipe during selection")
         XCTAssertTrue(selected.exists)
         XCTAssertFalse(app.buttons["Mark as Organized"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Archive Note"].firstMatch.exists)
         row.tap()
         XCTAssertTrue(app.staticTexts["0 selected"].firstMatch.waitForExistence(timeout: 4))
         row.tap()

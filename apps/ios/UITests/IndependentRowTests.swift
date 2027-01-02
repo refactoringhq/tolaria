@@ -46,9 +46,7 @@ final class IndependentRowTests: XCTestCase {
 
     private func organize(_ row: XCUIElement) {
         XCTAssertTrue(row.waitForExistence(timeout: 4))
-        row.swipeLeft(velocity: .fast)
-        let button = app.buttons["Mark as Organized"].firstMatch
-        if button.exists && button.isHittable { button.tap() }
+        app.fileInboxNote(row)
         XCTAssertTrue(row.waitForNonExistence(timeout: 2))
     }
 
