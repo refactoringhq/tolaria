@@ -1,6 +1,7 @@
 use super::{
     colrv1_emoji_font_path_with, colrv1_emoji_fontconfig_contents, elf_library_matches_process,
-    fcitx_gtk_im_module_file_override_with, has_mesa_gpu_with, startup_env_overrides_with,
+    fcitx_gtk_im_module_file_override_with, has_mesa_gpu_from, has_mesa_gpu_with,
+    startup_env_overrides_with,
     wayland_client_preload_path_with, StartupEnvOverride, FCITX_GTK3_IM_MODULE_RELATIVE_PATH,
 };
 
@@ -167,6 +168,19 @@ fn mesa_gpu_detection_matches_amd_and_intel_pci_vendor_ids() {
         0 => Some("0x10de".to_string()),
         _ => None,
     }));
+}
+
+#[test]
+fn mesa_gpu_detection_falls_back_to_drm_aurora_driver_without_pci_vendor() {
+    // Apple AGX under Aurora/Asahi: no vendor file, DRM driver is drm_aurora.
+    assert!(has_mesa_gpu_from(
+        |_| None,
+        |index| match index {
+            0 => Some("drm_aurora".to_string()),
+            _ => None,
+        },
+    ));
+    assert!(!has_mesa_gpu_from(|_| None, |_| None));
 }
 
 #[test]
