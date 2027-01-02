@@ -8,6 +8,7 @@ struct MarkdownTableGrid: View {
     @ScaledMetric(relativeTo: .body) private var baseWidth: CGFloat = 154
     @State private var selected: Cell
     @FocusState private var focused: Cell?
+    @State private var editing = TableTextInput()
 
     init(table: Binding<MarkdownTable>, initial: MarkdownTable.Position) {
         _table = table
@@ -30,6 +31,12 @@ struct MarkdownTableGrid: View {
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) {
+                    editing.view = $0.object as? UITextView
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) {
+                    editing.view = $0.object as? UITextField
+                }
                 .onAppear { reader.scrollTo(selected, anchor: .center) }
                 .onChange(of: focused) { _, cell in
                     guard let cell else { return }
@@ -121,6 +128,7 @@ struct MarkdownTableGrid: View {
         let selected = selected == cell
         return TextField(placeholder, text: binding, axis: .vertical)
             .focused($focused, equals: cell)
+            .onKeyPress(.tab, phases: .down) { move($0, from: cell) }
             .font(cell.row == 0 ? .headline : .body)
             .multilineTextAlignment(table.alignments[cell.column].textAlignment)
             .textFieldStyle(.plain)
@@ -134,6 +142,14 @@ struct MarkdownTableGrid: View {
             .id(cell)
     }
 
+    private func move(_ press: KeyPress, from cell: Cell) -> KeyPress.Result {
+        let flags = press.modifiers.subtracting(.capsLock)
+        guard flags.isEmpty || flags == .shift, focused == cell, editing.acceptsTab,
+              let next = table.tab(from: cell, backwards: flags == .shift) else { return .ignored }
+        focused = next
+        return .handled
+    }
+
     private func label(for cell: Cell) -> String {
         if cell.row == 0 {
             return tr("editor.table.column").replacingOccurrences(of: "{index}", with: String(cell.column + 1))
@@ -141,6 +157,19 @@ struct MarkdownTableGrid: View {
         return tr("editor.table.cell")
             .replacingOccurrences(of: "{row}", with: String(cell.row))
             .replacingOccurrences(of: "{column}", with: String(cell.column + 1))
+    }
+}
+
+/// Vertical TextField uses different UIKit inputs across OS releases. Never
+/// leave the active field while the input method is composing a character.
+@MainActor
+private final class TableTextInput {
+    weak var view: UIView?
+
+    var acceptsTab: Bool {
+        guard let view, view.isFirstResponder, let field = view as? any UITextInput else { return false }
+        return field.markedTextRange == nil && !UIAccessibility.isVoiceOverRunning
+            && !UIAccessibility.isSwitchControlRunning
     }
 }
 

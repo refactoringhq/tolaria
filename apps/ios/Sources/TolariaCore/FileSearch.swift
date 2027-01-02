@@ -18,7 +18,12 @@ struct FileSearch {
     subscript(path: String) -> AssetReference? { files[path] }
 
     func matches(_ query: QuickOpenQuery) -> [SearchMatch] {
-        index.compactMap { $0.match(query) }
+        var results = [SearchMatch]()
+        for file in index {
+            guard !Task.isCancelled else { return [] }
+            if let match = file.match(query) { results.append(match) }
+        }
+        return results
     }
 
     var firstFiles: [AssetReference] { initial }
@@ -30,14 +35,16 @@ extension Library {
     }
 
     func destinations(_ text: String, recent: SearchRecents,
-                      within paths: Set<String>? = nil) -> [NoteLink.Destination] {
+                      within paths: Set<String>? = nil, archived: Bool = false) -> [NoteLink.Destination] {
         let query = text.folded
-        if let paths {
+        if paths != nil || archived {
             if query.isEmpty {
-                return notes.lazy.filter { paths.contains($0.path) && !$0.archived }
+                return notes.lazy.filter { paths?.contains($0.path) != false && $0.archived == archived }
                     .prefix(16).map(NoteLink.Destination.note)
             }
-            return ranked(QuickOpenQuery(query), within: paths).compactMap { destination(at: $0.path) }
+            return ranked(QuickOpenQuery(query), within: paths, archived: archived).compactMap { match in
+                self[match.path].map(NoteLink.Destination.note)
+            }
         }
         if !query.isEmpty {
             let term = QuickOpenQuery(query)

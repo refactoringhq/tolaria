@@ -110,12 +110,46 @@ final class TabletNoteComparisonTests: XCTestCase {
         waitForText(target)
     }
 
+    /// Exercise switching on existing notes independently of the keyboard and automatic naming.
+    func testCompareExistingStudioNotes() throws {
+        app.launch()
+        let source = app.buttons["note.Work/Launch meeting.md"].firstMatch
+        try XCTSkipUnless(source.waitForExistence(timeout: 14), "Requires the disposable studio Inbox")
+        source.tap()
+        waitForText("Launch meeting")
+        tap("note.more")
+        menuItem("Navigation")
+        menuItem("Compare with…")
+        pick("Dolomites in July")
+        waitForText("Dolomites in July")
+        let reference = app.descendants(matching: .any)["comparison.reference"].firstMatch
+        XCTAssertTrue(reference.waitForExistence(timeout: 5))
+        XCTAssertTrue(reference.label.contains("Launch meeting"))
+        let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        capture.name = "Studio comparison"
+        capture.lifetime = .keepAlways
+        add(capture)
+        tap("comparison.switch")
+        pick("The craft of editing")
+        waitForText("The craft of editing")
+        tap("comparison.close")
+        XCTAssertTrue(reference.waitForNonExistence(timeout: 6))
+        waitForText("Launch meeting")
+    }
+
+    private func menuItem(_ label: String) {
+        let predicate = NSPredicate(format: "label == %@", label)
+        let target = app.descendants(matching: .any).matching(predicate).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 6), label)
+        target.tap()
+    }
+
     private func prepareComparison(_ target: String, reference: String) {
         compose(target)
         compose(reference)
         tap("note.more")
-        tap("Navigation")
-        tap("Compare with…")
+        menuItem("Navigation")
+        menuItem("Compare with…")
     }
 
     private func compose(_ title: String) {

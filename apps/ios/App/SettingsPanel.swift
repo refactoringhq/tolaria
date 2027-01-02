@@ -6,6 +6,8 @@ struct SettingsPanel: View {
 
     @State private var choices: [LegacyPreferenceChoice] = []
 
+    private var tablet: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     private var recoveryTarget: Vault? {
         guard !model.vaultPreferencesUnavailable, model.listPreferences.source == nil else { return nil }
         return model.active
@@ -17,6 +19,7 @@ struct SettingsPanel: View {
             SettingsRecoverySection()
             vaultSection.settingsRows()
             ListAppearanceSettings().settingsRows()
+            if tablet { WorkspaceSettingsLinks().settingsRows() }
             Section {
                 DefaultNoteWidthPicker()
             } footer: {
@@ -32,7 +35,7 @@ struct SettingsPanel: View {
                 .disabled(!model.state.loaded || model.state.saving)
                 .accessibilityIdentifier("settings.autoRename")
             }
-            WorkspaceSettingsLinks().settingsRows()
+            if !tablet { WorkspaceSettingsLinks().settingsRows() }
             Section {
                 Picker(selection: model.state.binding(\.updateChannel)) {
                     Text(tr("settings.releaseStable")).tag(MobileSettings.Channel.stable)
@@ -69,7 +72,7 @@ struct SettingsPanel: View {
         }
         .disabled(model.preparingUpdate)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
-        .environment(\.defaultMinListRowHeight, UIDevice.current.userInterfaceIdiom == .pad ? 49 : 46)
+        .environment(\.defaultMinListRowHeight, tablet ? 49 : 46)
         .listSectionSpacing(12)
         .navigationTitle(tr("settings.title"))
         .task(id: recoveryTarget) {

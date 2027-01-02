@@ -1547,6 +1547,7 @@
   "mobile.native.browseFolder": "Nouveau dossier",
   "mobile.native.browseView": "Nouvelle vue",
   "mobile.native.noTemplates": "Ajoutez un modèle à un type pour l'utiliser ici.",
+  "mobile.native.selectAll": "Tout sélectionner",
   "mobile.native.selectNote": "Sélectionner",
   "mobile.native.noteWidth": "Largeur de la note",
   "mobile.native.inherit": "Par défaut",

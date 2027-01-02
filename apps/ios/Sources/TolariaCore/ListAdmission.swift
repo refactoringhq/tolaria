@@ -15,6 +15,13 @@ struct MarkedNotes {
         for path in paths where originals[path] == nil { originals[path] = library[path] }
     }
 
+    /// Include the full filtered result, even rows outside the lazy rendering window.
+    /// update keeps the original bytes for any note the user had already selected.
+    mutating func toggleAll(in rows: [Note], library: Library) {
+        let visible = Set(rows.map(\.path))
+        update(visible.isSubset(of: paths) ? [] : visible, in: library)
+    }
+
     func admission(for order: [String], vault: String) -> ListAdmission? {
         let notes = order.compactMap { originals[$0] }
         guard !notes.isEmpty, notes.count == order.count else { return nil }
@@ -27,6 +34,16 @@ struct MarkedNotes {
 struct ListAdmission {
     let vault: String
     let notes: [Note]
+
+    /// A live editor can prove ownership of one selected revision before the
+    /// workspace flushes it. Keep every other row bound to its original bytes.
+    func replacingDraft(at path: String, read: (Note) -> Note?) -> Self? {
+        guard let index = notes.firstIndex(where: { $0.path == path }) else { return self }
+        guard let draft = read(notes[index]), draft.path.utf8.elementsEqual(notes[index].path.utf8) else { return nil }
+        var updated = notes
+        updated[index] = draft
+        return Self(vault: vault, notes: updated)
+    }
 
     /// Called after settling any draft and recovering the journal. Never
     /// turn a stale selection into a deletion by resolving paths again.

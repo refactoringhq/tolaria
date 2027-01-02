@@ -1547,6 +1547,7 @@
   "mobile.native.browseFolder": "새 폴더",
   "mobile.native.browseView": "새 보기",
   "mobile.native.noTemplates": "여기에서 사용하려면 유형에 템플릿을 추가하세요.",
+  "mobile.native.selectAll": "모두 선택",
   "mobile.native.selectNote": "선택",
   "mobile.native.noteWidth": "노트 너비",
   "mobile.native.inherit": "기본값",

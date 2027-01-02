@@ -5,6 +5,7 @@ struct SavedViewEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ViewDraft
     @State private var fields = [String]()
+    @State private var matches = SavedViewMatches()
     let view: SavedView?
 
     init(view: SavedView?) {
@@ -13,12 +14,13 @@ struct SavedViewEditor: View {
     }
 
     var body: some View {
+        let query = SavedViewMatches.Query(filters: draft.filters, sort: draft.sort, revision: model.libraryRevision)
         NavigationStack {
             Form {
                 name
                 Section {
                     NavigationLink {
-                        RuleGroupEditor(group: $draft.filters, fields: fields, level: 0)
+                        RuleGroupEditor(group: $draft.filters, fields: fields, level: 0, matches: matches)
                     } label: {
                         LabeledContent(tr("viewDialog.filtersLabel")) {
                             Text(draft.filters.children.count, format: .number)
@@ -42,6 +44,7 @@ struct SavedViewEditor: View {
                     }
                     .accessibilityIdentifier("view.display")
                 }
+                FilterPreviewSection(matches: matches)
                 if let failure = model.failed { Text(tr(failure)).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -52,6 +55,7 @@ struct SavedViewEditor: View {
                 fields = suggestions
             }
         }
+        .task(id: query) { await matches.refresh(draft, notes: model.library.notes) }
         .releaseNoteKeyboard(model.editor)
         .interactiveDismissDisabled(model.busy || draft != (view?.draft ?? ViewDraft()))
     }

@@ -29,8 +29,8 @@ final class CSVGridFlowTests: XCTestCase {
         field.typeText(updated)
         XCTAssertFalse(button("file.save").isEnabled)
         button("file.csv.set").tap()
-        XCTAssertEqual(button("file.csv.B4").value as? String, updated == "25" ? "43" : "42")
-        XCTAssertEqual(button("file.csv.C4").value as? String, updated == "25" ? "86" : "84")
+        assertValue("file.csv.B4", updated == "25" ? "43" : "42")
+        assertValue("file.csv.C4", updated == "25" ? "86" : "84")
         capture("Recalculated budget before save")
         button("file.save").tap()
         XCTAssertTrue(app.buttons["file.save"].firstMatch.waitForNonExistence(timeout: 6))
@@ -38,8 +38,7 @@ final class CSVGridFlowTests: XCTestCase {
 
         try openBudget()
         XCTAssertEqual(button("file.csv.B2").value as? String, updated)
-        button("file.actions").tap()
-        button("file.edit").tap()
+        button("file.csv.edit").tap()
         button("file.csv.raw").tap()
         let raw = app.textViews["file.editor"].firstMatch
         XCTAssertTrue(raw.waitForExistence(timeout: 5))
@@ -78,6 +77,13 @@ final class CSVGridFlowTests: XCTestCase {
         try openBudget()
         XCTAssertEqual(button("file.csv.B2").value as? String, current)
         XCTAssertEqual(button("file.csv.B3").value as? String, "18")
+    }
+
+    private func assertValue(_ id: String, _ expected: String) {
+        let control = button(id)
+        let predicate = NSPredicate(format: "value == %@", expected)
+        let ready = XCTNSPredicateExpectation(predicate: predicate, object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, id)
     }
 
     private func openBudget() throws {

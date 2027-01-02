@@ -57,6 +57,7 @@ private struct PrimaryListForm: View {
     }
 
     private var title: String {
+        if model.presented == .settings { return tr("mobile.native.vaultContent") }
         let key = draft.scope == .all ? "customizeAllColumns" : "customizeInboxColumns"
         return tr("noteList.properties." + key)
     }

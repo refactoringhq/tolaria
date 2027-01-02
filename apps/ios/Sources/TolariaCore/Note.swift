@@ -40,8 +40,8 @@ struct Note: Hashable, Identifiable {
         let parsed = split.unclosed ? nil : try? NoteHeader(split.yaml)
         invalidFrontmatter = parsed == nil
         let metadata = parsed ?? previous?.header
-        // An unclosed header leaves the entire document in body for raw repair.
-        // None of those bytes can safely supply excerpts or links to the index.
+        // A raw repair buffer includes the unclosed header. Only retain a
+        // previous safe preview until the user finishes repairing it.
         let preview = NotePreview(split.unclosed ? "" : split.body)
         let retained = split.unclosed ? previous : nil
         document = split
@@ -59,6 +59,8 @@ struct Note: Hashable, Identifiable {
     var id: String { path }
     var body: String { document.body }
     var canPreviewBody: Bool { !document.unclosed }
+    var hasFrontmatter: Bool { document.hasFrontmatter }
+    var previewBody: String? { canPreviewBody ? body : nil }
     var status: String { header?.first("status") ?? "" }
     var tags: [String] { header?.items("tags") ?? [] }
     var aliases: [String] { header?.items("aliases") ?? [] }
@@ -122,8 +124,8 @@ struct MarkdownDocument: Hashable {
     init(_ source: String) {
         bom = source.first == "\u{FEFF}" ? "\u{FEFF}" : ""
         let text = source.dropFirst(bom.count)
-        newline = text.first(where: \.isNewline) == "\r\n" ? "\r\n" : "\n"
         let first = Self.line(in: text)
+        newline = first.last.flatMap { $0.isDocumentBreak ? String($0) : nil } ?? "\n"
         let starts = Self.delimiter(first)
         let remainder = text[first.endIndex...]
         guard starts, let close = Self.close(in: remainder) else {
@@ -141,11 +143,16 @@ struct MarkdownDocument: Hashable {
         body = String(text[close.endIndex...])
     }
 
+    fileprivate var hasFrontmatter: Bool { !opening.isEmpty }
+
     func replacingHeader(_ content: String) -> String {
-        if content.isEmpty && !Self.delimiter(Self.line(in: body[...])) { return bom + body }
-        if opening.isEmpty {
-            let delimiter = "---" + newline
-            return bom + delimiter + content + delimiter + body
+        let delimiter = "---" + newline
+        if !hasFrontmatter {
+            return content.isEmpty ? bom + body : bom + delimiter + content + delimiter + body
+        }
+        // Strip an empty wrapper only if it matches one the app would add.
+        if content.isEmpty, opening == delimiter, closing == delimiter, !Self.delimiter(Self.line(in: body[...])) {
+            return bom + body
         }
         return bom + opening + content + closing + body
     }
@@ -153,8 +160,15 @@ struct MarkdownDocument: Hashable {
     func replacingBody(_ text: String) -> String {
         let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\n", with: newline)
-        let needsBreak = closing.last == "-" && !text.isEmpty
-        return bom + opening + yaml + closing + (needsBreak ? newline : "") + normalized
+        let boundary = bodyBoundary(before: normalized.first)
+        return bom + opening + yaml + closing + boundary + normalized
+    }
+
+    private func bodyBoundary(before first: Character?) -> String {
+        guard let last = closing.last, let first else { return "" }
+        if !last.isDocumentBreak { return newline }
+        // Complete the CRLF pair without consuming a leading blank body line.
+        return last == "\r" && first == "\n" ? "\n" : ""
     }
 
     private static func close(in header: Substring) -> Substring? {
@@ -168,11 +182,18 @@ struct MarkdownDocument: Hashable {
     }
 
     private static func delimiter(_ line: Substring) -> Bool {
-        line == "---" || line == "---\n" || line == "---\r\n"
+        // Desktop accepts horizontal padding but no indentation or other text.
+        // Match on a slice, retaining the original token for property edits.
+        let marker = line.last?.isDocumentBreak == true ? line.dropLast() : line
+        return marker.hasPrefix("---") && marker.dropFirst(3).allSatisfy { $0 == " " || $0 == "\t" }
     }
 
     private static func line(in text: Substring) -> Substring {
-        guard let index = text.firstIndex(where: \.isNewline) else { return text }
+        guard let index = text.firstIndex(where: \.isDocumentBreak) else { return text }
         return text[...index]
     }
+}
+
+private extension Character {
+    var isDocumentBreak: Bool { self == "\n" || self == "\r\n" || self == "\r" }
 }

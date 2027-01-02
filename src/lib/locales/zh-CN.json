@@ -1547,6 +1547,7 @@
   "mobile.native.browseFolder": "新建文件夹",
   "mobile.native.browseView": "新建视图",
   "mobile.native.noTemplates": "将模板添加到类型中，以便在此处使用。",
+  "mobile.native.selectAll": "全选",
   "mobile.native.selectNote": "选择",
   "mobile.native.noteWidth": "笔记宽度",
   "mobile.native.inherit": "默认",

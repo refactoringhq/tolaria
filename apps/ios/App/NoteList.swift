@@ -314,10 +314,6 @@ private extension NoteList {
 }
 
 private extension NoteList {
-    var selectionSummary: String {
-        tr("noteList.bulk.selectedCount").replacingOccurrences(of: "{count}", with: selected.count.formatted())
-    }
-
     func finish() {
         withAnimation(reducedMotion ? nil : .snappy) {
             marked = MarkedNotes()
@@ -332,7 +328,7 @@ private extension NoteList {
 
     @ToolbarContentBuilder var selectionActions: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Text(selectionSummary).font(.headline).contentTransition(.numericText()).motionProbe(.bulk)
+            SelectionSummary(marked: $marked, notes: orderedRows, count: selected.count)
         }
         ToolbarItem(placement: .topBarTrailing) { Button(tr("common.done"), action: finish) }
     }
@@ -342,7 +338,10 @@ private extension NoteList {
         let paths = selected
         let restoring = !paths.isEmpty && paths.allSatisfy { model.library[$0]?.archived == true }
         let dialog = NoteDeletionDialog(deletion: $deletion, source: .selection, finish: finish)
-        return SelectionBar(hasSelection: !paths.isEmpty, restoring: restoring, apply: apply, confirmation: dialog) {
+        let request = model.active.flatMap { marked.admission(for: paths, vault: $0.id) }
+        let star = SelectionFavoriteButton(request: request, finish: finish)
+        return SelectionBar(hasSelection: !paths.isEmpty, restoring: restoring, star: star,
+                            apply: apply, confirmation: dialog) {
             deletion = NoteListDeletion(marked, order: selected, in: model, stale: finish)
         }
     }

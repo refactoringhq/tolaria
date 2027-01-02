@@ -35,16 +35,16 @@ struct QuickOpenOverlay: View {
 struct QuickOpen: View {
     @Environment(Workspace.self) private var model
     var maxCardHeight: CGFloat = 520
-    @State private var local = false
+    @State private var scope = QuickOpenScope.all
     @State private var filters: [QuickOpenFilter] = []
 
     var body: some View {
         let title = scopeTitle
-        let scoped = local && title != nil
+        let scoped = scope == .collection && title != nil
         let restricted = scoped || !filters.isEmpty
         let options = QuickOpenOptions(notes: scoped ? model.listRows : model.library.notes,
-                                       filters: filters, collectPaths: restricted)
-        let header = QuickOpenHeader(scopeTitle: title, choices: options.choices, local: $local, filters: $filters)
+                                       filters: filters, collectPaths: restricted, archived: scope == .archive)
+        let header = QuickOpenHeader(scopeTitle: title, choices: options.choices, scope: $scope, filters: $filters)
         QuickOpenResults(within: restricted ? options.paths : nil, header: header, maxCardHeight: maxCardHeight)
     }
 
@@ -60,12 +60,21 @@ private struct QuickOpenResults: View {
     let header: QuickOpenHeader
     let maxCardHeight: CGFloat
     @State private var query = ""
-    @State private var cursor: Int?
+    @State private var navigation = QuickFindNavigation()
+    @State private var response: QuickFindResults?
 
-    private var resting: Bool { query.folded.isEmpty && within == nil }
+    private var cursor: Int? { navigation.cursor(for: request(query)) }
+
+    private var archived: Bool { header.scope == .archive }
+    private var resting: Bool { query.folded.isEmpty && within == nil && !archived }
+
+    private func request(_ text: String) -> QuickFindRequest {
+        QuickFindRequest(text: text, revision: model.libraryRevision, archived: archived, paths: within)
+    }
 
     var body: some View {
-        let matches = searchResults
+        let target = request(query)
+        let matches = searchResults(for: target)
         let paths = matches.map(\.path)
         TolariaCard(cornerRadius: 28) {
             VStack(spacing: 0) {
@@ -78,10 +87,12 @@ private struct QuickOpenResults: View {
             .frame(maxHeight: maxCardHeight)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
-        .resultKeys(selection: $cursor, count: matches.count, searchPresented: true) {
+        .resultKeys(selection: keySelection, count: QuickFindRanking.limit, searchPresented: true) {
             model.presented = nil
         }
         .onAppear { model.state.telemetry.capture(.searchUsed) }
+        .task(id: target) { await search(target) }
+        .onChange(of: target) { navigation.reset(for: target) }
     }
 
     private func resultList(matches: [NoteLink.Destination], paths: [String]) -> some View {
@@ -95,11 +106,13 @@ private struct QuickOpenResults: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .overlay { if matches.isEmpty && !resting { empty } }
-            .onChange(of: query) {
-                cursor = nil
-                if !query.folded.isEmpty, let path = paths.first { reader.scrollTo(path, anchor: .top) }
+            .onChange(of: paths) { previous, current in
+                let index = cursor ?? 0
+                guard !resting, current.indices.contains(index) else { return }
+                if !previous.indices.contains(index) || previous[index] != current[index] {
+                    reader.scrollTo(current[index], anchor: .top)
+                }
             }
-            .onChange(of: within) { cursor = nil }
             .onChange(of: cursor) { _, value in
                 if let value, paths.indices.contains(value) { reader.scrollTo(paths[value]) }
             }
@@ -204,20 +217,10 @@ private struct QuickOpenResults: View {
         if !header.filters.isEmpty { header.filters.removeLast() }
     }
 
-    private func submit(_ text: String) {
-        let current = model.library.destinations(text, recent: model.recents, within: within)
-        let index = text == query ? cursor ?? 0 : 0
-        if current.indices.contains(index) { open(current[index], search: text) }
-    }
-
-    private var searchResults: [NoteLink.Destination] {
-        model.library.destinations(query, recent: model.recents, within: within)
-    }
-
     private func open(_ destination: NoteLink.Destination, search: String) {
         switch destination {
         case .note(let note):
-            model.open(note, query: search)
+            model.open(note, query: note.archived ? "" : search)
         case .asset(let file):
             let vault = model.active?.id
             model.pendingCommand = { [weak model] in
@@ -231,10 +234,12 @@ private struct QuickOpenResults: View {
     }
 
     @ViewBuilder private var empty: some View {
-        if within != nil {
+        if awaitingResults(for: request(query)) {
+            ProgressView()
+        } else if within != nil || archived {
             TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass") {
                 Button(tr("sidebar.nav.allNotes")) {
-                    header.local = false
+                    header.scope = .all
                     header.filters = []
                 }
                 .buttonStyle(.bordered)
@@ -278,7 +283,8 @@ private struct QuickOpenResults: View {
             VStack(alignment: .leading, spacing: 4) {
                 switch item {
                 case .note(let note):
-                    NoteRow(note: note, tablet: UIDevice.current.userInterfaceIdiom == .pad, highlight: highlighted)
+                    NoteRow(note: note, tablet: UIDevice.current.userInterfaceIdiom == .pad, highlight: highlighted,
+                            searchExcerpt: response?.request == request(query) ? response?.excerpts[note.path] : nil)
                 case .asset(let file):
                     HStack(spacing: 12) {
                         Image(phosphor: file.icon).foregroundStyle(.tint)
@@ -306,5 +312,64 @@ private struct QuickOpenResults: View {
             }
         }
         return rendered
+    }
+}
+
+private extension QuickOpenResults {
+    var keySelection: Binding<Int?> {
+        Binding(get: { cursor }, set: { next in
+            let target = request(query)
+            navigation.select(next, for: target)
+            if !awaitingResults(for: target) {
+                _ = navigation.resolve(target, count: searchResults(for: target).count, complete: true)
+            }
+        })
+    }
+
+    func submit(_ text: String) {
+        let target = request(text)
+        let matches = searchResults(for: target)
+        query = text
+        navigation.submit(target)
+        let complete = !awaitingResults(for: target)
+        if let index = navigation.resolve(target, count: matches.count, complete: complete) {
+            open(matches[index], search: text)
+        }
+    }
+
+    func searchResults(for target: QuickFindRequest) -> [NoteLink.Destination] {
+        if target.explicit {
+            return response?.request == target ? response?.matches ?? [] : []
+        }
+        return model.library.destinations("", recent: model.recents, within: within, archived: archived)
+    }
+
+    func awaitingResults(for target: QuickFindRequest) -> Bool {
+        target.explicit && (response?.request != target || response?.complete != true)
+    }
+
+    func search(_ target: QuickFindRequest) async {
+        guard target.explicit else { response = nil; return }
+        let library = model.library
+        do {
+            try await Task.sleep(for: .milliseconds(90))
+            let first = try await ReaderWork.run { try target.indexed(in: library) }
+            guard publish(first), !first.complete else { return }
+            let full = try await ReaderWork.run { try first.includingBodies(in: library) }
+            _ = publish(full)
+        } catch {
+            // A new query, revision or scope cancels this immutable snapshot.
+        }
+    }
+
+    /// Return can arrive while a search is running. Honor only the exact
+    /// request that was submitted and only while Quick Find remains open.
+    func publish(_ result: QuickFindResults) -> Bool {
+        guard !Task.isCancelled, result.request == request(query), model.presented == .search else { return false }
+        response = result
+        let index = navigation.resolve(result.request, count: result.matches.count, complete: result.complete)
+        guard let index else { return true }
+        open(result.matches[index], search: result.request.text)
+        return false
     }
 }

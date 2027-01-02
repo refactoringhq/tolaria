@@ -99,7 +99,7 @@ private extension NoteMove {
 
 extension Workspace {
     func rememberVisit(_ path: String, query: String, linked: Bool = false) {
-        recents.remember(query: query, path: path)
+        if library[path]?.archived != true { recents.remember(query: query, path: path) }
         history.visit(Location(scope: scope, path: path, archived: showArchived), linked: linked)
     }
 }

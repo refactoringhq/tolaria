@@ -214,6 +214,15 @@ extension NoteTextView {
             return false
         }
 
+        private func listTab(backwards: Bool) -> Bool {
+            guard !updating, !tools.hasSuggestions, !owner.currentMode(), let input = editableBody,
+                  let selection = MarkdownSelection(input.selectedRange, in: input.text),
+                  let edit = selection.listTab(backwards: backwards, tokens: style.tokens) else { return false }
+            typing.cancel()
+            apply(edit)
+            return true
+        }
+
         private func refresh(_ view: MarkdownTextInput, edit: NSRange? = nil) {
             guard view.markedTextRange == nil else { return }
             style.rebuild(view, source: owner.sourceMode, edit: edit)
@@ -301,6 +310,7 @@ extension NoteTextView.Coordinator {
         view.onWindow = nil
         view.onCompositionEnd = nil
         view.onShortcut = nil
+        view.onListTab = nil
         view.onTask = nil
         view.inputAccessoryView = nil
         if let traits { view.unregisterForTraitChanges(traits) }
@@ -326,6 +336,7 @@ extension NoteTextView.Coordinator {
             self.textViewDidChange(view)
         }
         view.onShortcut = { [weak self] in self?.command($0) }
+        view.onListTab = { [weak self] in self?.listTab(backwards: $0) == true }
         tools.onCommand = { [weak self] in self?.command($0) }
         tools.onBlock = { [weak self] choice, context in self?.insertBlock(choice, at: context) }
         tools.onFilterDismiss = { [weak self] in self?.owner.focused = false }

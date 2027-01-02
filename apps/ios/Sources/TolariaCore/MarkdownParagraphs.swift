@@ -49,32 +49,41 @@ extension MarkdownAction {
         let position = max(0, selection.location - start + delta)
         let caret = NSRange(location: min(position, result.utf16.count), length: 0)
         let span = NSRange(location: 0, length: result.utf16.count)
-        if let last = lines.last, movesChildren(of: last) {
-            let tail = descendants(of: last, in: source, from: next)
+        if let parent = movingParent(in: lines) {
+            let tail = descendants(of: parent, in: source, from: next)
             result += source.substring(with: NSRange(location: end, length: next - end)) + tail.text
             range.length = tail.end - start
         }
         return MarkdownEdit(range, result, selecting: selection.length == 0 ? caret : span)
     }
 
-    private func movesChildren(of line: FormatLine) -> Bool {
-        guard line.isList else { return false }
-        return self == .indent || (self == .outdent && line.depth > 0)
+    /// The selection can end inside a subtree. Carry every remaining descendant
+    /// of its shallowest moving parent, stopping at an unrelated paragraph.
+    private func movingParent(in lines: [FormatLine]) -> FormatLine? {
+        guard changesIndentation else { return nil }
+        let moving = lines.reversed().prefix { $0.isList && (self == .indent || $0.depth > 0) }
+        return moving.min { $0.depth < $1.depth }
     }
 
     /// Moving a rich list item carries its subtree, including continuation
     /// lines. Keep the caret and selection anchored to the original rows.
     private func descendants(of parent: FormatLine, in source: NSString, from start: Int) -> (text: String, end: Int) {
         var offset = start
+        var end = start
         var result = ""
         while offset < source.length {
             let range = source.lineRange(for: NSRange(location: offset, length: 0))
             let row = FormatLine(source.substring(with: range)[...])
-            guard !row.blank, row.depth > parent.depth else { break }
-            result += indentation(row)
             offset = NSMaxRange(range)
+            if row.blank { continue }
+            // Cross a blank gap only for another nested item. Leave unrelated
+            // paragraphs and trailing separators outside the replacement.
+            guard row.depth > parent.depth, range.location == end || row.isList else { break }
+            result += source.substring(with: NSRange(location: end, length: range.location - end))
+            result += indentation(row)
+            end = offset
         }
-        return (result, offset)
+        return (result, end)
     }
 
     private func formattedLines(_ lines: [FormatLine], sourceMode: Bool) -> String {
@@ -190,7 +199,11 @@ private struct FormatLine {
     var depth: Int { spaces.replacingOccurrences(of: "\t", with: "  ").count }
     var blank: Bool { text.isEmpty || text.first?.isNewline == true }
     var payload: Substring { text.dropFirst(marker.count) }
-    var isList: Bool { MarkdownAction.lists.contains(where: matches) }
+    var isList: Bool {
+        if !marker.isEmpty { return MarkdownAction.lists.contains(where: matches) }
+        // Recognize a tab separator without rewriting it or changing other formatting commands.
+        return text.range(of: #"^(?:[-+*]|[0-9]{1,9}[.)])\t"#, options: .regularExpression) != nil
+    }
 
     var separator: String {
         raw.endIndex < raw.base.endIndex ? String(raw.base[raw.endIndex]) : ""

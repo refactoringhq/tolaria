@@ -28,6 +28,8 @@ All comparisons below use isolated fixtures on the same iOS 27.0 simulator pair.
 | v27–28 | v27 built and passed 1,405 core tests including a 100-file batch after a draft edit. The v28 trim helper extraction passed a focused Linux test. | v27 received no separate UI rerun. |
 | v29 | 1,610 of 1,611 package tests passed. | The Unicode test fixture did not preserve distinct path bytes on macOS. Xcode rejected counting an element as a query. The follow-up constructs raw tree bytes and uses a matching query. No UI run on this snapshot. |
 | v30 | Xcode build and all 1,612 package tests passed. The Settings dismissal regression, CSV background discard and landscape checks passed. The grid capture shows recalculation from 42/84 to 43/86. | Reset was obscured by the keyboard. The CSV test assertion failed, Pulse navigation was unresolved and comparison setup stalled. These interactions still need follow-up. |
+| v31–32 | The combined v33 Mac build includes both increments. Focused Linux probes passed for 16 reversible list edits and 64 search, preview and header checks, including a 5,000-note query. | Reset now precedes the field, Workspace appears earlier in iPad Settings and the CSV and Pulse tests use a narrower path. Check these flows separately in a running app. |
+| v33 | A separate unsigned Xcode 27.1 build-for-testing passed on the Mac. All 1,656 package tests passed, including 1,463 core, 95 Git and 98 workspace file tests. | The build compiled UI tests. It provides no evidence of a tap, transition or keyboard action. Folder and link changes are under further review. |
 
 The focused Linux editor harness exercised 106 tests and 92 Markdown round trips. It includes a caret inside inline code, a linked image, a URL with nested parentheses, a selected note alias and cancellation of source insertion. The shared writer probe uses a stand-in for file coordination on Linux. Only Apple tests exercise NSFileCoordinator.
 
@@ -39,6 +41,13 @@ Recheck the following on the disposable Apple targets before accepting the chang
 - Use well-formed and incomplete YAML fixtures. Avoid exposing the header in previews, search or All Blocks. Run `NoteExportTests` with an externally replaced file and `CopyMarkdownFlowTests` on a disposable device. The latter uses a device-local, expiring clipboard item.
 - Try both swipe directions and a long press on a different row with unsaved edits open. Verify active text, selection, Undo and draft state. Use at least two favorites to exercise manual, filtered and alphabetical order.
 - Run the hardware-keyboard Tide fixture for typography and Find, plus the inspector shortcuts. Check divider reversal and snap distances on a wide iPad and in a narrow split. Record skips and exact simulator versions.
+
+### Quick Find, selection and editing fixtures
+
+- Add two notes with headings Search active and Search archived. Insert 400 characters of body text and a final line containing JuniperQuartz in each. Set `_archived: true` only in Search archived. Search both scopes and press Return. Add ZephyrLookup and ZephyrLookup companion to try immediate Down and Return. The results must match the new scope and query.
+- Star and unstar a note whose opening and closing `---` lines have trailing blanks. Check for a single header, no leaked YAML in Quick Find and preserved line endings. Repeat with empty padded headers, CR followed by a new blank body line and a body beginning with a thematic break. Unclosed headers must not become searchable.
+- In a mixed Inbox, use Select All, Clear, Star and Undo. Repeat with filtered results, an unrelated visible editor and a modified draft. Existing favorites must keep their positions.
+- Edit a nested group in a saved view. Compare the count and first three results with the full sorted list. Change a type's label and template, then cancel. For Tab and Shift-Tab, test multi-row tasks with blank separators, header-to-cell focus and leaving a table at either end.
 
 ### Disposable file and comparison fixtures
 

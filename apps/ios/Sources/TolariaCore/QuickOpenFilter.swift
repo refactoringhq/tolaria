@@ -1,5 +1,9 @@
 import Foundation
 
+enum QuickOpenScope: Hashable {
+    case all, collection, archive
+}
+
 enum QuickOpenFilter: Hashable {
     case type(String)
     case folder(String)
@@ -23,11 +27,11 @@ struct QuickOpenOptions {
     private(set) var choices: [QuickOpenFilter]
     private(set) var paths: Set<String> = []
 
-    init(notes: [Note], filters: [QuickOpenFilter], collectPaths: Bool = true) {
+    init(notes: [Note], filters: [QuickOpenFilter], collectPaths: Bool = true, archived: Bool = false) {
         choices = filters
         var seen = Set(filters)
         var favorite = false
-        for note in notes where !note.archived && filters.allSatisfy({ $0.matches(note) }) {
+        for note in notes where note.archived == archived && filters.allSatisfy({ $0.matches(note) }) {
             if collectPaths { paths.insert(note.path) }
             guard note.type != "Type" else { continue }
             favorite = favorite || note.favorite

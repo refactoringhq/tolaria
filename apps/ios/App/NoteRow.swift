@@ -18,6 +18,7 @@ struct NoteRow: View {
     let tablet: Bool
     var display: [String] = []
     var highlight: ((String) -> AttributedString)?
+    var searchExcerpt: String?
     var draft: EditorSession?
     var preferences = ListAppearancePreferences()
     @Environment(\.tabletListVisible) private var listVisible
@@ -35,16 +36,17 @@ struct NoteRow: View {
         let request = style.showsImages && note.canPreviewBody
             ? NoteThumbnail.Request(note: note, vault: model.active, revision: model.assetRevision) : nil
         let label = rowText
+        let snippet = searchExcerpt ?? label.snippet
         return HStack(alignment: .top, spacing: tablet ? 9 : 10) {
             NoteIcon(value: note.noteIcon, fallbackType: note.type)
                 .frame(width: iconWidth, height: iconWidth)
             VStack(alignment: .leading, spacing: tablet ? 4 : 3) {
                 heading(label.title)
                 HStack(alignment: .top, spacing: 10) {
-                    if !label.snippet.isEmpty || draft?.createdUntitled == true {
+                    if !snippet.isEmpty || draft?.createdUntitled == true {
                         // Reserve the first preview line at the user's current text size.
-                        content(label.snippet.isEmpty ? " " : label.snippet)
-                            .accessibilityHidden(label.snippet.isEmpty)
+                        content(snippet.isEmpty ? " " : snippet)
+                            .accessibilityHidden(snippet.isEmpty)
                             .modifier(LibraryText(.preview, tablet: tablet))
                             .foregroundStyle(.libraryDetail)
                             .lineSpacing(1)

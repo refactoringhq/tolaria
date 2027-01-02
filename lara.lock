@@ -1549,6 +1549,7 @@ files:
     mobile.native.browseFolder: 0d0a9cfd8f8c6876dd0a4b27d18c388c
     mobile.native.browseView: 05301e643fa15e4cae6ac1c9c39af064
     mobile.native.noTemplates: ce90b73c21e65acb148023359ea03f03
+    mobile.native.selectAll: 4c41e0bd957698b58100a5c687d757d9
     mobile.native.selectNote: e0626222614bdee31951d84c64e5e9ff
     mobile.native.noteWidth: 58d1bbc0b62ec448e1d09e6b38305e76
     mobile.native.inherit: 7a1920d61156abc05a60135aefe8bc67

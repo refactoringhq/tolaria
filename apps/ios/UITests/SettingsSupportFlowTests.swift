@@ -32,13 +32,17 @@ final class SettingsSupportFlowTests: XCTestCase {
 
     func testFileExclusionsAndResetRemainDraftsUntilSave() {
         open("settings.vaultContent")
+        XCTAssertTrue(app.navigationBars["Vault content"].firstMatch.waitForExistence(timeout: 5))
         let field = item("primaryList.exclusions")
         XCTAssertTrue(field.waitForExistence(timeout: 4))
         let original = field.value as? String
         field.tap()
         field.typeText("Trip/, Copies")
         XCTAssertTrue(item("primaryList.save").isEnabled)
-        open("primaryList.resetFiles")
+        let reset = item("primaryList.resetFiles")
+        XCTAssertTrue(reset.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reset.tap()
+        XCTAssertTrue(reset.wait(for: \.isEnabled, toEqual: false, timeout: 5))
         app.navigationBars.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         open("settings.vaultContent")

@@ -92,13 +92,15 @@ struct Library {
     }
 
     func ranked(_ query: QuickOpenQuery, files: [SearchMatch] = [],
-                within paths: Set<String>? = nil) -> ArraySlice<SearchMatch> {
-        var matches = searchIndex.compactMap { entry -> SearchMatch? in
-            guard !entry.note.archived, paths?.contains(entry.note.path) != false else { return nil }
-            return entry.search.match(query)
+                within paths: Set<String>? = nil, archived: Bool = false) -> ArraySlice<SearchMatch> {
+        guard var matches = QuickFindRanking(files: files) else { return [] }
+        for entry in searchIndex {
+            guard !Task.isCancelled else { return [] }
+            guard entry.note.archived == archived, paths?.contains(entry.note.path) != false,
+                  let match = entry.search.match(query) else { continue }
+            matches.insert(match)
         }
-        matches.append(contentsOf: files)
-        return matches.sorted(by: SearchMatch.precedes).prefix(16)
+        return matches.top
     }
 
     private func neighborhood(of note: Note?) -> [Note] {

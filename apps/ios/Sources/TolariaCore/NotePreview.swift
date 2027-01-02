@@ -126,17 +126,32 @@ struct NoteRowPreview {
     let snippet: String
 
     init(note: Note, draft: String? = nil, placeholder: String? = nil) {
-        guard let draft, note.canPreviewBody else {
+        guard let draft, note.canPreviewBody,
+              let excerpt = draft.prefix(1_024).visibleNoteBody(for: note) else {
             title = note.title
             snippet = note.snippet
             return
         }
         // Only the visible editor row follows input. Never scan a whole document for
         // links or parse its frontmatter on every keystroke.
-        let excerpt = draft.prefix(1_024)
         let preview = NotePreview.Excerpt(excerpt)
         let heading = preview.lines.first.flatMap(NotePreview.title)
         title = heading ?? note.field("title") ?? placeholder ?? note.title
         snippet = preview.summary ?? (excerpt.endIndex == draft.endIndex ? "" : note.snippet)
+    }
+}
+
+private extension Substring {
+    /// A live draft may introduce a new header. Parse only the bounded
+    /// excerpt and preserve its original indices for preview truncation.
+    func visibleNoteBody(for note: Note) -> Substring? {
+        guard hasPrefix("---") || hasPrefix("\u{FEFF}---") else { return self }
+        if note.hasFrontmatter {
+            // The editor already removed this header. Preserve thematic breaks
+            // in the body, but reject an accidentally supplied raw snapshot.
+            return utf8.elementsEqual(note.source.prefix(1_024).utf8) ? nil : self
+        }
+        let document = MarkdownDocument(String(self))
+        return document.unclosed ? nil : suffix(document.body.count)
     }
 }

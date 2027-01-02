@@ -29,6 +29,7 @@ struct TypeEditor: View {
                 appearance
                 defaults
                 schema
+                if !draft.normalized.isEmpty { TypePreviewSection(draft: draft) }
                 if let failure = model.failed { Text(tr(failure)).foregroundStyle(.red) }
             }
             .navigationTitle(title)

@@ -10,7 +10,11 @@ final class GitPulseFlowTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        app.showSidebarSync().tap()
+        app.showVaultSidebar()
+        app.buttons["sidebar.settings"].firstMatch.tap()
+        let sync = app.buttons["settings.sync"].firstMatch
+        XCTAssertTrue(sync.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        sync.tap()
         let pulse = app.buttons["git.pulse"].firstMatch
         for _ in 0..<3 where !pulse.isHittable { app.swipeUp() }
         XCTAssertTrue(pulse.wait(for: \.isHittable, toEqual: true, timeout: 5))

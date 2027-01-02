@@ -4,6 +4,7 @@ struct RuleGroupEditor: View {
     @Binding var group: RuleGroup
     let fields: [String]
     let level: Int
+    let matches: SavedViewMatches
 
     var body: some View {
         Form {
@@ -32,6 +33,7 @@ struct RuleGroupEditor: View {
                     .accessibilityIdentifier("view.addGroup")
                 }
             }
+            FilterPreviewSection(matches: matches)
         }
         .navigationTitle(tr("viewDialog.filtersLabel"))
         .scrollDismissesKeyboard(.interactively)
@@ -45,7 +47,8 @@ struct RuleGroupEditor: View {
                     .id("\(level)-\(index)-rule")
             case .group(let nested):
                 NavigationLink {
-                    RuleGroupEditor(group: groupBinding(index, nested), fields: fields, level: level + 1)
+                    RuleGroupEditor(group: groupBinding(index, nested), fields: fields, level: level + 1,
+                                    matches: matches)
                 } label: {
                     LabeledContent(tr(nested.any ? "viewDialog.filter.matchAny" : "viewDialog.filter.matchAll")) {
                         Text(nested.children.count, format: .number)

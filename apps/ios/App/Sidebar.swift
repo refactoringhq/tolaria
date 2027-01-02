@@ -71,15 +71,18 @@ struct Sidebar: View {
             }
             .listRowInsets(rowInsets)
             .listRowBackground(inSplitView ? Color.clear : nil)
+            .listRowSeparator(inSplitView ? .hidden : .automatic)
             SavedViewSection(expanded: $viewsExpanded, editing: $editingView, split: inSplitView) {
                 priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
             .listRowInsets(rowInsets)
             .listRowBackground(inSplitView ? Color.clear : nil)
+            .listRowSeparator(inSplitView ? .hidden : .automatic)
             TypeSectionList(editing: $editingType, split: inSplitView) { managingTypes = true }
                 .listRowInsets(rowInsets)
                 .listRowBackground(inSplitView ? Color.clear : nil)
+                .listRowSeparator(inSplitView ? .hidden : .automatic)
             Section {
                 if folders {
                     ForEach(model.folders, id: \.self) { folder in
@@ -98,6 +101,7 @@ struct Sidebar: View {
             }
             .listRowInsets(rowInsets)
             .listRowBackground(inSplitView ? Color.clear : nil)
+            .listRowSeparator(inSplitView ? .hidden : .automatic)
         }
         .onChange(of: model.fileAction?.id) { trackFolderCreation() }
         .listStyle(.sidebar)

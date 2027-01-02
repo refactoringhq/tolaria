@@ -3,20 +3,19 @@ import SwiftUI
 struct QuickOpenHeader: View {
     let scopeTitle: String?
     let choices: [QuickOpenFilter]
-    @Binding var local: Bool
+    @Binding var scope: QuickOpenScope
     @Binding var filters: [QuickOpenFilter]
 
     var body: some View {
         VStack(spacing: 4) {
-            if let scopeTitle {
-                Picker(tr("noteList.searchAction"), selection: $local) {
-                    Text(scopeTitle).tag(true)
-                    Text(tr("sidebar.nav.allNotes")).tag(false)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("search.scope")
-                .padding(.horizontal, 14)
+            Picker(tr("noteList.searchAction"), selection: $scope) {
+                Text(tr("sidebar.nav.allNotes")).tag(QuickOpenScope.all)
+                if let scopeTitle { Text(scopeTitle).tag(QuickOpenScope.collection) }
+                Text(tr("sidebar.nav.archive")).tag(QuickOpenScope.archive)
             }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("search.scope")
+            .padding(.horizontal, 14)
             if !choices.isEmpty {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 8) {

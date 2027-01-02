@@ -31,6 +31,7 @@ final class MarkdownTextInput: UITextView {
     var onCompositionEnd: (() -> Void)?
     var onWindow: (() -> Void)?
     var onShortcut: ((MarkdownTool) -> Void)?
+    var onListTab: ((Bool) -> Bool)?
     var onTask: ((MarkdownTaskMarker) -> Void)?
     var taskBaselineAdjustment: CGFloat = 0
     var taskMarkers: [MarkdownTaskMarker] = [] {
@@ -149,6 +150,19 @@ final class MarkdownTextInput: UITextView {
     // A visible picker can change its commands without changing first responder.
     func setNeedsUpdateOfKeyCommands() {
         if isFirstResponder { UIMenuSystem.main.setNeedsRebuild() }
+    }
+
+    // A global Tab key command would also take focus navigation away from the system.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.count == 1, let key = presses.first?.key, key.keyCode == .keyboardTab,
+           acceptsListTab(key.modifierFlags.subtracting(.alphaShift)) { return }
+        super.pressesBegan(presses, with: event)
+    }
+
+    private func acceptsListTab(_ flags: UIKeyModifierFlags) -> Bool {
+        guard flags.isEmpty || flags == .shift, isFirstResponder, isEditable, markedTextRange == nil,
+              !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return false }
+        return onListTab?(flags == .shift) == true
     }
 
     override var keyCommands: [UIKeyCommand]? {

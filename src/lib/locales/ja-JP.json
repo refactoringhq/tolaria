@@ -1547,6 +1547,7 @@
   "mobile.native.browseFolder": "新規フォルダ",
   "mobile.native.browseView": "新しいビュー",
   "mobile.native.noTemplates": "ここで使用するには、テンプレートをタイプに追加してください。",
+  "mobile.native.selectAll": "すべて選択",
   "mobile.native.selectNote": "選択",
   "mobile.native.noteWidth": "ノートの幅",
   "mobile.native.inherit": "デフォルト",

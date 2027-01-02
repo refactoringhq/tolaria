@@ -206,6 +206,7 @@ struct SelectionBar: View {
     @Environment(Workspace.self) private var model
     let hasSelection: Bool
     let restoring: Bool
+    let star: SelectionFavoriteButton
     let apply: (VaultBulkAction) -> Void
     let confirmation: NoteDeletionDialog
     let delete: () -> Void
@@ -216,6 +217,8 @@ struct SelectionBar: View {
                 control(.organize, title: "noteList.bulk.organize") { apply(.organize) }
                 Divider().frame(height: 22)
             }
+            star
+            Divider().frame(height: 22)
             if restoring {
                 control(.restore, title: "noteList.bulk.unarchive") { apply(.restore) }
             } else {
