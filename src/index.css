@@ -694,9 +694,13 @@ html[data-always-show-scrollbars] [data-slot="scroll-area-scrollbar"] {
   margin: 0.4em 0;
   padding-inline-start: 1.5em;
 }
+/* Tailwind's preflight removes list markers, so restore them for AI replies. */
+.ai-markdown ul { list-style-type: disc; }
+.ai-markdown ol { list-style-type: decimal; }
 .ai-markdown li { margin: 0.15em 0; }
 .ai-markdown li > ul,
 .ai-markdown li > ol { margin: 0.1em 0; }
+.ai-markdown li > ul { list-style-type: circle; }
 
 .ai-markdown code {
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
