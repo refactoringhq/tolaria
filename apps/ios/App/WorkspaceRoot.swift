@@ -230,7 +230,7 @@ struct Panel: View {
 
     private var detents: Set<PresentationDetent> {
         if page == .settings, UIDevice.current.userInterfaceIdiom == .phone {
-            return [.fraction(0.94), .large]
+            return [.fraction(0.96), .large]
         }
         guard page == .sync, !model.gitVault, model.review == nil,
               !model.syncRecord.presentation.needsAttention else { return [.large] }
@@ -379,7 +379,9 @@ extension Workspace {
     @ViewBuilder var errorButtons: some View {
         let write = failedWrite
         Button(tr("common.done"), role: .cancel) { self.dismissFailure(write) }
-        if let retry = failedRead {
+        if let retry = failedComparison {
+            Button(tr("pulse.retry")) { self.compare(with: retry.target, request: retry.request) }
+        } else if let retry = failedRead {
             Button(tr("pulse.retry")) { self.retryRead(retry) }
         } else if let write, !write.stale {
             Button(tr("pulse.retry")) { self.retryWrite(write) }

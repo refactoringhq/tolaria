@@ -16,31 +16,6 @@ struct AssetReader: View {
     }
 }
 
-private struct AssetSnapshot: Sendable {
-    let vaultID: String
-    let file: PreparedFile
-    var image: CGImage?
-    var text: String?
-    var sheet = false
-    var draft: DraftBuffer?
-
-    init(asset: AssetReference, vault: Vault) throws {
-        vaultID = vault.id
-        file = try PreparedFile(asset: asset, root: vault.root)
-        try Task.checkCancellation()
-        if asset.kind == .image {
-            image = AssetImage.thumbnail(file, maxDimension: 4096)
-        } else if asset.kind == .text {
-            let bytes = try file.textBytes()
-            guard !bytes.contains(0), let raw = String(data: bytes, encoding: .utf8) else { return }
-            draft = asset.draft(data: bytes)
-            let note = Note(path: asset.path, source: raw, modified: .distantPast)
-            sheet = note.displaysAsSheet
-            text = sheet ? note.body : raw
-        }
-    }
-}
-
 struct AssetDetail: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -51,6 +26,7 @@ struct AssetDetail: View {
     @State private var failure = false
     @State private var revision = 0
     @State private var editing = false
+    @State private var cell = CSVAddress.first
     @State private var commands = false
     @State private var deleting = false
     @State private var removalFailed = false
@@ -84,7 +60,7 @@ struct AssetDetail: View {
         }
         .sheet(isPresented: $editing, onDismiss: refreshPreview) {
             if let content, let draft = content.draft {
-                AssetTextEditor(draft: draft, vaultID: content.vaultID)
+                AssetTextEditor(draft: draft, vaultID: content.vaultID, csv: content.csv, cell: cell)
             }
         }
         .task(id: ReadRequest(vault: model.active?.id, path: asset.path, revision: revision)) {
@@ -99,7 +75,9 @@ struct AssetDetail: View {
     }
 
     @ViewBuilder private func preview(_ snapshot: AssetSnapshot) -> some View {
-        if let text = snapshot.text {
+        if let csv = snapshot.csv {
+            CSVGrid(grid: csv, selected: $cell, pending: .constant(false), edit: { editing = true })
+        } else if let text = snapshot.text {
             VStack(spacing: 0) {
                 if snapshot.sheet { SheetExplanation() }
                 LiteralText(text: text)
@@ -224,6 +202,7 @@ struct AssetDetail: View {
         do {
             let snapshot = try await ReaderWork.run { [asset] in try AssetSnapshot(asset: asset, vault: vault) }
             guard model.active?.id == vault.id else { return }
+            if snapshot.csv?.raw(cell) == nil { cell = .first }
             content = snapshot
         } catch is CancellationError {
             return
@@ -239,6 +218,9 @@ private struct AssetTextEditor: View {
     @State private var writer: LiteralFileWriter
     let vaultID: String
     @State private var text: String
+    @State private var csv: CSVDocument?
+    @State private var cell: CSVAddress
+    @State private var pending = false
     @State private var discarding = false
     @State private var search = LiteralSearch()
     @State private var commands = false
@@ -247,7 +229,9 @@ private struct AssetTextEditor: View {
     private var name: String { (writer.path as NSString).lastPathComponent }
     private var dirty: Bool { !text.utf8.elementsEqual(writer.savedText.utf8) }
 
-    init(draft: DraftBuffer, vaultID: String) {
+    init(draft: DraftBuffer, vaultID: String, csv: CSVDocument?, cell: CSVAddress) {
+        _csv = State(initialValue: csv)
+        _cell = State(initialValue: cell)
         let writer = LiteralFileWriter(draft)
         self.vaultID = vaultID
         _writer = State(initialValue: writer)
@@ -258,9 +242,16 @@ private struct AssetTextEditor: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if failure { Text(tr("mobile.vaults.saveFailed")).foregroundStyle(.red).padding() }
-                LiteralInput(text: $text, search: search)
-                    .padding(.horizontal, 12)
-                    .accessibilityIdentifier("file.editor")
+                if let csv {
+                    CSVGrid(grid: csv, selected: $cell, pending: $pending, update: {
+                        self.csv = $0
+                        text = $0.source
+                    })
+                } else {
+                    LiteralInput(text: $text, search: search)
+                        .padding(.horizontal, 12)
+                        .accessibilityIdentifier("file.editor")
+                }
             }
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
@@ -272,13 +263,13 @@ private struct AssetTextEditor: View {
             }
         }
         .modifier(FilePalette(presented: $commands, commands: textCommands))
-        .interactiveDismissDisabled(dirty || model.busy)
+        .interactiveDismissDisabled(dirty || pending || model.busy)
         .onAppear { model.saveAsset = { save(dismissing: false) } }
         .onDisappear { model.saveAsset = nil }
     }
 
     private var canSave: Bool {
-        dirty && !model.busy && !model.syncing && vaultID == model.active?.id
+        dirty && !pending && !model.busy && !model.syncing && vaultID == model.active?.id
     }
 
     private var textCommands: [PaletteCommand] {
@@ -288,26 +279,24 @@ private struct AssetTextEditor: View {
                 search.find(replace: true)
             }
         ]
+        if csv != nil { result = [] }
         if canSave { result.append(PaletteCommand("common.save", "checkmark", "menu.file", handler: save)) }
         return result
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                Button(tr("command.note.findInNote"), phosphor: "magnifying-glass") { search.find(replace: false) }
-                    .keyboardShortcut("f")
-                Button(tr("command.note.replaceInNote"), phosphor: "arrows-clockwise") {
-                    search.find(replace: true)
-                }
-                .keyboardShortcut("f", modifiers: [.command, .option])
-                .accessibilityIdentifier("file.replace")
-            } label: { Label(tr("editor.toolbar.moreActions"), phosphor: "dots-three") }
-            .accessibilityIdentifier("file.edit.actions")
+            if csv == nil {
+                searchMenu
+            } else {
+                Button(tr("editor.toolbar.rawOpen"), phosphor: "code") { csv = nil }
+                    .disabled(pending || model.busy)
+                    .accessibilityIdentifier("file.csv.raw")
+            }
         }
         ToolbarItem(placement: .cancellationAction) {
             Button(tr("common.cancel")) {
-                if dirty { discarding = true } else { dismiss() }
+                if dirty || pending { discarding = true } else { dismiss() }
             }
             .disabled(model.busy)
         }
@@ -319,10 +308,28 @@ private struct AssetTextEditor: View {
         }
     }
 
+    private var searchMenu: some View {
+        Menu {
+            Button(tr("command.note.findInNote"), phosphor: "magnifying-glass") { search.find(replace: false) }
+                .keyboardShortcut("f")
+            Button(tr("command.note.replaceInNote"), phosphor: "arrows-clockwise") {
+                search.find(replace: true)
+            }
+            .keyboardShortcut("f", modifiers: [.command, .option])
+            .accessibilityIdentifier("file.replace")
+        } label: { Label(tr("editor.toolbar.moreActions"), phosphor: "dots-three") }
+        .accessibilityIdentifier("file.edit.actions")
+    }
+
+    private func didSave() {
+        if csv != nil { model.state.telemetry.capture(.csvEdited) }
+        failure = false
+    }
+
     private func save() { save(dismissing: true) }
 
     private func save(dismissing: Bool) {
-        guard model.active?.id == vaultID, !model.syncing else { return }
+        guard !pending, model.active?.id == vaultID, !model.syncing else { return }
         let input = search.input
         if input?.markedTextRange != nil { input?.unmarkText() }
         guard input?.markedTextRange == nil else { failure = true; return }
@@ -339,9 +346,9 @@ private struct AssetTextEditor: View {
                         .literal(path: write.path, before: write.expected, after: write.content)
                     }
                 }
-                failure = false
+                didSave()
                 // A background write must preserve focus. Keep any edits made during a write.
-                if dismissing, !dirty, input?.markedTextRange == nil,
+                if dismissing, !dirty, !pending, input?.markedTextRange == nil,
                    (input?.text ?? text).utf8.elementsEqual(submitted.utf8) { dismiss() }
             } catch {
                 failure = true

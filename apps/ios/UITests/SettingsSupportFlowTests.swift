@@ -30,6 +30,23 @@ final class SettingsSupportFlowTests: XCTestCase {
         capture("Vault content")
     }
 
+    func testFileExclusionsAndResetRemainDraftsUntilSave() {
+        open("settings.vaultContent")
+        let field = item("primaryList.exclusions")
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let original = field.value as? String
+        field.tap()
+        field.typeText("Trip/, Copies")
+        XCTAssertTrue(item("primaryList.save").isEnabled)
+        open("primaryList.resetFiles")
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        open("settings.vaultContent")
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, original)
+        capture("File visibility")
+    }
+
     func testWritingWorkflowOpensTheScratchEditor() {
         open("settings.writingWorkflow")
         XCTAssertTrue(app.switches["settings.organizeExplicitly"].firstMatch.waitForExistence(timeout: 5))

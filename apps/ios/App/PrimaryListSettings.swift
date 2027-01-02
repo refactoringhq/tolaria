@@ -1,26 +1,35 @@
 import SwiftUI
 
 struct PrimaryListSettings: View {
+    let scope: CollectionScope
+
+    var body: some View {
+        NavigationStack { PrimaryListDestination(scope: scope) }
+    }
+}
+
+/// Settings already has a navigation stack. A sheet anchored to a lazy Form section
+/// can disappear as the presenting row leaves the visible area.
+struct PrimaryListDestination: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
     let scope: CollectionScope
 
     var body: some View {
-        NavigationStack {
-            if let vault = model.active {
-                if model.vaultPreferencesUnavailable {
-                    Form { VaultPreferenceRecovery(vault: vault) }
-                        .navigationTitle(tr("mobile.native.listSettings"))
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(tr("common.cancel")) { dismiss() }
-                            }
+        if let vault = model.active {
+            if model.vaultPreferencesUnavailable {
+                Form { VaultPreferenceRecovery(vault: vault) }
+                    .navigationTitle(tr("mobile.native.listSettings"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(tr("common.cancel")) { dismiss() }
                         }
-                } else {
-                    PrimaryListForm(vault: vault, scope: scope, original: model.listPreferences)
-                        .id(vault.id)
-                }
+                    }
+            } else {
+                PrimaryListForm(vault: vault, scope: scope, original: model.listPreferences,
+                                exclusions: model.assetExclusions)
+                    .id(vault.id)
             }
         }
     }
@@ -29,18 +38,24 @@ struct PrimaryListSettings: View {
 private struct PrimaryListForm: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var exclusions: String
     @State private var draft: PrimaryListDraft
     @State private var original: VaultListPreferences
     @State private var available = [String]()
     let vault: Vault
 
-    init(vault: Vault, scope: CollectionScope, original: VaultListPreferences) {
+    init(vault: Vault, scope: CollectionScope, original: VaultListPreferences, exclusions: AssetExclusions) {
+        _exclusions = State(initialValue: exclusions.text)
         self.vault = vault
         _original = State(initialValue: original)
         _draft = State(initialValue: original.draft(for: scope))
     }
 
-    private var changed: Bool { draft != original.draft(for: draft.scope) }
+    private var listChanged: Bool { draft != original.draft(for: draft.scope) }
+    private var changed: Bool {
+        listChanged || (draft.scope == .all && AssetExclusions(exclusions) != model.assetExclusions)
+    }
+
     private var title: String {
         let key = draft.scope == .all ? "customizeAllColumns" : "customizeInboxColumns"
         return tr("noteList.properties." + key)
@@ -62,7 +77,10 @@ private struct PrimaryListForm: View {
                         .accessibilityIdentifier("primaryList.reset")
                 }
             }
-            if draft.scope == .all { visibility }
+            if draft.scope == .all {
+                visibility
+                FileExclusionSettings(text: $exclusions, files: $draft.files)
+            }
             if let failure = model.failed { Text(tr(failure)).foregroundStyle(.red) }
         }
         .navigationTitle(title)
@@ -94,12 +112,26 @@ private struct PrimaryListForm: View {
             Button(tr("common.cancel")) { dismiss() }.disabled(model.busy)
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button(tr("common.save")) {
-                model.saveListPreferences(draft, replacing: original, vault: vault) { dismiss() }
-            }
+            Button(tr("common.save"), action: save)
             .disabled(!changed || model.busy || model.syncing)
             .accessibilityIdentifier("primaryList.save")
         }
+    }
+
+    private func save() {
+        guard model.active == vault else { return }
+        let rules = AssetExclusions(exclusions)
+        let complete: @MainActor () -> Void = {
+            guard model.active == vault else { return }
+            if draft.scope == .all, rules != model.assetExclusions {
+                rules.save(in: vault.id)
+                model.assetExclusions = rules
+                model.state.telemetry.capture(.setting(.fileExclusions))
+            }
+            dismiss()
+        }
+        guard listChanged else { return complete() }
+        model.saveListPreferences(draft, replacing: original, vault: vault, completion: complete)
     }
 
     nonisolated private static func choices(_ notes: [Note], including selected: [String]) -> [String] {
@@ -115,6 +147,7 @@ private struct PrimaryListForm: View {
 extension Workspace {
     func loadListPreferences() {
         listPreferences = VaultListPreferences()
+        assetExclusions = active.map { AssetExclusions.load(from: $0.id) } ?? AssetExclusions()
         guard let active else { return }
         do {
             listPreferences = try VaultListStore(home: home, root: active.root).read()

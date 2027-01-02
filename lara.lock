@@ -1479,6 +1479,28 @@ files:
     mobile.native.workspace: 03a21915504df93cf5dba0636080f62e
     mobile.native.vaultContent: 63428fb1b7d9cf8c0bd8e3bb4ec5d5db
     mobile.native.activeVault: 7a2cab76aaff22d64f666596b7cb3f13
+    mobile.git.pulse: ec8374db32bacb4cd9760199ec42819e
+    mobile.git.pulseHelp: 091a9fe29b3158de2c8eae5dd3492ca0
+    mobile.git.pulseBoundary: 126188262f95730ee7e7b87a4b745ebe
+    mobile.git.pulseLimit: 6fb64162ceee65fa8658bdafa0aac65e
+    mobile.git.pulseAdded: f29ddbfb905eb2593fdcdfb243f9af85
+    mobile.git.pulseEmpty: 0ee24106ab5294b172759f39f3923a6e
+    mobile.git.pulseBefore: 9060587edeb01a63e3d3edc959678d1e
+    mobile.git.pulseAfter: 7bfcadb5535fe8aad5032762b7bfe159
+    mobile.native.csvValue: 70a1214c6fb43b99fb26c95e6fcd65d9
+    mobile.native.csvSet: 5d5b78699e57104f2fa03bbdf7b9197b
+    mobile.native.csvInvalid: e70677ef9790e79d262ea85034ccea37
+    mobile.native.csvRange: f01d580cc02dbfa002572a7619d14ada
+    mobile.native.csvRangeHint: b29de694998f4c79880314d8ad15d1b9
+    mobile.native.csvFormatHint: f17e2ea1384b9fde6c46e04310a9af98
+    mobile.native.excludeFiles: e1318a78c193756d8a3ae44ec796fa84
+    mobile.native.excludeFilesHelp: 739bd3c55747dc5c07ec4d600af83a63
+    mobile.native.resetFiles: 0454a603381d68b8c41ce76a8d4a2ef0
+    mobile.compare.choose: 73b404522a5ea164198774a8661eeb5d
+    mobile.compare.title: 0b1eda8391c064ab59ecfa12f1ee30e7
+    mobile.compare.none: 41f193cd0a32ba149ac8092323696a72
+    mobile.compare.reference: bd2d34261a0ff797ae32f9e05ee9b49c
+    mobile.compare.close: 822d89acc0f25e09b7a4dcecb3f2c7b5
     mobile.native.earlier: aa015f12f13825d65f5567adceb48e23
     mobile.native.earlierThisWeek: 3cfe1be018a57ea0de981d807e0cc1a8
     mobile.versions.partial: b5d82d86a6d6b0862454d8e4bbb2c682

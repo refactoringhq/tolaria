@@ -52,6 +52,7 @@ extension Workspace {
         var neighborhood = false
         var backward: Bool?
         var steps = 1
+        var comparison: NoteComparisonRequest?
 
         func retry(vault: Vault, path: String) -> ReadRetry {
             ReadRetry(vault: vault.id, path: path, query: query, backward: backward,
@@ -59,9 +60,9 @@ extension Workspace {
         }
     }
 
-    func read(_ note: Note, linked: Bool) async throws {
+    func read(_ note: Note, linked: Bool, comparing request: NoteComparisonRequest? = nil) async throws {
         rememberPosition()
-        try await read(note, route: Route(linked: linked))
+        try await read(note, route: Route(linked: linked, comparison: request))
     }
 
     private func read(_ note: Note, route: Route, returning position: NotePosition? = nil) async throws {
@@ -72,14 +73,7 @@ extension Workspace {
             withAnimation { pages = [.list, .editor] }
             return
         }
-        let source: String
-        do {
-            source = try await Self.load(note.path, from: disk, request: request)
-        } catch {
-            try request.check()
-            failedRead = active.map { route.retry(vault: $0, path: note.path) }
-            throw error
-        }
+        let source = try await loadSource(note, route: route, from: disk, request: request)
         try request.check()
         try await discardPristine()
         try request.check()
@@ -88,6 +82,35 @@ extension Workspace {
         let session = EditorSession(note: exact, disk: disk)
         session.restoreVisit(position)
         display(session)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private static var failComparison = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_COMPARISON_READ"] == "1"
+
+    private static func checkComparisonRead(_ route: Route) throws {
+        guard route.comparison != nil, failComparison else { return }
+        failComparison = false
+        throw CocoaError(.fileReadUnknown)
+    }
+    #endif
+
+    private func loadSource(
+        _ note: Note, route: Route, from disk: VaultDisk, request: NoteReadRequest
+    ) async throws -> String {
+        do {
+            #if DEBUG && targetEnvironment(simulator)
+            try Self.checkComparisonRead(route)
+            #endif
+            return try await Self.load(note.path, from: disk, request: request)
+        } catch {
+            try request.check()
+            if let comparison = route.comparison {
+                failedComparison = NoteComparisonRetry(target: note, request: comparison)
+            } else {
+                failedRead = active.map { route.retry(vault: $0, path: note.path) }
+            }
+            throw error
+        }
     }
 
     private static func load(_ path: String, from disk: VaultDisk, request: NoteReadRequest) async throws -> String {

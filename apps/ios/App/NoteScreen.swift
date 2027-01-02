@@ -22,6 +22,7 @@ struct NoteScreen: View {
     @State private var filename = NoteFilename("", occupied: [])
     @State private var renaming = false
     @State private var showingVersions = false
+    @State private var comparisonRequest: NoteComparisonRequest?
     @State private var attachments = DocumentPickerSession<AttachmentRequest>()
 
     var body: some View {
@@ -73,6 +74,7 @@ struct NoteScreen: View {
         .sheet(item: $editor.export) { NoteExportPreview(export: $0).workspaceSheet() }
         .overlay(alignment: .top) { MarkdownCopyNotice(editor: editor) }
         .nativeFileActions(editor.fileActions)
+        .modifier(NoteComparisonPanel(editor: editor, request: $comparisonRequest))
     }
 
     private var inspectorSwipe: some Gesture {
@@ -365,6 +367,7 @@ extension NoteScreen {
     private var navigation: some View {
         Menu(tr("command.group.navigation"), phosphor: "navigation-arrow") {
             NoteTravelCommands()
+            CompareNoteCommand(editor: editor, request: $comparisonRequest)
             if !editor.note.displaysAsSheet {
                 Button(tr("editor.toolbar.openTableOfContents"), phosphor: "list-dashes") {
                     tools.outline()

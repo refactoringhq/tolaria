@@ -12,6 +12,7 @@ struct TelemetryEvent: Sendable {
     static let noteCreated = Self("note_created")
     static let noteDeleted = Self("note_deleted")
     static let fileDeleted = Self("mobile_file_deleted")
+    static let csvEdited = Self("mobile_csv_edited")
     static let preferencesRecovered = Self("mobile_vault_preferences_recovered")
     static let vaultOpened = Self("vault_opened")
     static let vaultSwitched = Self("vault_switched")
@@ -23,9 +24,11 @@ struct TelemetryEvent: Sendable {
 
     enum Preview: String { case image, pdf }
     enum Swipe: String { case favorite, archive, organize, delete }
-    enum Tool: String { case find, replace, slash, filename, relationship, copyMarkdown, versions, restoreCopy }
+    enum Tool: String {
+        case find, replace, slash, filename, relationship, copyMarkdown, versions, restoreCopy, compareNotes
+    }
     enum Link: String { case external, wikilink }
-    enum Git: String { case commit, sync, autoSync, resolveConflicts }
+    enum Git: String { case commit, sync, autoSync, resolveConflicts, pulse }
     enum Folder: String { case sync, resolveConflicts }
     enum Stage: String { case picker, importFolder = "import", catalog, prepare }
     enum VaultKind: String { case local, git, folder }
@@ -34,7 +37,7 @@ struct TelemetryEvent: Sendable {
     enum Provider: String { case oauth, gitHubApp = "github-app" }
     enum Setting: String {
         case theme, uiScale, autoGit, autoRename, vaultSlug
-        case organizeExplicitly, advanceAfterFiling, exportFolder
+        case organizeExplicitly, advanceAfterFiling, exportFolder, fileExclusions
     }
     enum Recovery: String { case contentProcessTerminated, renderProcessGone, initialContentSyncFailed }
     enum Update: String { case idle, checking, downloading, ready, current, unavailable, failed, restarting }

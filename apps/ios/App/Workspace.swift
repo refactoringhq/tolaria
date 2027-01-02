@@ -1,20 +1,19 @@
 import SwiftUI
 import TolariaGit
 
-enum PhonePage: Hashable { case list, editor }
-
-enum Presentation: String, Identifiable {
-    case settings, vaults, search, commands, sync, create, newType, newView
-    var id: String { rawValue }
-}
-
 @Observable @MainActor
 final class Workspace {
     let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).standardizedFileURL
     var catalog = VaultLibrary(vaults: [], active: nil)
     private(set) var libraryRevision = UUID()
-    var library = Library(notes: []) { didSet { libraryRevision = UUID() } }
+    var library = Library(notes: []) {
+        didSet {
+            libraryRevision = UUID()
+            validateComparison()
+        }
+    }
     var listPreferences = VaultListPreferences()
+    var assetExclusions = AssetExclusions()
     @ObservationIgnored var tabletList: TabletListSelection?
     var tabletReveal: String?
     var iconPreviews = [URL: CGImage]()
@@ -50,14 +49,19 @@ final class Workspace {
         if newValue != nil || oldValue == .search { cancelNoteSelection() }
     }
     private(set) var readRequest: NoteReadRequest?
-    var editor: EditorSession?
+    var comparison: NoteComparison?
+    var editor: EditorSession? { didSet { if editor !== oldValue { comparison = nil } } }
     var replacingDraft: DraftReplacement?
     var failedRead: ReadRetry?
+    var failedComparison: NoteComparisonRetry?
     var failedWrite: ListWrite?
     var failed: String? {
         didSet {
             failedWrite = nil
-            if failed != "mobile.editor.readFailed" { failedRead = nil }
+            if failed != "mobile.editor.readFailed" {
+                failedRead = nil
+                failedComparison = nil
+            }
         }
     }
     var loading = true
@@ -277,6 +281,7 @@ extension Workspace {
         automaticNames.reset()
         pendingCommand = nil
         failedRead = nil
+        failedComparison = nil
         failedWrite = nil
         idle?.cancel()
         review = nil
@@ -345,13 +350,6 @@ extension Workspace {
         guard reveal else { return }
         presented = nil
         withAnimation { pages = [.list, .editor] }
-    }
-
-    func replace(_ note: Note) {
-        let definitionChanged = note.type == "Type" || library[note.path]?.type == "Type"
-        library = library.replacing(note)
-        if definitionChanged { updateDefinitions() }
-        updateStartupList()
     }
 
     // Only the stack writes through this binding. A pane shortcut or a

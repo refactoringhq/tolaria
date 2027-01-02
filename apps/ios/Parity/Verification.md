@@ -23,6 +23,11 @@ All comparisons below use isolated fixtures on the same iOS 27.0 simulator pair.
 | v22 | 1,373 core, 98 workspace and six focused UI tests passed. Restore as a copy created a separate Markdown file on each device. The originals matched their prior bytes. Ten matched screenshots covered Inbox, Browse, Settings, editor and Properties. | The iPad switcher overflowed, Quick Find wrapped, and the phone Browse and inspector rows needed tighter spacing. |
 | v23 | Xcode build and 1,575 package tests passed across core, workspace and Git. Nine of twelve simulator checks passed. Both devices passed two-page PDF controls, scrolling and cancelling export folder selection. The iPad exported-note search wrapped. Landscape sidebar and Properties checks passed. | The iPhone Share item was below the visible portion of the menu. Two iPad filing checks waited for an exact Inbox bar title even though the count was visible. |
 | v24 | All 1,581 package tests passed. | Xcode caught a missing return in the inspector filename button. No UI acceptance on this snapshot. |
+| v25 | Xcode build passed. 1,587 of 1,589 package tests passed. | Two Undo continuity regressions reproduced in isolated tests with overlapping flags and immediate Redo after a retry. |
+| v26 | All 1,591 package tests passed. Five of seven UI checks passed, covering phone PDF search, both iPad filing modes and the scratch editor on both devices. Six matched pairs covered Browse, Properties and Settings. | Vault content dismissed itself on both devices. Recordings show it opening and closing before a second tap. The filename test lacked its fixture. |
+| v27–28 | v27 built and passed 1,405 core tests including a 100-file batch after a draft edit. The v28 trim helper extraction passed a focused Linux test. | v27 received no separate UI rerun. |
+| v29 | 1,610 of 1,611 package tests passed. | The Unicode test fixture did not preserve distinct path bytes on macOS. Xcode rejected counting an element as a query. The follow-up constructs raw tree bytes and uses a matching query. No UI run on this snapshot. |
+| v30 | Xcode build and all 1,612 package tests passed. The Settings dismissal regression, CSV background discard and landscape checks passed. The grid capture shows recalculation from 42/84 to 43/86. | Reset was obscured by the keyboard. The CSV test assertion failed, Pulse navigation was unresolved and comparison setup stalled. These interactions still need follow-up. |
 
 The focused Linux editor harness exercised 106 tests and 92 Markdown round trips. It includes a caret inside inline code, a linked image, a URL with nested parentheses, a selected note alias and cancellation of source insertion. The shared writer probe uses a stand-in for file coordination on Linux. Only Apple tests exercise NSFileCoordinator.
 
@@ -34,6 +39,21 @@ Recheck the following on the disposable Apple targets before accepting the chang
 - Use well-formed and incomplete YAML fixtures. Avoid exposing the header in previews, search or All Blocks. Run `NoteExportTests` with an externally replaced file and `CopyMarkdownFlowTests` on a disposable device. The latter uses a device-local, expiring clipboard item.
 - Try both swipe directions and a long press on a different row with unsaved edits open. Verify active text, selection, Undo and draft state. Use at least two favorites to exercise manual, filtered and alphabetical order.
 - Run the hardware-keyboard Tide fixture for typography and Find, plus the inspector shortcuts. Check divider reversal and snap distances on a wide iPad and in a narrow split. Record skips and exact simulator versions.
+
+### Disposable file and comparison fixtures
+
+- Add `Budget.csv` in the fixture root before the index is built. Use UTF-8 with CRLF after each of these four lines, including the last one. Run both `CSVGridFlowTests` methods. Changing B2 from 24 to 25 should change B4 from 42 to 43 and C4 from 84 to 86. Check raw formulas, newlines and the unfinished-cell discard across backgrounding. Files over 256 KiB, 500 rows, 64 columns, 5,000 cells or 8,192 bytes per field are outside the grid limits. Formatting is a preview only.
+
+```csv
+Item,Cost,Qty
+Tickets,24,2
+Lunch,18,2
+Total,=SUM(B2:B3),=B4*C2
+```
+
+- In a disposable local-only Git vault with AutoGit disabled, create two successive revisions of a single file containing `First harbor` then `Second harbor`, with no trailing newline. Change the working file to `Work in progress` without committing. Set `TOLARIA_OFFLINE_PULSE_FIXTURE=1` on the test runner only for that fixture and run `GitPulseFlowTests`. The two committed views should exclude the working text. Leave real repositories and credentials untouched.
+- Run `TabletNoteComparisonTests` starting in the iPad Inbox. Verify one editable note, the pinned reference and persistence after switching. Check the same interaction in narrow multitasking and with accessibility text sizes. Failure injection is confined to simulator Debug builds.
+- Run the Vault content and file exclusion cases in `SettingsSupportFlowTests` on both devices. The form now uses the Settings navigation stack. The list menu still presents its own sheet.
 
 The studio’s email account, invitations and AI screens require service contracts. GitHub device sign-in only authorizes repository access. Do not infer a hosted account from a stored GitHub name. Local Undo history can include draft discards, whole batches and transfers. Exposing its archive files as independent Trash items could corrupt Undo or restore the wrong note. Verify a separate recovery design before supporting per-item purge. Board, calendar and graph are deferred.
 

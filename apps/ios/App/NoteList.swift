@@ -286,7 +286,7 @@ private extension NoteList {
         guard !editMode.isEditing, !model.showArchived else { return [] }
         let paths: [String]
         switch model.scope {
-        case .all: paths = model.assets.filter(model.listPreferences.files.includes)
+        case .all: paths = model.assetExclusions.visible(model.assets, including: model.listPreferences.files.includes)
         case .folder(let name): paths = model.assets.filter { $0.hasPrefix(name + "/") }
         default: return []
         }

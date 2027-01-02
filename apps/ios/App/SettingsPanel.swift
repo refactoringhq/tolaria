@@ -68,7 +68,8 @@ struct SettingsPanel: View {
             }
         }
         .disabled(model.preparingUpdate)
-        .environment(\.defaultMinListRowHeight, 46)
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        .environment(\.defaultMinListRowHeight, UIDevice.current.userInterfaceIdiom == .pad ? 49 : 46)
         .listSectionSpacing(12)
         .navigationTitle(tr("settings.title"))
         .task(id: recoveryTarget) {

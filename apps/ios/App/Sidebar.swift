@@ -45,7 +45,8 @@ struct Sidebar: View {
 
     private var rowInsets: EdgeInsets {
         let side: CGFloat = inSplitView ? 8 : 14
-        return EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)
+        let vertical: CGFloat = inSplitView ? 2 : 6
+        return EdgeInsets(top: vertical, leading: side, bottom: vertical, trailing: side)
     }
 
     private var sidebar: some View {
@@ -69,13 +70,16 @@ struct Sidebar: View {
                 }
             }
             .listRowInsets(rowInsets)
+            .listRowBackground(inSplitView ? Color.clear : nil)
             SavedViewSection(expanded: $viewsExpanded, editing: $editingView, split: inSplitView) {
                 priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
             .listRowInsets(rowInsets)
+            .listRowBackground(inSplitView ? Color.clear : nil)
             TypeSectionList(editing: $editingType, split: inSplitView) { managingTypes = true }
                 .listRowInsets(rowInsets)
+                .listRowBackground(inSplitView ? Color.clear : nil)
             Section {
                 if folders {
                     ForEach(model.folders, id: \.self) { folder in
@@ -93,11 +97,16 @@ struct Sidebar: View {
                 }
             }
             .listRowInsets(rowInsets)
+            .listRowBackground(inSplitView ? Color.clear : nil)
         }
         .onChange(of: model.fileAction?.id) { trackFolderCreation() }
         .listStyle(.sidebar)
         .listSectionSpacing(typeSize.isAccessibilitySize ? 12 : 0)
-        .environment(\.defaultMinListRowHeight, 46)
+        .environment(\.defaultMinListRowHeight, inSplitView ? 44 : 46)
+        .contentMargins(.top, inSplitView ? 0 : nil, for: .scrollContent)
+        .contentMargins(.horizontal, inSplitView ? 11 : nil, for: .scrollContent)
+        .scrollContentBackground(inSplitView ? .hidden : .automatic)
+        .background(inSplitView ? Color(uiColor: .systemGroupedBackground) : .clear)
         .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter(split: inSplitView) }
         .ignoresSafeArea(.container, edges: .bottom)
         .textCase(nil)

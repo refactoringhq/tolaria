@@ -101,6 +101,17 @@ struct GitSyncControls: View {
                 }
             }
         }
+        if let vault = model.active, vault.repositoryURL != nil {
+            Section {
+                NavigationLink {
+                    GitPulsePanel(vault: vault).id(vault.id)
+                } label: {
+                    Label(tr("mobile.git.pulse"), phosphor: "pulse")
+                }
+                .disabled(model.busy)
+                .accessibilityIdentifier("git.pulse")
+            }
+        }
         if !model.syncRecord.localOnlyPaths.isEmpty {
             Section(tr("mobile.vaults.localOnly")) {
                 ForEach(model.syncRecord.localOnlyPaths.sorted(), id: \.self) { path in

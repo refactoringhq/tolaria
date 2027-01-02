@@ -38,9 +38,10 @@ struct SettingsHeading: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
         Text(title)
-            .font(.subheadline.weight(.regular))
-            .foregroundStyle(.secondary)
+            .font(tablet ? .body.weight(.semibold) : .subheadline)
+            .foregroundStyle(tablet ? Color.primary : .secondary)
             .textCase(nil)
     }
 }

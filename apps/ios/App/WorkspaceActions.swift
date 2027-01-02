@@ -1,6 +1,13 @@
 import Foundation
 import SwiftUI
 
+enum PhonePage: Hashable { case list, editor }
+
+enum Presentation: String, Identifiable {
+    case settings, vaults, search, commands, sync, create, newType, newView
+    var id: String { rawValue }
+}
+
 // Presentation only. Commands, navigation and persistence still use the live editor and library.
 struct DraftReplacement {
     let editor: EditorSession
@@ -24,6 +31,13 @@ extension Workspace {
         return library.members(of: scope, archived: showArchived)
     }
 
+    func replace(_ note: Note) {
+        let definitionChanged = note.type == "Type" || library[note.path]?.type == "Type"
+        library = library.replacing(note)
+        if definitionChanged { updateDefinitions() }
+        updateStartupList()
+    }
+
     func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
         guard !creatingNote, !preparingUpdate else { return }
         if busy {
@@ -42,7 +56,8 @@ extension Workspace {
         }
     }
 
-    private func startCreation(type requested: String?, title: String, in folder: String?) {
+    func startCreation(type requested: String?, title: String, in folder: String?,
+                       comparing request: NoteComparisonRequest? = nil) {
         guard let disk, let operations else { return }
         if let folder, !folders.contains(folder) { return }
         let type = requested ?? defaultType
@@ -52,6 +67,7 @@ extension Workspace {
         }
         perform(activity: .creatingNote) { [self] in
             defer { replacingDraft = nil }
+            let reference = try await request?.verified(in: self)
             try await prepareDraftReplacement()
             try await recoverOperations()
             let destination = folder.map(CollectionScope.folder) ?? scope
@@ -64,7 +80,8 @@ extension Workspace {
             reflectCreation(created, change: change, folder: folder)
             revealNewNote(note)
             display(EditorSession(note: note, disk: disk, created: title.isEmpty))
-            history.visit(Location(scope: scope, path: note.path))
+            history.visit(Location(scope: scope, path: note.path), linked: reference != nil)
+            if let reference { showComparison(reference) }
         }
     }
 

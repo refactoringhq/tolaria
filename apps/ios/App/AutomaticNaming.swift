@@ -133,6 +133,11 @@ private extension Workspace {
     }
 
     func defersAutomaticName(_ request: AutomaticFilename) -> Bool {
+        // The reference is intentionally stationary while another note is being edited.
+        if comparison?.reference.path == request.note.path ||
+            failedComparison?.request.referencePath == request.note.path {
+            return true
+        }
         guard canNameAutomatically, request.matches(library) else { return false }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["TOLARIA_NAME_IN_NEIGHBORHOOD"] == "1",
