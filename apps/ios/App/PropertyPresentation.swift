@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension PresentationDetent {
+    // Keep the first task visible above the sheet and the first properties within reach.
+    @MainActor static var inspectorPreview: Self {
+        UIDevice.current.userInterfaceIdiom == .phone ? .fraction(0.5) : .medium
+    }
+}
+
 struct PropertyPresentation: ViewModifier {
     @Environment(Workspace.self) private var model
     @State private var navigation = InspectorNavigation()
@@ -9,7 +16,7 @@ struct PropertyPresentation: ViewModifier {
     @State private var selectedDetent: PresentationDetent?
 
     private var detent: Binding<PresentationDetent> {
-        Binding(get: { selectedDetent ?? (textSize.isAccessibilitySize ? .large : .medium) },
+        Binding(get: { selectedDetent ?? (textSize.isAccessibilitySize ? .large : .inspectorPreview) },
                 set: { selectedDetent = $0 })
     }
 
@@ -19,10 +26,10 @@ struct PropertyPresentation: ViewModifier {
                 NoteInspector(editor: editor, detent: detent, sheetNavigation: navigation)
                     .id(editor.id)
                     .overlay(alignment: .bottom) { UndoNotice() }
-                    .presentationDetents([.medium, .large], selection: detent)
+                    .presentationDetents([.inspectorPreview, .large], selection: detent)
                     .presentationDragIndicator(.visible)
                     .presentationBackground(Color(uiColor: .systemGroupedBackground))
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationBackgroundInteraction(.enabled(upThrough: .inspectorPreview))
             })
         } else {
             content

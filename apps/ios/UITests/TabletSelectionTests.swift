@@ -16,10 +16,10 @@ final class TabletSelectionTests: XCTestCase {
         launch()
         if !app.buttons["sidebar.Archive"].firstMatch.isHittable { tap("tablet.toggleSidebar") }
         tap("sidebar.Archive")
-        XCTAssertTrue(app.navigationBars["Archive"].firstMatch.waitForExistence(timeout: 7))
+        XCTAssertTrue(heading("Archive").waitForExistence(timeout: 7))
         let file = write("Tide")
         capture("New note beside its collection")
-        XCTAssertTrue(app.navigationBars["Inbox"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(heading("Inbox").waitForExistence(timeout: 5))
         XCTAssertTrue(row(file).waitForExistence(timeout: 5))
         XCTAssertTrue(row(file).isHittable)
         let back = app.buttons["Go Back"].firstMatch
@@ -30,17 +30,32 @@ final class TabletSelectionTests: XCTestCase {
             action("Navigation")
             action("Go Back")
         }
-        XCTAssertTrue(app.navigationBars["Archive"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(heading("Archive").waitForExistence(timeout: 6))
         XCTAssertFalse(row(file).exists)
         capture("Back to Archive")
     }
 
     func testOrganizeOpensFirstRemainingNoteInInbox() {
         launch()
+        let changed = setAdvance(true)
+        defer { if changed { setAdvance(false) } }
         let next = write("Lagoon")
         let current = write("Reef")
         organize(current)
         assertAdvanced(from: current, to: next)
+    }
+
+    func testFilingWithAdvanceOffLeavesTheFiledNoteOpen() {
+        launch()
+        let changed = setAdvance(false)
+        defer { if changed { setAdvance(true) } }
+        let other = write("Gull")
+        let current = write("Shearwater")
+        organize(current)
+        XCTAssertTrue(row(current).waitForNonExistence(timeout: 7))
+        XCTAssertTrue(row(other).exists)
+        XCTAssertEqual(filename.label, current)
+        capture("Kept filed note open")
     }
 
     func testCreatingBelowFirstPageInTitleOrderRevealsTheNewRow() {
@@ -56,6 +71,8 @@ final class TabletSelectionTests: XCTestCase {
 
     func testOrganizingAnotherRowKeepsTheActiveEditor() {
         launch()
+        let changed = setAdvance(true)
+        defer { if changed { setAdvance(false) } }
         let current = write("Vine")
         let middle = write("Birch")
         let other = write("Moss")
@@ -73,6 +90,8 @@ final class TabletSelectionTests: XCTestCase {
     func testFailedOrganizeRetainsEditorUntilSuccessfulRetry() {
         app.launchEnvironment["TOLARIA_FAIL_FIRST_FLAG_WRITE"] = "1"
         launch()
+        let changed = setAdvance(true)
+        defer { if changed { setAdvance(false) } }
         let next = write("Fog")
         let current = write("Rain")
         organize(current)
@@ -85,10 +104,47 @@ final class TabletSelectionTests: XCTestCase {
         assertAdvanced(from: current, to: next)
     }
 
+    @discardableResult
+    private func setAdvance(_ enabled: Bool) -> Bool {
+        let gear = app.buttons["sidebar.settings"].firstMatch
+        if !gear.isHittable { tap("tablet.toggleSidebar") }
+        XCTAssertTrue(gear.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        gear.tap()
+        let settings = app.navigationBars["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        let link = app.buttons["settings.writingWorkflow"].firstMatch
+        for _ in 0..<4 where !link.isHittable { app.swipeUp() }
+        XCTAssertTrue(link.isHittable)
+        link.tap()
+        let control = app.switches["settings.advanceAfterFiling"].firstMatch
+        XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let desired = enabled ? "1" : "0"
+        let changed = (control.value as? String) != desired
+        if changed {
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            let update = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", desired),
+                                                   object: control)
+            XCTAssertEqual(XCTWaiter.wait(for: [update], timeout: 5), .completed)
+        }
+        capture("Writing workflow")
+        app.navigationBars["Writing workflow"].buttons.firstMatch.tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+        return changed
+    }
+
+    private func heading(_ title: String) -> XCUIElement {
+        let header = app.navigationBars.containing(.button, identifier: "library.more").firstMatch
+        return header.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND elementType != %d", title, XCUIElement.ElementType.button.rawValue
+        )).firstMatch
+    }
+
     private func launch() {
         app.launch()
         XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.navigationBars["Inbox"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(heading("Inbox").waitForExistence(timeout: 5))
     }
 
     private func write(_ prefix: String) -> String {

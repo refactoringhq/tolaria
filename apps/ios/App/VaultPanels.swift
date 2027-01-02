@@ -148,7 +148,7 @@ struct SyncButton: View {
 }
 
 extension Workspace {
-    fileprivate var syncPresentation: SyncPresentation {
+    var syncPresentation: SyncPresentation {
         if review != nil || gitReview != nil { return .conflict }
         let stored = state.history.records[active?.id ?? ""]
         return .snapshot(stored, available: state.history.available)

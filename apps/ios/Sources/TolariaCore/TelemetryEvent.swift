@@ -23,7 +23,7 @@ struct TelemetryEvent: Sendable {
 
     enum Preview: String { case image, pdf }
     enum Swipe: String { case favorite, archive, organize, delete }
-    enum Tool: String { case find, replace, slash, filename, relationship, copyMarkdown }
+    enum Tool: String { case find, replace, slash, filename, relationship, copyMarkdown, versions, restoreCopy }
     enum Link: String { case external, wikilink }
     enum Git: String { case commit, sync, autoSync, resolveConflicts }
     enum Folder: String { case sync, resolveConflicts }
@@ -32,7 +32,10 @@ struct TelemetryEvent: Sendable {
     enum Catalog: String { case add, switchVault = "switch", forget }
     enum Storage: String { case local, git }
     enum Provider: String { case oauth, gitHubApp = "github-app" }
-    enum Setting: String { case theme, uiScale, autoGit, autoRename, vaultSlug }
+    enum Setting: String {
+        case theme, uiScale, autoGit, autoRename, vaultSlug
+        case organizeExplicitly, advanceAfterFiling, exportFolder
+    }
     enum Recovery: String { case contentProcessTerminated, renderProcessGone, initialContentSyncFailed }
     enum Update: String { case idle, checking, downloading, ready, current, unavailable, failed, restarting }
     enum Outcome: String {

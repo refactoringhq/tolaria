@@ -54,8 +54,10 @@ extension Workspace {
             defer { replacingDraft = nil }
             try await prepareDraftReplacement()
             try await recoverOperations()
+            let destination = folder.map(CollectionScope.folder) ?? scope
             let note = try NoteFactory.make(title: title, type: type, folder: folder ?? currentFolder,
-                                            notes: library.notes, now: Date())
+                                            notes: library.notes, now: Date(),
+                                            organized: writingWorkflow?.filesNewNote(in: destination) == true)
             let created = newFiles(for: note)
             let change = try await operations.create(created)
             guard change.changedPaths.contains(note.path) else { throw WorkspaceFileError.externalChange }
@@ -143,7 +145,7 @@ extension Workspace {
         }
         let edit = FlagEdit(vault: vault, note: original, key: key, enabled: enabled)
         let preview = FlagEdit(vault: vault, note: note, key: key, enabled: enabled)
-        schedule(ListWrite(edit: .flag(edit), preview: .flag(preview)))
+        schedule(ListWrite(edit: .flag(edit), preview: .flag(preview), filing: inboxFiling(for: edit)))
     }
 
     func selectVault(_ vault: Vault) {

@@ -58,6 +58,8 @@ struct VaultTransfer: Codable {
 struct VaultOperationPlan: Codable {
     var localFlag: Bool?
     var preferences: PreferenceRevision?
+    var restoredCopyIdentity: LocalVersionIdentity?
+    var requiresUndoProof: Bool?
     // Only an inspector save may pair settings with a file revision.
     private(set) var propertyPath: String?
     var transfers: [VaultTransfer] = []
@@ -75,6 +77,7 @@ struct VaultOperationPlan: Codable {
     var fileSteps: Int { transfers.count + (edits.isEmpty ? 0 : 1) }
 
     func validateComposition() throws {
+        if restoredCopyIdentity != nil { try validateRestoredCopy() }
         guard let path = propertyPath else {
             if preferences != nil, fileSteps > 0 { throw WorkspaceTextRecoveryError.invalidRecord }
             return

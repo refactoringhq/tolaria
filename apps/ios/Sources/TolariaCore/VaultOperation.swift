@@ -151,6 +151,10 @@ actor VaultOperations {
         try coordinate { try $0.create(notes) }
     }
 
+    func createRestoredCopy(_ note: Note) throws -> VaultChange {
+        try coordinate { try $0.create([note], restoredPath: note.path) }
+    }
+
     @discardableResult
     func undo() throws -> VaultChange {
         try coordinate { try $0.repeatAction(undo: true) }

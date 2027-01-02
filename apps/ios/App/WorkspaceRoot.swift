@@ -62,7 +62,9 @@ struct WorkspaceRoot: View {
             if page == .newView {
                 SavedViewEditor(view: nil).workspaceSheet()
             } else {
-                NavigationStack { Panel(page: page, compact: compact) }.workspaceSheet()
+                NavigationStack { Panel(page: page, compact: compact) }
+                    .workspaceSheet()
+                    .modifier(SettingsSheetSize(enabled: page == .settings && !compact))
             }
         }
         .overlay { WorkspaceOverlays(resumeWorkspace: resumeWorkspace) }
@@ -227,6 +229,9 @@ struct Panel: View {
     }
 
     private var detents: Set<PresentationDetent> {
+        if page == .settings, UIDevice.current.userInterfaceIdiom == .phone {
+            return [.fraction(0.94), .large]
+        }
         guard page == .sync, !model.gitVault, model.review == nil,
               !model.syncRecord.presentation.needsAttention else { return [.large] }
         return [.medium, .large]

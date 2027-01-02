@@ -3,6 +3,7 @@ import XCTest
 @MainActor
 final class AccessoryLayoutTests: XCTestCase {
     private let app = XCUIApplication()
+    private var tablet: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     func testResumingAnEmptyDraftStartsInTheHeading() throws {
         continueAfterFailure = false
@@ -16,7 +17,7 @@ final class AccessoryLayoutTests: XCTestCase {
         XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8))
         done.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Bold"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Text formatting"].firstMatch.waitForNonExistence(timeout: 5))
         capture("Empty draft")
         let page = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         page.tap()
@@ -50,7 +51,11 @@ final class AccessoryLayoutTests: XCTestCase {
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         editor.typeText("Trip checklist\n")
-        let controls = ["Bold", "Italic", "Link", "Headings", "Lists", "Insert", "More formatting", "Hide keyboard"]
+        let controls = tablet
+            ? ["Text formatting", "Bold", "Italic", "More formatting", "Checklist", "Link to note",
+               "note.blocks.open", "Hide keyboard"]
+            : ["note.blocks.open", "Text formatting", "Checklist", "Link to note", "Insert",
+               "More formatting", "Hide keyboard"]
         let buttons = controls.map { app.buttons[$0].firstMatch }
         capture("Keyboard actions")
         for (name, button) in zip(controls, buttons) {
@@ -64,17 +69,16 @@ final class AccessoryLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(left.maxX, right.minX + 0.1)
             XCTAssertEqual(left.midY, right.midY, accuracy: 1)
         }
-        app.buttons["Lists"].firstMatch.tap()
         let checklist = app.buttons["Checklist"].firstMatch
         XCTAssertTrue(checklist.waitForExistence(timeout: 5))
-        capture("List commands")
+        capture("Checklist on the main toolbar")
         checklist.tap()
         editor.typeText("Pack the map")
         let source = try XCTUnwrap(editor.value as? String)
         XCTAssertTrue(source.contains("- [ ] Pack the map"))
         capture("Checklist active")
-        XCTAssertTrue(app.buttons["Lists"].firstMatch.isSelected)
-        XCTAssertFalse(app.buttons["Insert"].firstMatch.isSelected)
+        XCTAssertTrue(checklist.isSelected)
+        XCTAssertFalse(app.buttons["note.blocks.open"].firstMatch.isSelected)
         app.buttons["Hide keyboard"].firstMatch.tap()
         XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertEqual(editor.value as? String, source)
@@ -91,8 +95,9 @@ final class AccessoryLayoutTests: XCTestCase {
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         editor.typeText("Conference\nAgenda")
-        let controls = [("Headings", "Heading 6"), ("Insert", "Wikilink"), ("More formatting", "Highlight")]
+        let controls = [("Text formatting", "Heading 6"), ("Insert", "Wikilink"), ("More formatting", "Highlight")]
         for (name, option) in controls {
+            if tablet && name == "Insert" { app.buttons["Text formatting"].firstMatch.tap() }
             let menu = app.buttons[name].firstMatch
             XCTAssertTrue(menu.wait(for: \.isHittable, toEqual: true, timeout: 5))
             menu.tap()
@@ -116,7 +121,7 @@ final class AccessoryLayoutTests: XCTestCase {
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         editor.typeText("Trip\nGarden")
-        let control = app.buttons["Headings"].firstMatch
+        let control = app.buttons["Text formatting"].firstMatch
         XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
         let initial = control.frame
         for (command, prefix) in [("Heading 2", "## "), ("Heading 3", "### "), ("Paragraph", "")] {

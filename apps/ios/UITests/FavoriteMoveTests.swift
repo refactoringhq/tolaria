@@ -149,6 +149,7 @@ final class FavoriteMoveTests: XCTestCase {
             app.buttons["tablet.toggleSidebar"].firstMatch.tap()
         }
         XCTAssertTrue(inbox.waitForExistence(timeout: 5))
+        app.showFavoriteShortcuts()
     }
 
     private func check(_ prefix: String, ordered: Bool, name: String) {

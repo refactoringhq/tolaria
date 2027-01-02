@@ -12,7 +12,21 @@ For the first studio changes, Linux checks covered 2,808 shared mobile tests, li
 
 The next paired comparison covered 19 native and studio views. The landscape 1,180 × 820 iPad layout matched the target at 216, 316, 362 and 286 pt. The portrait inspector was 282 pt versus the studio’s 310 pt. The phone + matched its 54 pt size and position. Six ordinary rows fit above Search, compared with seven in the studio. Six of eight focused UI tests passed. The two Copy Markdown attempts matched an invisible command. A separate iPhone long press reproduced a presentation loop and the picker titles were missing in Settings. The follow-up addresses these with a direct compact sheet, explicit icon-and-text labels, denser rows and visible menu targeting.
 
-After adding on-disk export revalidation and the incomplete YAML guard in All Blocks, Xcode build-for-testing and all 1,300 core Swift tests passed. The 1,300 count excludes the separate Git and workspace-access packages. The two test vaults retained all 44 fixture hashes. The local clipboard, updated sheet and label changes require separate UI checks.
+After adding on-disk export revalidation and the incomplete YAML guard in All Blocks, Xcode build-for-testing and all 1,300 core Swift tests passed. The 1,300 count excludes the separate Git and workspace-access packages. The two test vaults retained all 44 fixture hashes. The next build passed 1,303 core tests and five focused UI checks. The long-press presentation loop stopped, Settings showed picker labels, and seven Inbox rows cleared Search on both devices. Command-2 and Shift-Command-F worked in the tested scenarios. Full clipboard readback and sustained Shift-Command-I still require separate checks.
+
+### Follow-up on both simulators
+
+All comparisons below use isolated fixtures on the same iOS 27.0 simulator pair. The v-numbers identify local test snapshots. They are unrelated to signed preview build numbers.
+
+| Snapshot | Evidence | Remaining work |
+| --- | --- | --- |
+| v22 | 1,373 core, 98 workspace and six focused UI tests passed. Restore as a copy created a separate Markdown file on each device. The originals matched their prior bytes. Ten matched screenshots covered Inbox, Browse, Settings, editor and Properties. | The iPad switcher overflowed, Quick Find wrapped, and the phone Browse and inspector rows needed tighter spacing. |
+| v23 | Xcode build and 1,575 package tests passed across core, workspace and Git. Nine of twelve simulator checks passed. Both devices passed two-page PDF controls, scrolling and cancelling export folder selection. The iPad exported-note search wrapped. Landscape sidebar and Properties checks passed. | The iPhone Share item was below the visible portion of the menu. Two iPad filing checks waited for an exact Inbox bar title even though the count was visible. |
+| v24 | All 1,581 package tests passed. | Xcode caught a missing return in the inspector filename button. No UI acceptance on this snapshot. |
+
+The focused Linux editor harness exercised 106 tests and 92 Markdown round trips. It includes a caret inside inline code, a linked image, a URL with nested parentheses, a selected note alias and cancellation of source insertion. The shared writer probe uses a stand-in for file coordination on Linux. Only Apple tests exercise NSFileCoordinator.
+
+The 282 pt portrait iPad inspector keeps the outgoing list width to preserve editor line breaks. Studio shows 310 pt. The narrower rail has less space for secondary labels. Hosting, account, invitation and device-dependent checks remain separate. The branch dashboard remains disabled at the owner’s request.
 
 Recheck the following on the disposable Apple targets before accepting the changes.
 

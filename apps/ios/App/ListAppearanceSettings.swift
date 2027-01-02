@@ -39,14 +39,16 @@ struct ListAppearanceSettings: View {
     private var tablet: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
-        Section(tr(tablet ? "mobile.native.editor" : "settings.appearance.title")) {
+        Section {
             theme
             if tablet { editorOptions } else { listOptions }
+        } header: {
+            SettingsHeading(tr(tablet ? "mobile.native.editor" : "settings.appearance.title"))
         }
-        if tablet {
-            Section(tr("mobile.native.noteList")) { listOptions }
-        } else {
-            Section(tr("mobile.native.editor")) { editorOptions }
+        Section {
+            if tablet { listOptions } else { editorOptions }
+        } header: {
+            SettingsHeading(tr(tablet ? "mobile.native.noteList" : "mobile.native.editor"))
         }
     }
 
@@ -92,7 +94,7 @@ struct ListAppearanceSettings: View {
 
     private var theme: some View {
         let system = MobileSettings.Theme.system
-        return setting("settings.theme.label", icon: "palette", tint: .gray, width: tablet ? 216 : 186) {
+        return setting("settings.theme.label", icon: "circle-half", tint: .gray, width: tablet ? 216 : 176) {
             Picker(tr("settings.theme.label"), selection: model.state.binding(\.theme)) {
                 if !tablet { Text(tr("settings.theme.system")).tag(system) }
                 Text(tr("settings.theme.light")).tag(MobileSettings.Theme.light)
@@ -105,7 +107,7 @@ struct ListAppearanceSettings: View {
     }
 
     @ViewBuilder private var listOptions: some View {
-        setting("mobile.native.previewLines", icon: "list", tint: .teal, width: 133) {
+        setting("mobile.native.previewLines", icon: "list-bullets", tint: .teal, width: 126) {
             Picker(tr("mobile.native.previewLines"), selection: preferences.lineSelection) {
                 ForEach(1...3, id: \.self) { value in Text(value, format: .number).tag(value) }
             }

@@ -91,11 +91,20 @@ struct ReadingRow: Identifiable {
     let text: String
     let indent: Int
     let inline: [ReadingInline]
+    let callout: MarkdownCallout?
     var id: Int { line }
 
     init(_ line: Int, _ source: BlockLine, _ kind: Kind, _ text: String = "") {
         self.line = line
         self.kind = kind
+        let marker: MarkdownCallout?
+        if case .quote = kind {
+            marker = MarkdownCallout(text, at: source.offset + source.raw.utf16.count - text.utf16.count)
+        } else {
+            marker = nil
+        }
+        callout = marker
+        let text = marker.map { String(text.dropFirst($0.range.length).drop(while: \.isWhitespace)) } ?? text
         self.text = text
         indent = MarkdownListIndent(source.raw).columns
         switch kind {

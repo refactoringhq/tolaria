@@ -171,6 +171,11 @@ final class MarkdownAppearance {
         let color: UIColor = source ? .secondaryLabel : (mark == nil ? .systemBlue : .clear)
         storage.addAttribute(.foregroundColor, value: color, range: token.range)
         if !source && token.kind != .rule { styleParagraph(token, in: storage) }
+        if !source, token.kind == .quote {
+            let editing = activeLine.map { NSLocationInRange(token.range.location, $0) } ?? false
+            let marker = MarkdownCallout(quote: token.range, source: storage.string as NSString)
+            marker?.decorate(in: storage, editing: editing)
+        }
     }
 
     private var topMargin: CGFloat {
@@ -301,7 +306,7 @@ private extension MarkdownAppearance {
             storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: label)
         }
         // Keep five character advances for the button without replacing a source byte.
-        let font = UIFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        let font = UIFont.monospacedSystemFont(ofSize: tablet ? 10.5 : 8.5, weight: .regular)
         storage.removeAttribute(.kern, range: token.range)
         storage.addAttributes([.font: font, .foregroundColor: UIColor.clear], range: token.range)
         let paragraph = taskParagraph(line: line, start: start, storage: storage)

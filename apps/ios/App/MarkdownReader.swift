@@ -287,9 +287,15 @@ private struct ReadingRowContent: View {
         case .task(let checked, _):
             task(checked)
         case .quote:
-            ReadingFlow(row: row, actions: actions)
-                .padding(.leading, 14)
-                .overlay(alignment: .leading) { Capsule().fill(Color(uiColor: .systemBlue)).frame(width: 3) }
+            if let marker = row.callout {
+                ReadingCallout(tone: marker.tone) {
+                    if !row.text.isEmpty { ReadingFlow(row: row, actions: actions) }
+                }
+            } else {
+                ReadingFlow(row: row, actions: actions)
+                    .padding(.leading, 14)
+                    .overlay(alignment: .leading) { Capsule().fill(Color(uiColor: .systemBlue)).frame(width: 3) }
+            }
         case .list(let marker):
             let bodySize = typography.scaled(defaultSize)
             let layout = ListMarkerLayout(fontSize: bodySize, columns: row.indent)

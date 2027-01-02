@@ -4,8 +4,8 @@ struct Sidebar: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.tabletSidebarExposed) private var sidebarExposed
+    @Environment(\.tabletSidebarWidth) private var sidebarWidth
     var inSplitView = false
-    @State private var favorites = true
     @State private var folders = true
     @State private var deletion: FolderDeletion?
     @State private var priorFolders: Set<String>?
@@ -43,13 +43,21 @@ struct Sidebar: View {
         browsing != nil || addingView || editingView != nil || managingTypes || editingType != nil
     }
 
+    private var rowInsets: EdgeInsets {
+        let side: CGFloat = inSplitView ? 8 : 14
+        return EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)
+    }
+
     private var sidebar: some View {
         List {
             Section {
+                if inSplitView { quickFind }
                 destination(.inbox, icon: "tray")
-                destination(.all, icon: "files")
-                destination(.favorites, icon: "star", tint: .orange)
-                destination(.archive, icon: "archive-box", tint: .secondary)
+                destination(.all, icon: "stack")
+                SidebarFavorites(inSplitView: inSplitView, files: files) { disclosure in
+                    destination(.favorites, icon: "star", tint: .orange, hasDisclosure: disclosure)
+                }
+                destination(.archive, icon: "archive", tint: .teal)
                 if !model.assets.isEmpty {
                     Button { browsing = FolderBrowser(path: nil) } label: {
                         SidebarRowLabel(title: tr("mobile.native.files"), count: model.assets.count,
@@ -60,30 +68,14 @@ struct Sidebar: View {
                     .accessibilityIdentifier("sidebar.assets")
                 }
             }
-            let starred = model.favoriteRows
-            if !starred.isEmpty {
-                Section {
-                    if favorites {
-                        let visible = Array(starred.prefix(8))
-                        ForEach(visible) { note in
-                            Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
-                                favoriteLabel(note, among: visible)
-                            }
-                            .accessibilityIdentifier("sidebar.favorite." + note.path)
-                            .contextMenu { favoriteActions(note, in: starred) }
-                            .accessibilityActions { favoriteActions(note, in: starred) }
-                        }
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: visible.map(\.path))
-                    }
-                } header: {
-                    SidebarCreationHeader(content: .favorites, expanded: $favorites)
-                }
-            }
+            .listRowInsets(rowInsets)
             SavedViewSection(expanded: $viewsExpanded, editing: $editingView, split: inSplitView) {
                 priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
+            .listRowInsets(rowInsets)
             TypeSectionList(editing: $editingType, split: inSplitView) { managingTypes = true }
+                .listRowInsets(rowInsets)
             Section {
                 if folders {
                     ForEach(model.folders, id: \.self) { folder in
@@ -100,17 +92,14 @@ struct Sidebar: View {
                     model.fileAction = .createFolder(nil)
                 }
             }
+            .listRowInsets(rowInsets)
         }
         .onChange(of: model.fileAction?.id) { trackFolderCreation() }
         .listStyle(.sidebar)
-        .contentMargins(.bottom, inSplitView ? 134 : 100, for: .scrollContent)
-        .overlay(alignment: .bottomTrailing) {
-            BrowseCreateButton(split: inSplitView)
-                .padding(.trailing, inSplitView ? 16 : 21)
-                .padding(.bottom, inSplitView ? 76 : 29)
-                .ignoresSafeArea(.container, edges: .bottom)
-        }
-        .headerProminence(.increased)
+        .listSectionSpacing(typeSize.isAccessibilitySize ? 12 : 0)
+        .environment(\.defaultMinListRowHeight, 46)
+        .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter(split: inSplitView) }
+        .ignoresSafeArea(.container, edges: .bottom)
         .textCase(nil)
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
@@ -121,34 +110,59 @@ struct Sidebar: View {
         .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil).workspaceSheet() }
         .sheet(item: $browsing) { AssetBrowser(folder: $0.path).workspaceSheet() }
         .nativeFileActions(files)
-        .navigationTitle(inSplitView ? model.active?.label ?? tr("menu.vault") : tr("mobile.native.browse"))
+        .navigationTitle(inSplitView ? "" : tr("mobile.native.browse"))
+        .navigationBarTitleDisplayMode(inSplitView ? .inline : .automatic)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                if inSplitView { settings } else { VaultMenu(showName: true) }
+                VaultMenu(sidebarWidth: sidebarWidth, showName: showVaultName)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 if !inSplitView {
                     settings
                 } else if sidebarExposed {
-                    // Group VaultMenu and Hide Sidebar into one trailing item so a
-                    // 212pt three-column iPad sidebar never overflows into a More menu.
-                    HStack(spacing: 0) {
-                        VaultMenu()
-                        Button {
-                            model.chooseLayout(.notes, compact: false)
-                        } label: {
-                            PhosphorMark("sidebar-simple")
-                                .foregroundStyle(Color.primary)
-                                .toolbarHitArea()
-                        }
-                        .accessibilityLabel(tr("command.view.editorNoteList"))
-                        .accessibilityIdentifier("tablet.hideSidebar")
+                    Button {
+                        model.chooseLayout(.notes, compact: false)
+                    } label: {
+                        PhosphorMark("sidebar-simple")
+                            .foregroundStyle(Color.primary)
+                            .toolbarHitArea()
                     }
-                } else {
-                    VaultMenu()
+                    .accessibilityLabel(tr("command.view.editorNoteList"))
+                    .accessibilityIdentifier("tablet.hideSidebar")
                 }
             }
         }
+    }
+
+    // Keep the switcher and collapse button out of the system overflow menu.
+    private var showVaultName: Bool {
+        !inSplitView || ((sidebarWidth ?? 0) >= 228 && typeSize < .xxLarge)
+    }
+
+    private var quickFindTitle: some View {
+        Text(tr("mobile.native.quickFind")).font(.subheadline).foregroundStyle(.primary)
+    }
+
+    private var quickFind: some View {
+        Button { model.presented = .search } label: {
+            HStack(spacing: 8) {
+                PhosphorMark("magnifying-glass", size: 20).frame(minWidth: 24).foregroundStyle(.secondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        quickFindTitle.fixedSize()
+                        if !typeSize.isAccessibilitySize {
+                            Spacer(minLength: 6)
+                            Text(verbatim: "⌘ O").font(.footnote).foregroundStyle(.secondary).fixedSize()
+                        }
+                    }
+                    quickFindTitle.fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("sidebar.quickFind")
+        .accessibilityLabel(tr("mobile.native.quickFind"))
     }
 
     private var settings: some View {
@@ -157,44 +171,6 @@ struct Sidebar: View {
         }
         .accessibilityLabel(tr("settings.title"))
         .accessibilityIdentifier("sidebar.settings")
-    }
-
-    private func favoriteLabel(_ note: Note, among visible: [Note]) -> some View {
-        let duplicate = visible.contains { $0.path != note.path && $0.title == note.title }
-        return Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(note.title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                if duplicate {
-                    Text(note.path)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-        } icon: {
-            PhosphorMark("star", size: 18, filled: true).foregroundStyle(.orange)
-        }
-    }
-
-    @ViewBuilder private func favoriteActions(_ note: Note, in starred: [Note]) -> some View {
-        let visible = starred.prefix(8)
-        if note.path != visible.first?.path {
-            Button(tr("sidebar.action.moveFavoriteUp"), phosphor: "arrow-up") {
-                model.moveFavorite(note.path, by: -1, in: starred)
-            }
-        }
-        if note.path != visible.last?.path {
-            Button(tr("sidebar.action.moveFavoriteDown"), phosphor: "arrow-down") {
-                model.moveFavorite(note.path, by: 1, in: starred)
-            }
-        }
-        Button(tr("mobile.native.showInFiles"), phosphor: "folder") {
-            files.reveal((note.path as NSString).deletingLastPathComponent, in: model)
-        }
-        Button(tr("command.note.removeFavorite"), phosphor: "star-half") {
-            model.flag(note, "_favorite", enabled: false)
-        }
     }
 
     @ViewBuilder private func folderMenu(_ folder: String) -> some View {
@@ -252,7 +228,8 @@ struct Sidebar: View {
         return CGFloat(min(3, depth)) * (typeSize.isAccessibilitySize ? 8 : 12)
     }
 
-    private func destination(_ scope: CollectionScope, icon: String, tint: Color = .accentColor) -> some View {
+    private func destination(_ scope: CollectionScope, icon: String, tint: Color = .accentColor,
+                             hasDisclosure: Bool = false) -> some View {
         // Keep selection changes local to visible buttons instead of rebuilding the entire List.
         DeferredListRow {
             let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
@@ -261,8 +238,8 @@ struct Sidebar: View {
                 model.show(scope)
             } label: {
                 SidebarRowLabel(title: model.sidebarTitle(scope), count: count, selected: selected,
-                                split: inSplitView) {
-                    PhosphorMark(icon, size: 25).foregroundStyle(tint)
+                                split: inSplitView, hasDisclosure: hasDisclosure) {
+                    PhosphorMark(icon, size: 21).foregroundStyle(tint)
                 }
             }
             .accessibilityIdentifier("sidebar." + scope.title)
@@ -332,7 +309,9 @@ extension Workspace {
 
 struct VaultMenu: View {
     @Environment(Workspace.self) private var model
-    var showName = false
+    let sidebarWidth: CGFloat?
+    let showName: Bool
+    private var nameWidth: CGFloat { min(146, (sidebarWidth ?? 320) - 170) }
     private var name: String { model.active?.label ?? tr("menu.vault") }
 
     var body: some View {
@@ -354,18 +333,18 @@ struct VaultMenu: View {
             Button(tr("status.vault.createEmpty"), phosphor: "plus") { model.presented = .create }
             Button(tr("status.vault.manageWorkspaces"), phosphor: "folder") { model.presented = .vaults }
         } label: {
-            if showName {
-                HStack(spacing: 7) {
-                    PhosphorMark("folder-open", size: 19).foregroundStyle(.tint)
-                    Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        .truncationMode(.middle).frame(maxWidth: 146).fixedSize(horizontal: false, vertical: true)
-                    PhosphorMark("caret-down", size: 12).foregroundStyle(.secondary)
+            HStack(spacing: showName ? 7 : 4) {
+                PhosphorMark("folder-open", size: 19).foregroundStyle(.tint)
+                if showName {
+                    Text(name).font(.subheadline.weight(.semibold))
+                        .lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: nameWidth).fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(.primary)
-            } else {
-                Image(phosphor: "folder-open").toolbarHitArea()
+                PhosphorMark("caret-down", size: 12).foregroundStyle(.secondary)
             }
+            .fixedSize(horizontal: true, vertical: false)
+            .toolbarHitArea()
+            .foregroundStyle(.primary)
         }
         .accessibilityLabel(name)
         .accessibilityValue(model.syncStatus)

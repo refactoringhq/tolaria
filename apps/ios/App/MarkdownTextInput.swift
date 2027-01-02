@@ -56,7 +56,10 @@ final class MarkdownTextInput: UITextView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { formulas.cancel() }
+        if window == nil {
+            formulas.cancel()
+            tools?.closeBlocks()
+        }
         if window != nil {
             DispatchQueue.main.async { [weak self] in self?.onWindow?() }
         }
@@ -68,6 +71,7 @@ final class MarkdownTextInput: UITextView {
         layingOutText = true
         defer { layingOutText = false }
         viewport.layout(in: self)
+        tools?.blockPanel?.place(in: self)
         guard sections.needsLayout || pictures.needsLayout || decorations.needsLayout ||
                 formulas.needsLayout || !taskMarkers.isEmpty || !buttons.isEmpty else { return }
         let visible = visibleOffsets()
@@ -142,19 +146,31 @@ final class MarkdownTextInput: UITextView {
         if composing { onCompositionEnd?() }
     }
 
+    // A visible picker can change its commands without changing first responder.
+    func setNeedsUpdateOfKeyCommands() {
+        if isFirstResponder { UIMenuSystem.main.setNeedsRebuild() }
+    }
+
     override var keyCommands: [UIKeyCommand]? {
         guard isEditable, markedTextRange == nil else { return nil }
         var keys = ["b", "i"].map {
             UIKeyCommand(input: $0, modifierFlags: .command, action: #selector(format(_:)))
         }
-        if tools?.hasSuggestions == true {
-            let navigation = [UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow, UIKeyCommand.inputEscape]
-            keys += (navigation + ["\r", "\t"]).map {
-                UIKeyCommand(input: $0, modifierFlags: [], action: #selector(pick(_:)))
-            }
-        }
+        if let tools, tools.hasSuggestions { keys += pickerKeys(tools.blockPanel) }
         keys.forEach { $0.wantsPriorityOverSystemBehavior = true }
         return keys
+    }
+
+    private func pickerKeys(_ panel: EditorBlockPicker?) -> [UIKeyCommand] {
+        let dismiss = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(pick(_:)))
+        guard panel?.hasSelection != false else { return [dismiss] }
+        var keys = [UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow, "\r", "\t"].map {
+            UIKeyCommand(input: $0, modifierFlags: [], action: #selector(pick(_:)))
+        }
+        if panel != nil {
+            keys.append(UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(pick(_:))))
+        }
+        return keys + [dismiss]
     }
 
     @objc private func format(_ sender: UIKeyCommand) {
@@ -164,7 +180,7 @@ final class MarkdownTextInput: UITextView {
 
     @objc private func pick(_ sender: UIKeyCommand) {
         guard markedTextRange == nil, let key = sender.input else { return }
-        tools?.selectSuggestion(key)
+        tools?.selectSuggestion(key, backwards: sender.modifierFlags.contains(.shift))
     }
 }
 

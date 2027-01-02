@@ -14,6 +14,45 @@ final class SettingsSupportFlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    func testVaultContentReusesAllNotesVisibilityWithoutChangingItOnCancel() {
+        open("settings.vaultContent")
+        let images = app.switches["primaryList.images"].firstMatch
+        XCTAssertTrue(images.waitForExistence(timeout: 5))
+        let initial = images.value as? String
+        images.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(item("primaryList.save").isEnabled)
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(images.waitForNonExistence(timeout: 5))
+        open("settings.vaultContent")
+        XCTAssertTrue(images.waitForExistence(timeout: 5))
+        XCTAssertEqual(images.value as? String, initial)
+        XCTAssertFalse(item("primaryList.save").isEnabled)
+        capture("Vault content")
+    }
+
+    func testWritingWorkflowOpensTheScratchEditor() {
+        open("settings.writingWorkflow")
+        XCTAssertTrue(app.switches["settings.organizeExplicitly"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["settings.advanceAfterFiling"].firstMatch.exists)
+        open("settings.examples")
+        XCTAssertTrue(item("note.jump.source").waitForExistence(timeout: 5))
+        capture("Writing workflow examples")
+    }
+
+    func testExportFolderKeepsAskingAfterCancellingThePicker() {
+        open("settings.exportFolder")
+        let reset = item("exportFolder.ask")
+        XCTAssertTrue(reset.waitForExistence(timeout: 4))
+        XCTAssertFalse(reset.isEnabled)
+        item("exportFolder.choose").tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 8))
+        cancel.tap()
+        XCTAssertTrue(item("exportFolder.choose").wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(reset.isEnabled)
+        capture("Export destination")
+    }
+
     func testShortcutsDocumentInspectorAndFindInNote() {
         open("settings.shortcuts")
         XCTAssertTrue(item("shortcut.quickOpen").waitForExistence(timeout: 5))
@@ -58,10 +97,14 @@ final class SettingsSupportFlowTests: XCTestCase {
     }
 
     private func open(_ identifier: String) {
-        let form = app.collectionViews.containing(.any, identifier: "settings.releaseChannel").firstMatch
         let link = item(identifier)
-        for _ in 0..<4 where !link.isHittable { form.swipeUp(velocity: .slow) }
-        XCTAssertTrue(link.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        // SwiftUI materializes offscreen Form rows only as the sheet scrolls.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34))
+        for _ in 0..<6 where !link.exists || !link.isHittable {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 650, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(link.wait(for: \.isHittable, toEqual: true, timeout: 5), identifier)
         capture("Support")
         link.tap()
     }

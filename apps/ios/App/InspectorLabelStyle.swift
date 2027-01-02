@@ -27,6 +27,7 @@ struct InspectorValueRow<Icon: View, Value: View>: View {
     @ScaledMetric private var iconWidth = 20.0
     let name: String
     var expanded: Bool?
+    var minimumGap: CGFloat = 8
     @ViewBuilder let icon: () -> Icon
     @ViewBuilder let value: () -> Value
 
@@ -35,7 +36,7 @@ struct InspectorValueRow<Icon: View, Value: View>: View {
             if !textSize.isAccessibilitySize {
                 HStack(spacing: 0) {
                     heading.fixedSize()
-                    Spacer(minLength: 8)
+                    Spacer(minLength: minimumGap)
                     value().fixedSize()
                     disclosure
                 }
@@ -100,14 +101,37 @@ struct InspectorActionLabel: View {
 }
 
 struct InspectorFilenameRow: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let path: String
+    let useHeading: (() -> Void)?
     let edit: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            filenameButton
+            if let useHeading {
+                Button(action: useHeading) {
+                    Label {
+                        Text(tr("mobile.properties.useHeading"))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Color.inspectorAction)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: { Color.clear.accessibilityHidden(true) }
+                    .labelStyle(InspectorLabelStyle())
+                    .frame(maxWidth: .infinity, minHeight: textSize.isAccessibilitySize ? 44 : 24, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("inspector.filename.useHeading")
+            }
+        }
+    }
+
+    private var filenameButton: some View {
         let name = tr("noteList.rename.nameLabel")
         let filename = FileAction.rename(path, folder: false).filename
-        Button(action: edit) {
-            InspectorValueRow(name: name) {
+        return Button(action: edit) {
+            InspectorValueRow(name: name, minimumGap: 4) {
                 PhosphorMark("file-text", size: 19).foregroundStyle(.tint)
             } value: {
                 Text(verbatim: filename).foregroundStyle(.libraryDetail)

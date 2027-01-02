@@ -50,34 +50,35 @@ struct NoteRow: View {
                             .lineSpacing(1)
                             .lineLimit(style.lineLimit)
                             .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if tablet, let request {
-                        Spacer(minLength: 0)
-                        picture(request, size: 50)
-                    }
+                    if tablet, let request { picture(request) }
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 ListPropertyChips(note: note, keys: display)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !tablet, let request { picture(request, size: 60) }
+            if !tablet, let request { picture(request) }
         }
+        .frame(minHeight: tablet && style.lineLimit > 1 ? 64 : 46)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .alignmentGuide(.listRowSeparatorLeading) { _ in iconWidth + 10 }
         .task(id: request) { await loadPreview(request) }
     }
 
-    @ViewBuilder private func picture(_ request: NoteThumbnail.Request, size: CGFloat) -> some View {
+    @ViewBuilder private func picture(_ request: NoteThumbnail.Request) -> some View {
+        let size = tablet ? CGSize(width: 52, height: 40) : CGSize(width: 46, height: 44)
         if let preview, preview.request.matches(request, departing: model.library[note.path] == nil) {
             if let image = preview.image {
                 Image(decorative: image, scale: 1)
                     .resizable().scaledToFill()
-                    .frame(width: size, height: size)
+                    .frame(width: size.width, height: size.height)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
         } else if !model.assets.isEmpty, NoteThumbnail.mayHavePicture(in: note.body) {
             // Keep both the text width and row height stable until the local image resolves.
-            Color.clear.frame(width: size, height: size)
+            Color.clear.frame(width: size.width, height: size.height)
         }
     }
 
@@ -105,7 +106,7 @@ struct NoteRow: View {
                         .accessibilityHidden(false)
                         .accessibilityLabel(tr("sidebar.group.favorites"))
                 }
-                Text(note.modified, style: .time)
+                LibraryStamp(date: note.modified)
                     .modifier(LibraryText(.time, tablet: tablet))
                     .foregroundStyle(.libraryDetail)
             }
@@ -223,21 +224,25 @@ struct CollectionHeading: View {
 }
 
 struct DayHeading: View {
-    let date: Date
+    let label: LibraryDatePolicy.Label
     let tablet: Bool
 
     var body: some View {
-        Text(label)
+        Text(title)
             .foregroundStyle(tablet ? Color.libraryDetail : Color.primary)
             .modifier(LibraryText(.day, tablet: tablet))
             .textCase(nil)
-            .padding(.top, 3)
+            .padding(.top, tablet ? 0 : 3)
             .accessibilityAddTraits(.isHeader)
     }
 
-    var label: String {
-        if Calendar.current.isDateInToday(date) { return tr("pulse.today") }
-        if Calendar.current.isDateInYesterday(date) { return tr("pulse.yesterday") }
-        return date.formatted(date: .abbreviated, time: .omitted)
+    private var title: String {
+        switch label {
+        case .today: tr("pulse.today")
+        case .yesterday: tr("pulse.yesterday")
+        case .earlier: tr("mobile.native.earlier")
+        case .earlierThisWeek: tr("mobile.native.earlierThisWeek")
+        case .date(let date): date.formatted(date: .abbreviated, time: .omitted)
+        }
     }
 }

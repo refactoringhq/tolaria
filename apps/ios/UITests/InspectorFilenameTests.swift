@@ -13,6 +13,11 @@ final class InspectorFilenameTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         open("Old draft.md")
+        let heading = app.buttons["inspector.filename.useHeading"].firstMatch
+        XCTAssertTrue(heading.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertGreaterThanOrEqual(heading.frame.minY, filename.frame.maxY - 1)
+        XCTAssertLessThan(heading.frame.height, filename.frame.height)
+        capture("Filename and first heading")
         filename.tap()
         changeName("Launch plan.md")
         let save = app.buttons["file.confirmName"].firstMatch

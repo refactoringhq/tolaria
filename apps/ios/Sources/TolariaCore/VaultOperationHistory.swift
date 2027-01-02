@@ -23,6 +23,7 @@ private struct VaultHistoryState: Codable {
     var redo: [UUID] = []
     var pending: VaultPendingAction?
     var draft: UUID?
+    var continuity: LocalUndoContinuity?
 
     mutating func finish(_ current: VaultPendingAction) throws -> [UUID] {
         pending = nil
@@ -57,7 +58,11 @@ private struct VaultHistoryState: Codable {
 
     static func read(from file: URL) throws -> Self {
         guard FileManager.default.fileExists(atPath: file.path) else { return Self() }
-        let history = try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
+        return try decode(Data(contentsOf: file))
+    }
+
+    static func decode(_ data: Data) throws -> Self {
+        let history = try JSONDecoder().decode(Self.self, from: data)
         let all = history.undo + history.redo
         guard history.version == 1, all.count <= 100, Set(all).count == all.count else {
             throw WorkspaceTextRecoveryError.invalidRecord
@@ -96,7 +101,7 @@ final class VaultOperationHistory {
             do {
                 try finish(pending, recording: ledger)
             } catch is VaultPlanExecutor.SupersededProperty {
-                try retireSupersededProperty(pending)
+                try retireSupersededAction(pending)
             }
         }
         if let token = state.draft, token != retrying {
@@ -104,23 +109,13 @@ final class VaultOperationHistory {
         }
     }
 
-    // Neither the proposed text nor its override is current. Keep the prior
-    // history intact and allow reopening without replaying the obsolete save.
-    private func retireSupersededProperty(_ pending: VaultPendingAction) throws {
+    // Keep the prior history intact without replaying an obsolete request on every open.
+    private func retireSupersededAction(_ pending: VaultPendingAction) throws {
         state.pending = nil
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
         if pending.direction == .submit {
             try? FileManager.default.removeItem(at: folder(pending.record))
         }
-    }
-
-    static func retireDraft(_ token: UUID, at directory: URL) throws {
-        let file = try workspaceFileURL(root: directory, path: "history.json")
-        var state = try VaultHistoryState.read(from: file)
-        guard state.draft == token else { return }
-        state.draft = nil
-        try JSONEncoder().encode(state).write(to: file, options: .atomic)
-        try? FileManager.default.removeItem(at: workspaceFileURL(root: directory, path: token.uuidString))
     }
 
     var recovered: VaultChange {
@@ -143,13 +138,6 @@ final class VaultOperationHistory {
     static func location(root: URL, home: URL) throws -> URL {
         let key = textRecoveryDigest(Data(try managedWorkspaceRelativePath(root.absoluteString, home: home).utf8))
         return try workspaceFileURL(root: home, path: "Library/Application Support/TolariaOperations/\(key)")
-    }
-
-    /// Removal must not implicitly replay a draft or an interrupted operation.
-    static func requireSettled(at directory: URL) throws {
-        let file = try workspaceFileURL(root: directory, path: "history.json")
-        let current = try VaultHistoryState.read(from: file)
-        guard current.pending == nil, current.draft == nil else { throw WorkspaceFileError.externalChange }
     }
 
     func submit(_ action: VaultOperation, catalog: VaultOperationCatalog, tracking: Bool) throws -> VaultChange {
@@ -182,7 +170,7 @@ final class VaultOperationHistory {
         }
     }
 
-    func create(_ notes: [Note]) throws -> VaultChange {
+    func create(_ notes: [Note], restoredPath: String? = nil) throws -> VaultChange {
         try submit { record in
             var plan = VaultOperationPlan()
             var names = Set<String>()
@@ -195,6 +183,7 @@ final class VaultOperationHistory {
                 try requireWorkspaceMutationRoot(destination.deletingLastPathComponent())
                 try plan.stageNewFile(note, record: record)
             }
+            if let restoredPath { try plan.bindRestoredCopy(restoredPath, in: store, record: record) }
             return plan
         }
     }
@@ -243,14 +232,18 @@ final class VaultOperationHistory {
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
     }
 
-    private func executor(_ request: VaultPendingAction, plan: VaultOperationPlan) throws -> VaultPlanExecutor {
-        let url = try folder(request.record)
-        return VaultPlanExecutor(store: store, record: url, plan: plan,
-                                 undo: request.direction == .undo, settings: settings)
+    private func finish(_ request: VaultPendingAction, recording ledger: SyncReplayLedger? = nil) throws {
+        do {
+            let engine = try executor(request, plan: load(request.record))
+            try finish(request, with: engine, recording: ledger)
+        } catch is VaultPlanExecutor.SupersededFile {
+            try retireSupersededAction(request)
+            if !replayedPendingAction { throw WorkspaceFileError.externalChange }
+        }
     }
 
-    private func finish(_ request: VaultPendingAction, recording ledger: SyncReplayLedger? = nil) throws {
-        let engine = try executor(request, plan: load(request.record))
+    private func finish(_ request: VaultPendingAction, with engine: VaultPlanExecutor,
+                        recording ledger: SyncReplayLedger?) throws {
         var cursor = request
         guard (0...engine.count).contains(cursor.step) else { throw WorkspaceTextRecoveryError.invalidRecord }
         while cursor.step < engine.count {
@@ -265,6 +258,7 @@ final class VaultOperationHistory {
                 return try finish(cursor, recording: ledger)
             }
             try afterStep(cursor.step)
+            if let update = engine.updatedContinuity { state.continuity = update }
             cursor.step += 1
             try publish(cursor)
         }
@@ -284,7 +278,7 @@ final class VaultOperationHistory {
 
     /// Persist the exact preimage before the text journal can change the document.
     /// A retry carries the same identifier as the completed text receipt.
-    func stageDraft(_ write: DraftWrite) throws {
+    func stageDraft(_ write: DraftWrite, requiresUndoProof: Bool = false) throws {
         if state.undo.last == write.token { return }
         guard !state.undo.contains(write.token), !state.redo.contains(write.token) else {
             throw WorkspaceFileError.externalChange
@@ -294,6 +288,7 @@ final class VaultOperationHistory {
         let revision = VaultRevisionRequest(path: write.path, before: write.expected, after: write.content)
         var plan = VaultOperationPlan()
         plan.edits = [VaultRevision(literal: revision)]
+        if requiresUndoProof { plan.requiresUndoProof = true }
         try save(plan, at: record)
         state.draft = write.token
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
@@ -352,6 +347,39 @@ final class VaultOperationHistory {
 }
 
 extension VaultOperationHistory {
+    private func executor(_ request: VaultPendingAction, plan: VaultOperationPlan) throws -> VaultPlanExecutor {
+        let url = try folder(request.record)
+        var engine = VaultPlanExecutor(store: store, record: url, plan: plan,
+                                       undo: request.direction == .undo, settings: settings)
+        engine.submission = request.direction == .submit ? request.record : nil
+        guard engine.submission == nil else { return engine }
+        try engine.prepareRepeat(request.record, in: directory, step: request.step, continuity: state.continuity)
+        return engine
+    }
+
+    static func retireDraft(_ token: UUID, at directory: URL) throws {
+        let file = try workspaceFileURL(root: directory, path: "history.json")
+        var state = try VaultHistoryState.read(from: file)
+        guard state.draft == token else { return }
+        state.draft = nil
+        try JSONEncoder().encode(state).write(to: file, options: .atomic)
+        try? FileManager.default.removeItem(at: workspaceFileURL(root: directory, path: token.uuidString))
+    }
+
+    /// Removal must not implicitly replay a draft or an interrupted operation.
+    static func requireSettled(at directory: URL) throws {
+        let file = try workspaceFileURL(root: directory, path: "history.json")
+        let current = try VaultHistoryState.read(from: file)
+        guard current.pending == nil, current.draft == nil else { throw WorkspaceFileError.externalChange }
+    }
+
+    /// Only published, applied records are candidates. Never replay a pending change to inspect it.
+    static func settledUndoIDs(in data: Data) throws -> [UUID] {
+        let state = try VaultHistoryState.decode(data)
+        guard state.pending == nil, state.draft == nil else { throw WorkspaceFileError.externalChange }
+        return state.undo
+    }
+
     /// Inspect a blocked editor save without running any history steps.
     static func stagedDraft(_ token: UUID, at directory: URL) throws -> VaultRevision {
         let file = try workspaceFileURL(root: directory, path: "history.json")

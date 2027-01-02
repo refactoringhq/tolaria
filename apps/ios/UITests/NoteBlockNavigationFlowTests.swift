@@ -4,6 +4,29 @@ import XCTest
 final class NoteBlockNavigationFlowTests: XCTestCase {
     private let app = XCUIApplication()
 
+    func testJumpCentersAnOffscreenHeadingWithoutEditingTheDocument() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        tap("library.compose")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        let rows = String(repeating: "A\n", count: 40)
+        editor.typeText("Trip\n\n" + rows + "## Harbor\n" + rows)
+        tap("note.done")
+        let original = try XCTUnwrap(editor.value as? String)
+        let start = (original as NSString).range(of: "## Harbor").location
+        XCTAssertNotEqual(start, NSNotFound)
+        tap("note.jump")
+        tap("note.jump.row.\(start)")
+        let heading = app.buttons["note.section.0"].firstMatch
+        XCTAssertTrue(heading.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("Centered Harbor heading")
+        XCTAssertEqual(heading.frame.midY, editor.frame.midY, accuracy: 34)
+        XCTAssertEqual(editor.value as? String, original)
+        XCTAssertFalse(app.buttons["note.done"].firstMatch.exists)
+    }
+
     func testJumpToTableAndInspectExamplesWithoutChangingTheNote() throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

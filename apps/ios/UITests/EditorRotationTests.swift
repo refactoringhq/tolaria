@@ -5,7 +5,7 @@ final class EditorRotationTests: XCTestCase {
     let app = XCUIApplication()
     private var field: XCUIElement { app.textViews["note-text"].firstMatch }
     private var metadata: XCUIElement { app.buttons["note.metadata"].firstMatch }
-    private var bold: XCUIElement { app.buttons["Bold"].firstMatch }
+    private var formatting: XCUIElement { app.buttons["Text formatting"].firstMatch }
     private var done: XCUIElement { app.buttons["note.done"].firstMatch }
     private var editorBar: XCUIElement {
         app.navigationBars.containing(.button, identifier: "note.more").firstMatch
@@ -61,7 +61,7 @@ final class EditorRotationTests: XCTestCase {
         if app.staticTexts.matching(tip).firstMatch.waitForExistence(timeout: 3) {
             app.buttons["Continue"].firstMatch.tap()
         }
-        XCTAssertTrue(bold.wait(for: \.isHittable, toEqual: true, timeout: 7))
+        XCTAssertTrue(formatting.wait(for: \.isHittable, toEqual: true, timeout: 7))
         capture("Portrait editing")
         device.orientation = .landscapeLeft
         return original
@@ -73,7 +73,7 @@ final class EditorRotationTests: XCTestCase {
         let task = app.buttons["Invite the design team"].firstMatch
         try verifyLandscape(original, task: size == "UICTContentSizeCategoryL" ? task : nil)
         done.tap()
-        XCTAssertTrue(bold.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(formatting.waitForNonExistence(timeout: 6))
         XCTAssertTrue(metadata.wait(for: \.isHittable, toEqual: true, timeout: 5))
         capture("Landscape restored")
         XCTAssertTrue(editorBar.exists)
@@ -85,12 +85,12 @@ final class EditorRotationTests: XCTestCase {
     private func verifyLandscape(_ original: String, task: XCUIElement?) throws {
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 6))
-        XCTAssertTrue(bold.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertTrue(formatting.wait(for: \.isHittable, toEqual: true, timeout: 6))
         let keys = app.keyboards.firstMatch
         XCTAssertTrue(keys.exists)
         capture("Landscape editing")
         let visible = field.frame.intersection(app.frame)
-        let bottom = min(bold.frame.minY, keys.frame.minY)
+        let bottom = min(formatting.frame.minY, keys.frame.minY)
         XCTAssertTrue(editorBar.exists)
         let top = editorBar.frame.maxY
         print("Landscape editor", visible, "toolbar top", bottom, "metadata", metadata.frame)

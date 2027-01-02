@@ -92,13 +92,70 @@ final class FilePreviewTests: XCTestCase {
         try open("Channel.pdf")
         let view = app.descendants(matching: .any)["file.pdf"].firstMatch
         XCTAssertTrue(view.waitForExistence(timeout: 7))
+        expectPDFPage(1)
         capture("First blue page")
         let first = pageColor(in: view)
         XCTAssertGreaterThan(Int(first.blue) - Int(first.red), 100)
         view.swipeUp()
+        expectPDFPage(2)
         capture("Second orange page")
         let second = pageColor(in: view)
         XCTAssertGreaterThan(Int(second.red) - Int(second.blue), 100)
+    }
+
+    func testPDFNavigationStopsAtEachEndAndMissingTextLeavesThePageAlone() throws {
+        try open("Channel.pdf")
+        expectPDFPage(1)
+        tap("file.pdf.next")
+        expectPDFPage(2)
+        searchPDF("unlikelysubstring")
+        let empty = app.staticTexts["file.pdf.noMatches"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 8))
+        XCTAssertEqual(empty.label, "No matches")
+        expectPDFPage(2)
+        capture("No matching PDF text")
+        tap("file.pdf.clear")
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 5))
+        tap("file.pdf.previous")
+        expectPDFPage(1)
+    }
+
+    func testExportedPDFSearchWrapsAndLeavesTheNoteUnchanged() throws {
+        app.launch()
+        tap("library.compose", timeout: 15)
+        let note = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 8))
+        note.typeText("Harbor\n\n" + String(repeating: "A\n", count: 42) + "Harbor")
+        tap("note.done")
+        let original = try XCTUnwrap(note.value as? String)
+        tap("note.more")
+        app.tapEditorMenuItem("Share")
+        app.tapEditorMenuItem("Export note as PDF")
+        expectPDFPage(1)
+        searchPDF("harbor")
+        expectPDFPage(2)
+        capture("Next match in exported PDF")
+        tap("file.pdf.findNext")
+        expectPDFPage(1)
+        XCTAssertTrue(app.buttons["file.share"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["file.edit"].firstMatch.exists)
+        tap("Done")
+        XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(note.value as? String, original)
+    }
+
+    private func searchPDF(_ text: String) {
+        let field = app.textFields["file.pdf.query"].firstMatch
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        field.tap()
+        field.typeText(text + "\n")
+    }
+
+    private func expectPDFPage(_ index: Int) {
+        let label = app.staticTexts["file.pdf.page"].firstMatch
+        XCTAssertTrue(label.wait(for: \.label, toEqual: "\(index) of 2", timeout: 8))
+        XCTAssertEqual(app.buttons["file.pdf.previous"].firstMatch.isEnabled, index > 1)
+        XCTAssertEqual(app.buttons["file.pdf.next"].firstMatch.isEnabled, index < 2)
     }
 
     // Only sample the two solid-color pages in the disposable fixture.

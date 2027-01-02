@@ -1,13 +1,33 @@
 import Foundation
 
+struct SectionProgress: Equatable {
+    let completed: Int
+    let total: Int
+
+    /// Consume each task once, even in a long outline.
+    static func take(_ tasks: inout ArraySlice<MarkdownToken>, in body: NSRange) -> Self? {
+        var count = 0
+        var checked = 0
+        while let task = tasks.first, task.range.location < NSMaxRange(body) {
+            tasks.removeFirst()
+            guard task.range.location >= body.location else { continue }
+            count += 1
+            if task.kind == .task(true) { checked += 1 }
+        }
+        return count == 0 ? nil : Self(completed: checked, total: count)
+    }
+}
+
 /// Ranges stay in the original UTF-16 document, including its line terminators.
 struct MarkdownSection: Equatable {
     let title: String
     let heading: NSRange
     let body: NSRange
+    let progress: SectionProgress?
 
     static func collect(in text: NSString, tokens: [MarkdownToken]) -> [MarkdownSection] {
         let boundaries = tokens.filter { $0.kind == .heading(1) || $0.kind == .heading(2) }
+        var tasks = tokens.filter { $0.kind == .task(true) || $0.kind == .task(false) }[...]
         var result: [MarkdownSection] = []
         for (index, item) in boundaries.enumerated() where item.kind == .heading(2) {
             let start = NSMaxRange(text.lineRange(for: item.range))
@@ -18,7 +38,8 @@ struct MarkdownSection: Equatable {
             let content = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted,
                                                 options: [], range: body)
             guard content.location != NSNotFound else { continue }
-            result.append(MarkdownSection(title: title, heading: item.content, body: body))
+            let progress = SectionProgress.take(&tasks, in: body)
+            result.append(MarkdownSection(title: title, heading: item.content, body: body, progress: progress))
         }
         return result
     }

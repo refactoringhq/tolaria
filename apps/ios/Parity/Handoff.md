@@ -8,6 +8,12 @@
 
 Start with the [January studio comparison](Verification.md#january-studio-comparison). Earlier work includes the [Things-inspired interactions and flow board pass](Verification.md#things-inspired-interactions-and-screen-flow-board), then the [hardening, visual parity, and performance pass](Verification.md#hardening-visual-parity-and-performance-pass), the [startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap), and the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit).
 
+The universal target already builds for both device families. The current reference is [Tolaria UI](https://github.com/refactoringhq/tolaria-ui/tree/b5c0ff9) at `b5c0ff9`. The bundled originals preserve the earlier design. Start from the screen index and its device-specific checks. The CSV captures the state before this pass.
+
+- The first pass at `60df71126` covered Browse, the two create buttons, default property and relationship slots, block navigation, examples, iPad resizing, note width, previews, typography and support.
+- The next pass covers caret insertion and source editing, local revision comparison and Restore as a copy, PDF search, Files destinations, filing preferences and spacing. Local history is bounded. An interrupted or unverified file identity may prevent history from being shown. Keep the original file and check the new sibling separately.
+- Remaining work includes durable Trash, file exclusion rules, spreadsheet editing, a second iPad scene, Git Pulse, account and invitation services and assistant access. Board, calendar and graph remain out of scope. Use disposable fixtures for cloud, migration and device checks. No new signed preview has been delivered.
+
 On `mobile-native-ui` through `15a45e9be`:
 - Mapped 21 screens across 4 swimlanes plus missing flows, empty states, and interactive interaction demos in [Tolaria-iOS-Flow-Board.html](Prototypes/Tolaria-iOS-Flow-Board.html).
 - Implemented Things-inspired native interactions and cohesive tactile surfaces: a 4-step progressive spotlight `WelcomeTour` (replayable from Settings), a top-anchored floating `QuickOpenOverlay` with a compact horizontal collection switcher, a long-press dark frosted `FloatingCreateMenu` anchored to Compose (keeping single-tap instant), `TolariaSurface` empty/recovery/GitHub/conflict cards, and aligned Properties suggestion icons — localized across all 21 locale catalogs (1,483 English keys).

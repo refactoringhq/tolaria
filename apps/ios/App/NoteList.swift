@@ -69,9 +69,10 @@ struct NoteList: View {
         return window.visibleDays(notes) { calendar.startOfDay(for: $0.modified) }
     }
 
-    @ViewBuilder private func day(_ group: NoteDay, edge: String?, count: Int) -> some View {
-        if let date = group.date {
-            LibraryDate(date: date, tablet: tablet).selectionDisabled()
+    @ViewBuilder private func day(_ group: NoteDay, headings: [Date: LibraryDatePolicy.Heading],
+                                  edge: String?, count: Int) -> some View {
+        if let date = group.date, let heading = headings[date] {
+            LibraryDate(heading: heading, tablet: tablet).selectionDisabled()
         }
         ForEach(group.notes) { note in
             DeferredListRow { row(note) }
@@ -86,19 +87,18 @@ struct NoteList: View {
         let rows = displayedRows
         let visible = visibleGroups(rows)
         let groups = swipes.display(visible)
+        let headings = LibraryDatePolicy().headings(for: groups.compactMap(\.date), tablet: tablet)
         let count = min(rows.count, window.limit)
         let edge = count == window.limit ? visible.last?.notes.last?.path : nil
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
             if columnSpace == .full && !hasTabletHeading {
-                CollectionHeading(title: title, tablet: tablet, count: rows.count + files.count)
-                    .reportsTitleVisibility($collapsed)
-                    .selectionDisabled().listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: tablet ? 16 : 20, bottom: 4, trailing: 16))
+                LibraryCollectionHeader(title: title, count: rows.count + files.count,
+                                        tablet: tablet, collapsed: $collapsed)
             }
             if showsFilter { filter.frame(minHeight: 44).selectionDisabled() }
-            ForEach(groups, id: \.date) { group in day(group, edge: edge, count: count) }
+            ForEach(groups, id: \.date) { group in day(group, headings: headings, edge: edge, count: count) }
             if !files.isEmpty {
                 Section(tr("mobile.native.files")) {
                     ForEach(files) { file in
@@ -108,7 +108,7 @@ struct NoteList: View {
             }
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 30)
+        .environment(\.defaultMinListRowHeight, tablet ? 18 : 30)
         .toolbar {
             if hasTabletHeading && !editMode.isEditing {
                 TabletCollectionHeading(title: title, count: rows.count + files.count)

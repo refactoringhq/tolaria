@@ -16,6 +16,7 @@ final class ExistingAttachmentTests: XCTestCase {
         // The freshly created title appears only after the new catalog arrives.
         tap("note.suggestion.[[." + title)
         editor.typeText("\n")
+        if UIDevice.current.userInterfaceIdiom == .pad { tap("Text formatting") }
         tap("Insert")
         tap("Insert attachment")
         let asset = "1776368405939-CleanShot_2026-04-16_at_21.39.35_2x.png"

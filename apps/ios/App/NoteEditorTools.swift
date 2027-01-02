@@ -4,6 +4,7 @@ import UIKit
 @MainActor
 final class NoteEditorTools: ObservableObject {
     enum FindField { case query, replacement }
+    let callout = CalloutSelection()
     var findField = FindField.query
     @Published private(set) var findRequest = 0
     @Published var searching = false
@@ -37,6 +38,7 @@ final class NoteEditorTools: ObservableObject {
 
     private var resumeFocus = false
     private var input: MarkdownTextInput? { editor?.input }
+    private weak var jumpFocus: BlockJumpFocus?
 
     private var searchedSource = false
     private var currentMode: Bool {
@@ -117,10 +119,16 @@ final class NoteEditorTools: ObservableObject {
               session?.raw == outline.raw, let offset = outline.location(of: item, in: input.text)
         else { return false }
         closeOutline()
+        jumpFocus?.removeFromSuperview()
         let target = NSRange(location: offset, length: 0)
         input.sections.reveal(target, in: input)
         input.selectedRange = target
-        input.scrollRangeToVisible(target)
+        if searching { refreshSearch() }
+        let next = outline.blocks.first { $0.id > offset }?.id ?? input.textStorage.length
+        let span = BlockJumpViewport.span(from: offset, until: next, in: input.textStorage.mutableString)
+        let focus = BlockJumpFocus(span: span, input: input)
+        jumpFocus = focus
+        focus.show(in: input)
         return true
     }
 

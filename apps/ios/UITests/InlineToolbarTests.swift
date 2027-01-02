@@ -201,7 +201,7 @@ final class InlineToolbarTests: XCTestCase {
             quick.tap()
             return
         }
-        let menu = app.buttons["Formatting"].firstMatch
+        let menu = app.buttons["Text formatting"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 4))
         menu.tap()
         XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 4))

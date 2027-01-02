@@ -23,18 +23,20 @@ final class CopyMarkdownFlowTests: XCTestCase {
         app.tapEditorMenuItem("Share")
         capture("Share a copy")
         app.tapEditorMenuItem("Copy Markdown")
-        let notice = app.staticTexts["note.markdownCopied"].firstMatch
-        XCTAssertTrue(notice.waitForExistence(timeout: 4))
+        XCTAssertTrue(editor.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertEqual(editor.value as? String, original)
-        capture("Copied the current Markdown")
         editor.tap()
         editor.typeKey("a", modifierFlags: .command)
         editor.typeText("Replacement")
+        XCTAssertEqual(editor.value as? String, "Replacement")
         editor.typeKey("a", modifierFlags: .command)
         editor.typeKey("v", modifierFlags: .command)
         let pasted = NSPredicate(format: "value == %@", original)
         let match = XCTNSPredicateExpectation(predicate: pasted, object: editor)
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 4), .completed)
+        let result = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(result.utf8.elementsEqual(original.utf8))
+        capture("Pasted the copied Markdown")
     }
 
     private func tap(_ id: String) {

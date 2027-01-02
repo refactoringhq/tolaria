@@ -47,7 +47,8 @@ struct NoteInspector: View {
             }
             .font(inSplitView ? .subheadline : .callout)
             .environment(\.defaultMinListRowHeight, inSplitView ? 46 : 47)
-            .contentMargins(.top, 12, for: .scrollContent)
+            .contentMargins(.top, inSplitView ? 0 : 8, for: .scrollContent)
+            .contentMargins(.horizontal, inSplitView ? 12 : 16, for: .scrollContent)
             .listSectionSpacing(inSplitView ? 12 : 14)
             .motionProbe(.inspector)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorWidth = $0 }
@@ -193,6 +194,7 @@ struct NoteInspector: View {
                 InspectorFolderRow(path: note.path, expanded: expansion(.folder))
             }
             .listRowInsets(InspectorLabelStyle.insets)
+            .environment(\.defaultMinListRowHeight, inSplitView ? 54 : 47)
             .disabled(!model.canEditAppearance(editor))
         }
     }
@@ -227,12 +229,11 @@ struct NoteInspector: View {
 
     private func properties(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
         Section {
-            InspectorFilenameRow(path: editor.note.path) {
+            InspectorFilenameRow(path: editor.note.path, useHeading: headingAction) {
                 guard editor.finishComposition() else { return }
                 expanded = nil
                 destination = .filename(editor.note.path, editor.currentNote().title)
             }
-            headingAction
             ForEach(schema.propertyRows(in: snapshot)) { row in
                 if let field = row.value {
                     property(field)
@@ -258,24 +259,15 @@ struct NoteInspector: View {
 }
 
 private extension NoteInspector {
-    @ViewBuilder var headingAction: some View {
+    var headingAction: (() -> Void)? {
         let note = editor.note
         let first = note.body.drop(while: \.isWhitespace).prefix { !$0.isNewline }
         let filename = (note.path as NSString).lastPathComponent.stem
-        if first.hasPrefix("# "), let heading = NotePreview(String(first)).heading,
-           filename.caseInsensitiveCompare(CreationPaths.slug(heading)) != .orderedSame {
-            Button {
-                guard model.canEditAppearance(editor), editor.note.path == note.path else { return }
-                model.renameToTitle(note)
-            } label: {
-                Text(tr("mobile.properties.useHeading"))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Color.inspectorAction)
-                    .padding(.leading, 29)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("inspector.filename.useHeading")
+        guard first.hasPrefix("# "), let heading = NotePreview(String(first)).heading,
+              filename.caseInsensitiveCompare(CreationPaths.slug(heading)) != .orderedSame else { return nil }
+        return {
+            guard model.canEditAppearance(editor), editor.note.path == note.path else { return }
+            model.renameToTitle(note)
         }
     }
 

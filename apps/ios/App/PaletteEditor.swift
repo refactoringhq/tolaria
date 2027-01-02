@@ -112,10 +112,16 @@ extension PaletteCatalog {
                 coordinator.command(.redo)
             })
         }
-        guard !session.raw else { return actions }
+        guard !session.raw, let input = coordinator.input else { return actions }
+        let selection = input.selectedRange
+        let origin = MarkdownSourceInsertion.Origin(note: session.id, source: session.source)
         return actions + MarkdownAction.allCases.map { action in
-            PaletteCommand(action.label, "textformat", "editor.formatting.toolbar") {
-                coordinator.command(.apply(action))
+            PaletteCommand(action.label, "textformat", "editor.formatting.toolbar") { [weak input] in
+                guard action.createsSourceBlock else { return coordinator.command(.apply(action)) }
+                // The palette dismisses before this command runs. Never target a replacement editor or selection.
+                guard model.visibleEditor(compact: compact) === session, let input, coordinator.input === input,
+                      input.selectedRange == selection else { return }
+                coordinator.stageSource(action, in: input, palette: origin)
             }
         }
     }

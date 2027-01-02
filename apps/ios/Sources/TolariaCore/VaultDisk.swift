@@ -114,10 +114,15 @@ actor VaultDisk {
             let settings = VaultListStore(home: home, root: root)
             let history = try VaultOperationHistory(store: store, directory: location, settings: settings,
                                                     retrying: write.token, afterStep: { _ in })
-            try history.stageDraft(write)
+            try history.stageDraft(write, requiresUndoProof: !write.expected.utf8.elementsEqual(write.content.utf8))
             let spec = WriteSpec(path: write.path, source: write.content, expecting: write.expected, id: write.token)
-            try publish(spec, store: store, afterStage: afterStage)
-            return try history.confirmDraft(write)
+            let capture = LocalVersionCapture(root: store.root, path: write.path, pending: (write.token, location))
+            try publish(spec, store: store, observer: capture.observe, afterStage: afterStage)
+            let change = try history.confirmDraft(write)
+            // Draft confirmation does not set completedSubmission. The capture is empty
+            // on no-op retries and a previously published record cannot be overwritten.
+            capture.publish(record: write.token, in: location)
+            return change
         }
     }
 
@@ -128,7 +133,7 @@ actor VaultDisk {
     }
 
     private func publish(
-        _ spec: WriteSpec, store: WorkspaceTextRecovery,
+        _ spec: WriteSpec, store: WorkspaceTextRecovery, observer: WorkspaceTextRecovery.ReplacementObserver? = nil,
         afterStage: @escaping @Sendable (WorkspaceTextWriteStage) throws -> Void = { _ in }
     ) throws {
         var writer = store
@@ -141,7 +146,7 @@ actor VaultDisk {
             try afterStage(stage)
         }
         let change = WorkspaceTextChange(path: spec.path, content: spec.source)
-        try writer.publishPreservingDates([change], identifier: spec.id.uuidString)
+        try writer.publishPreservingDates([change], identifier: spec.id.uuidString, observer: observer)
         try verifyVaultSource(root: store.root, path: spec.path, expected: spec.source)
     }
 

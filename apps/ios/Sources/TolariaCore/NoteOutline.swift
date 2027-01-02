@@ -18,6 +18,7 @@ struct NoteOutline {
 
     private let snapshot: String
     private let rootOffset: Int
+    private let multilineSpans: [ClosedRange<Int>]
     let raw: Bool
     let items: [Item]
     let blocks: [Item]
@@ -31,13 +32,30 @@ struct NoteOutline {
         let body = document?.unclosed == true ? "" : document?.body ?? text
         let offset = text.utf16.count - body.utf16.count
         let lines = BlockLine.lines(body)
-        let rows = ReadingRows.parse(lines).map { row in
+        let parsed = ReadingRows.parse(lines)
+        multilineSpans = parsed.compactMap { Self.multilineSpan($0, lines: lines, offset: offset) }
+        let rows = parsed.map { row in
             Self.item(row, at: offset + lines[row.line].offset)
         }
         let root = Self.root(title: title, body: body, first: rows.first)
         rootOffset = root.duplicate ? rows.first?.id ?? offset : offset
         blocks = root.items + rows.dropFirst(root.duplicate ? 1 : 0)
         items = blocks.filter { $0.level > 0 }
+    }
+
+    private static func multilineSpan(_ row: ReadingRow, lines: [BlockLine], offset: Int) -> ClosedRange<Int>? {
+        let range: NSRange
+        switch row.kind {
+        case .table(let table): range = table.range
+        case .block(let source): range = source.range
+        case .literal:
+            // The reader joins literal lines with LF. Recover offsets from the original mixed endings.
+            let breaks = row.text.lazy.filter(\.isNewline).count
+            range = lines[row.line].range(through: lines[row.line + breaks])
+        default: return nil
+        }
+        // Include the final caret, but leave the separator after a closed block outside it.
+        return (offset + range.location)...(offset + NSMaxRange(range))
     }
 
     private static func root(title: String?, body: String, first: Item?) -> (items: [Item], duplicate: Bool) {
@@ -66,7 +84,8 @@ struct NoteOutline {
 
     func adjacent(to selection: NSRange, forward: Bool) -> Item? {
         guard selection.length == 0, Range(selection, in: snapshot) != nil else { return nil }
-        let start = (snapshot as NSString).lineRange(for: selection).location
+        let line = (snapshot as NSString).lineRange(for: selection).location
+        let start = multilineSpans.first { $0.contains(line) }?.lowerBound ?? line
         if forward { return blocks.first { offset(of: $0) > start } }
         return blocks.last { offset(of: $0) < start }
     }

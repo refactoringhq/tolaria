@@ -18,12 +18,13 @@ enum MarkdownSlashCommand: String, CaseIterable {
     static func choices(for match: MarkdownCompletion, label: (Self) -> String) -> [MarkdownChoice] {
         guard match.trigger == .slash else { return [] }
         let query = match.query.folded
-        return allCases.compactMap { command in
-            let title = label(command)
-            let words = (title + " " + command.keywords).folded
-            guard query.isEmpty || words.contains(query) else { return nil }
-            return MarkdownChoice(trigger: .slash, title: title, insertion: "", command: command)
-        }
+        return allCases.compactMap { $0.choice(matching: query, title: label($0)) }
+    }
+
+    func choice(matching query: String, title: String) -> MarkdownChoice? {
+        let words = (title + " " + keywords).folded
+        guard query.isEmpty || words.contains(query) else { return nil }
+        return MarkdownChoice(trigger: .slash, title: title, insertion: "", command: self)
     }
 
     func edit(in text: String, range: NSRange) -> MarkdownEdit? {

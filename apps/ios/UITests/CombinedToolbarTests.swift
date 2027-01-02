@@ -106,7 +106,11 @@ final class CombinedToolbarTests: XCTestCase {
     }
 
     private func format(_ label: String) throws {
-        if !["Bold", "Italic", "Link"].contains(label) { try tap("More formatting") }
+        if ["Bold", "Italic"].contains(label) {
+            if UIDevice.current.userInterfaceIdiom == .phone { try tap("Text formatting") }
+        } else {
+            try tap("More formatting")
+        }
         try tap(label)
     }
 

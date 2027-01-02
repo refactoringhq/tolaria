@@ -20,7 +20,9 @@ enum NoteFactory {
         return first == "#" && content.dropFirst().allSatisfy(\.isWhitespace)
     }
 
-    static func make(title: String, type: String, folder: String?, notes: [Note], now: Date) throws -> Note {
+    static func make(
+        title: String, type: String, folder: String?, notes: [Note], now: Date, organized: Bool = false
+    ) throws -> Note {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let requested = TypeName(type)
         if requested.isDefinition {
@@ -32,7 +34,7 @@ enum NoteFactory {
         let stem = title.isEmpty ? "untitled-\(resolved)-\(Int(now.timeIntervalSince1970.rounded(.down)))" : title
         let path = try paths.destination(stem: stem, folder: folder, unique: title.isEmpty)
         let draft = Draft(title: title, type: resolved, definition: definition)
-        let source = try draft.content()
+        let source = try draft.content(organized: organized)
         let note = Note(path: path, source: source, modified: now)
         guard !note.invalidFrontmatter else { throw NoteCreationError.invalidDefault }
         return note
@@ -48,10 +50,11 @@ enum NoteFactory {
         let type: String
         let definition: TypeDefinition?
 
-        func content() throws -> String {
+        func content(organized: Bool) throws -> String {
             var lines = ["---"]
             if !title.isEmpty { lines.append("title: " + (try TypeDefaults.text(title))) }
             lines.append("type: " + (try TypeDefaults.text(type)))
+            if organized { lines.append("_organized: true") }
             if let definition { lines += try TypeDefaults.lines(for: definition.note) }
             lines.append("---\n")
             return lines.joined(separator: "\n") + body

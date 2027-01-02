@@ -6,6 +6,7 @@ import Foundation
 struct ListWrite {
     var edit: ListEdit
     var preview: ListEdit?
+    var filing: InboxFiling?
     var accepted: UUID?
     var stale = false
     var completion: @MainActor () -> Void = {}
@@ -16,7 +17,7 @@ struct ListWrite {
         case .delete: workspace.state.telemetry.capture(.noteDeleted)
         case .flag(let flag):
             workspace.listRequests.writes.advance(after: edit, in: workspace)
-            await workspace.followOrganization(flag)
+            if let filing { await workspace.followOrganization(flag, filing: filing) }
         case .bulk, .reorder: workspace.listRequests.writes.advance(after: edit, in: workspace)
         case .move: break
         }

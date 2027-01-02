@@ -142,7 +142,7 @@ struct PreparedDeletion: Sendable {
 
 /// Opening a URL on a case-insensitive volume can follow a renamed file
 /// or parent. Check each component once per directory before archiving.
-private struct DirectoryNames {
+struct DirectoryNames {
     private var entries: [URL: Set<String>] = [:]
 
     mutating func requireSpelling(of path: String, in directory: URL) throws {

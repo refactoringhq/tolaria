@@ -21,6 +21,7 @@ struct NoteScreen: View {
     // Toolbar content outlives its dismissal transition. Its binding must remain readable.
     @State private var filename = NoteFilename("", occupied: [])
     @State private var renaming = false
+    @State private var showingVersions = false
     @State private var attachments = DocumentPickerSession<AttachmentRequest>()
 
     var body: some View {
@@ -58,7 +59,8 @@ struct NoteScreen: View {
                 actions
             }
         }
-        .defersVaultChange(while: renaming || attachments.origin != nil || editor.deleting || editor.choosingIcon)
+        .defersVaultChange(while: renaming || attachments.origin != nil || editor.deleting
+                           || editor.choosingIcon || showingVersions)
         .fileImporter(isPresented: $attachments.presented, allowedContentTypes: [.item],
                       allowsMultipleSelection: false) { result in
             guard let request = attachments.finish() else { return }
@@ -67,6 +69,7 @@ struct NoteScreen: View {
             attachments.cancel()
         }
         .sheet(isPresented: $editor.choosingIcon) { NoteIconSheet(editor: editor).workspaceSheet() }
+        .sheet(isPresented: $showingVersions) { LocalVersionList(editor: editor).workspaceSheet() }
         .sheet(item: $editor.export) { NoteExportPreview(export: $0).workspaceSheet() }
         .overlay(alignment: .top) { MarkdownCopyNotice(editor: editor) }
         .nativeFileActions(editor.fileActions)
@@ -245,6 +248,9 @@ extension NoteScreen {
                 EditorHistoryButton(tools: tools, redo: false, enabled: editHistory.canUndo)
                 EditorHistoryButton(tools: tools, redo: true, enabled: editHistory.canRedo)
             }
+            if !compact && !editor.focused && columnWidth >= 480 {
+                favorite.labelStyle(.iconOnly).accessibilityIdentifier("note.favorite")
+            }
             propertiesButton
             more
         }
@@ -306,15 +312,6 @@ extension NoteScreen {
         }
     }
 
-    @ViewBuilder private var history: some View {
-        if model.navigationTrail.canGoBack {
-            Button(tr("command.navigation.goBack"), phosphor: "caret-left") { model.travel(backward: true) }
-        }
-        if model.navigationTrail.canGoForward {
-            Button(tr("command.navigation.goForward"), phosphor: "caret-right") { model.travel(backward: false) }
-        }
-    }
-
     private var more: some View {
         Menu {
             if editor.focused && compactHistory {
@@ -326,7 +323,9 @@ extension NoteScreen {
             organization
             Divider()
             navigation
-            NoteHistoryMenu(editor: editor)
+            NoteHistoryMenu(editor: editor, showingVersions: $showingVersions)
+            NoteFileMenus(editor: editor)
+            Divider()
             Button(tr("command.note.findInNote"), phosphor: "magnifying-glass") { tools.find() }
             Button(tr("command.note.replaceInNote"), phosphor: "arrows-clockwise") {
                 tools.find(replace: true)
@@ -338,8 +337,6 @@ extension NoteScreen {
                 }
             }
             if !editor.raw && !editor.reading { MarkdownBlockOptions(tools: tools, editor: editor) }
-            Divider()
-            NoteFileMenus(editor: editor)
             Divider()
             Button(tr("command.note.deleteNote"), phosphor: "trash", role: .destructive) { editor.deleting = true }
         } label: {
@@ -367,7 +364,7 @@ extension NoteScreen {
 
     private var navigation: some View {
         Menu(tr("command.group.navigation"), phosphor: "navigation-arrow") {
-            history
+            NoteTravelCommands()
             if !editor.note.displaysAsSheet {
                 Button(tr("editor.toolbar.openTableOfContents"), phosphor: "list-dashes") {
                     tools.outline()

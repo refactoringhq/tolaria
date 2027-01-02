@@ -5,6 +5,8 @@ import Observation
 final class ListRequests {
     private typealias Request = @MainActor (Workspace) -> Void
 
+    // A compact navigation stack removes the list while its editor is visible.
+    @ObservationIgnored var listOrder = TabletListSelection(query: "", sortByTitle: false)
     let preview = FolderPreview()
     private enum Destination: Equatable { case note, collection, creation(UUID), pane(TabletLayout.Stage) }
     let writes = ListWriteQueue()

@@ -4,6 +4,7 @@ import SwiftUI
 struct NoteHistoryMenu: View {
     @Environment(Workspace.self) private var model
     let editor: EditorSession
+    @Binding var showingVersions: Bool
 
     private var available: Bool {
         model.editor === editor && !model.busy && !model.syncing && !editor.suspended && !editor.hasConflict
@@ -17,6 +18,14 @@ struct NoteHistoryMenu: View {
     }
 
     var body: some View {
+        Button(tr("mobile.versions.title"), phosphor: "clock-counter-clockwise") {
+            guard available, model.operations != nil else { return }
+            showingVersions = true
+            model.state.telemetry.capture(.editor(.versions))
+        }
+        .accessibilityIdentifier("note.versions")
+        .disabled(!available || model.operations == nil)
+
         if let change = model.lastOperation, change.canUndo || change.canRedo {
             Menu(tr("menu.edit"), phosphor: "arrow-u-up-left") {
                 Section(tr("menu.vault")) {
@@ -27,6 +36,19 @@ struct NoteHistoryMenu: View {
                 }
             }
             .disabled(!available)
+        }
+    }
+}
+
+struct NoteTravelCommands: View {
+    @Environment(Workspace.self) private var model
+
+    var body: some View {
+        if model.navigationTrail.canGoBack {
+            Button(tr("command.navigation.goBack"), phosphor: "caret-left") { model.travel(backward: true) }
+        }
+        if model.navigationTrail.canGoForward {
+            Button(tr("command.navigation.goForward"), phosphor: "caret-right") { model.travel(backward: false) }
         }
     }
 }

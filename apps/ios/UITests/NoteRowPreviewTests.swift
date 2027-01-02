@@ -102,14 +102,15 @@ final class NoteRowPreviewTests: XCTestCase {
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
         let confirm = app.buttons["Delete Note"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
+        XCTAssertTrue(confirm.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.isHittable {
+            cancel.tap()
         } else {
-            app.buttons["Cancel"].firstMatch.tap()
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
         }
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(target.isHittable)
+        XCTAssertTrue(target.wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.verifyDocument(original)
     }
 }

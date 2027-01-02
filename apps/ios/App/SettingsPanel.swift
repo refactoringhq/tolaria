@@ -15,8 +15,8 @@ struct SettingsPanel: View {
         let build = SupportBuild.installed
         Form {
             SettingsRecoverySection()
-            vaultSection
-            ListAppearanceSettings()
+            vaultSection.settingsRows()
+            ListAppearanceSettings().settingsRows()
             Section {
                 DefaultNoteWidthPicker()
             } footer: {
@@ -32,6 +32,7 @@ struct SettingsPanel: View {
                 .disabled(!model.state.loaded || model.state.saving)
                 .accessibilityIdentifier("settings.autoRename")
             }
+            WorkspaceSettingsLinks().settingsRows()
             Section {
                 Picker(selection: model.state.binding(\.updateChannel)) {
                     Text(tr("settings.releaseStable")).tag(MobileSettings.Channel.stable)
@@ -54,11 +55,11 @@ struct SettingsPanel: View {
                     Text(tr("mobile.native.buildDelivery"))
                 }
             }
-            SupportSettings(build: build)
+            SupportSettings(build: build).settingsRows()
             Section {
                 SettingsBuildRows(build: build)
             } header: {
-                Text(tr("mobile.updates.embedded"))
+                SettingsHeading(tr("mobile.updates.embedded"))
             } footer: {
                 if releases == nil {
                     Text(tr(build.channel == nil ? "mobile.updates.disabled" : "mobile.native.buildDelivery"))
@@ -67,7 +68,8 @@ struct SettingsPanel: View {
             }
         }
         .disabled(model.preparingUpdate)
-        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 46)
+        .listSectionSpacing(12)
         .navigationTitle(tr("settings.title"))
         .task(id: recoveryTarget) {
             choices = []
@@ -85,7 +87,7 @@ struct SettingsPanel: View {
                 LabeledContent {
                     if let vault = model.active { Text(verbatim: vault.label).lineLimit(2) }
                 } label: {
-                    SettingsLabel(tr("menu.vault"), "stack", .accentColor)
+                    SettingsLabel(tr("mobile.native.activeVault"), "stack", .accentColor)
                 }
             }
             .accessibilityIdentifier("settings.vaults")
@@ -113,7 +115,7 @@ struct SettingsPanel: View {
                 .accessibilityIdentifier("settings.recover")
             }
         } header: {
-            Text(tr("settings.workspaces.title"))
+            SettingsHeading(tr("settings.workspaces.title"))
         } footer: {
             if model.gitVault && model.state.automaticGitEnabled {
                 Text(tr("mobile.settings.autoGitForeground"))

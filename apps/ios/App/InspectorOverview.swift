@@ -230,7 +230,7 @@ struct InspectorResizeButton: View {
         let expanded = detent == .large
         Button {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
-                detent = expanded ? .medium : .large
+                detent = expanded ? .inspectorPreview : .large
             }
         } label: {
             PhosphorMark(expanded ? "arrows-in-simple" : "arrows-out-simple").toolbarHitArea()

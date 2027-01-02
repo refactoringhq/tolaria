@@ -3,9 +3,11 @@ import Foundation
 extension WorkspaceTextRecovery {
     /// Atomic replacement can reset creation dates. Restore the original
     /// timestamp only while the file contains the exact revision we wrote.
-    func publishPreservingDates(_ changes: [WorkspaceTextChange], identifier: String) throws {
+    func publishPreservingDates(
+        _ changes: [WorkspaceTextChange], identifier: String, observer: ReplacementObserver? = nil
+    ) throws {
         let dates = changes.compactMap { VaultFileDate(root: root, change: $0) }
-        try writeBatch(changes, identifier: identifier)
+        try writeBatch(changes, identifier: identifier, observer: observer)
         for date in dates { date.restore() }
     }
 }

@@ -112,7 +112,7 @@ final class VaultToolbarTests: XCTestCase {
     }
 
     private func visible(_ id: String) throws -> XCUIElement {
-        let options = app.navigationBars.descendants(matching: .any).matching(identifier: id)
+        let options = app.buttons.matching(identifier: id)
         let control = options.allElementsBoundByIndex.first { $0.isHittable }
         if control == nil { add(XCTAttachment(string: app.debugDescription)) }
         return try XCTUnwrap(control, id)

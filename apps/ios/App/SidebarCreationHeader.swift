@@ -8,23 +8,20 @@ func sidebarHeading(_ key: String) -> String {
 
 struct SidebarCreationHeader: View {
     enum Content: String {
-        case favorites = "favorites"
         case views = "view"
         case folders = "folder"
         case types = "types"
 
         var title: String {
             switch self {
-            case .favorites: "sidebar.group.favorites"
             case .views: "sidebar.group.views"
             case .folders: "sidebar.group.folders"
             case .types: "sidebar.group.types"
             }
         }
 
-        var action: String? {
+        var action: String {
             switch self {
-            case .favorites: nil
             case .views: "sidebar.action.createView"
             case .folders: "sidebar.action.createFolder"
             case .types: "sidebar.action.createType"
@@ -56,14 +53,16 @@ struct SidebarCreationHeader: View {
                 }
             }
         }
-        // Reclaim the extra section insets on a three-column iPad.
-        .padding(.leading, narrow ? -12 : 0)
-        .padding(.trailing, narrow ? -20 : 0)
+        // The controls provide the full 44-point header and their own hit areas.
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .padding(.leading, narrow ? -12 : -6)
+        .padding(.trailing, narrow ? -20 : -16)
     }
 
     private var heading: some View {
         HeaderButton(id: content.rawValue + ".collapse", title: sidebarHeading(content.title),
                      symbol: expanded ? "chevron.down" : "chevron.forward",
+                     split: sidebarWidth != nil,
                      hint: tr(expanded ? "editor.sideMenu.collapseSection" : "editor.sideMenu.expandSection")) {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { expanded.toggle() }
         }
@@ -76,8 +75,8 @@ struct SidebarCreationHeader: View {
                          symbol: "slider.horizontal.3", action: customize)
                 .frame(width: 44, height: 44)
         }
-        if let create, let action = content.action {
-            HeaderButton(id: content.rawValue + ".create", title: tr(action), symbol: "plus", action: create)
+        if let create {
+            HeaderButton(id: content.rawValue + ".create", title: tr(content.action), symbol: "plus", action: create)
                 .frame(width: 44, height: 44)
                 .disabled(model.busy || model.syncing || model.active == nil)
         }
@@ -97,6 +96,7 @@ private struct HeaderButton: UIViewRepresentable {
     let id: String
     let title: String
     let symbol: String
+    var split = false
     var hint: String?
     let action: () -> Void
 
@@ -113,14 +113,14 @@ private struct HeaderButton: UIViewRepresentable {
         config.image = UIImage.phosphor(symbol, size: hint == nil ? 20 : 15)
         if hint != nil {
             config.title = title
-            config.baseForegroundColor = .label
+            config.baseForegroundColor = split ? .secondaryLabel : .label
             config.imageColorTransformer = UIConfigurationColorTransformer { _ in .secondaryLabel }
             config.imagePlacement = .trailing
             config.imagePadding = 7
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var style = incoming
-                let size = UIFont.preferredFont(forTextStyle: .title3).pointSize
-                style.font = .systemFont(ofSize: size, weight: .bold)
+                let size = UIFont.preferredFont(forTextStyle: split ? .footnote : .body).pointSize
+                style.font = .systemFont(ofSize: size, weight: split ? .medium : .semibold)
                 return style
             }
         }

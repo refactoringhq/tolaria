@@ -47,6 +47,12 @@ struct LibraryBar: View {
     var tablet = false
 
     private var composeSize: CGFloat { tablet ? 48 : libraryActionSize }
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    private var bottomSpacing: CGFloat {
+        // The enclosing safeAreaInset already clears the home indicator.
+        phone && !filtering && selection == nil && keyboardInset == 0 ? 0 : 8
+    }
 
     var body: some View {
         HStack(spacing: tablet ? 10 : 12) {
@@ -60,7 +66,8 @@ struct LibraryBar: View {
             }
         }
         .padding(.horizontal, tablet ? 15 : 18)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, bottomSpacing)
         .opacity(model.presented == .search ? 0 : 1)
         .allowsHitTesting(model.presented != .search)
         .background {
@@ -93,7 +100,7 @@ struct LibraryBar: View {
         } label: {
             HStack(spacing: 9) {
                 PhosphorMark("magnifying-glass")
-                Text(tr("noteList.mobileSearchPlaceholder")).lineLimit(1)
+                Text(tr(phone ? "mobile.native.quickFind" : "noteList.mobileSearchPlaceholder")).lineLimit(1)
             }
             .foregroundStyle(.libraryDetail)
             .padding(.horizontal, 16)

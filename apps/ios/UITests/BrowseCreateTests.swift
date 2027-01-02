@@ -13,6 +13,32 @@ final class BrowseCreateTests: XCTestCase {
         app.showVaultSidebar()
     }
 
+    func testBrowseSearchAndSettingsFollowTheDeviceLayout() {
+        let settings = button("sidebar.settings")
+        XCTAssertEqual(app.buttons.matching(identifier: "sidebar.settings").count, 1)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(app.navigationBars.buttons["sidebar.settings"].firstMatch.isHittable)
+            XCTAssertFalse(app.buttons["sidebar.quickFind"].exists)
+            return
+        }
+
+        let search = button("sidebar.quickFind")
+        XCTAssertEqual(search.label, "Quick Find")
+        XCTAssertLessThan(search.frame.midY, button("sidebar.Inbox").frame.midY)
+        XCTAssertFalse(app.navigationBars.buttons["sidebar.settings"].exists)
+        XCTAssertLessThan(button("sidebar.create").frame.maxY, settings.frame.minY)
+        let footer = settings.frame
+        search.tap()
+        let query = app.searchFields["Search notes"].firstMatch
+        XCTAssertTrue(query.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        button("Cancel").tap()
+        XCTAssertTrue(query.waitForNonExistence(timeout: 5))
+        button("sidebar.Inbox").swipeUp()
+        XCTAssertEqual(settings.frame.midY, footer.midY, accuracy: 1)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testBrowsePlusOpensAtTheButtonAndClosesInPlace() {
         let add = button("sidebar.create")
         let anchor = add.frame

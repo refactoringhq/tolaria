@@ -5,7 +5,7 @@ struct SupportSettings: View {
     @State private var draft = ""
 
     var body: some View {
-        Section(tr("mobile.native.support")) {
+        Section {
             NavigationLink { PrivacySettings() } label: {
                 SettingsLabel(tr("mobile.native.privacy"), "shield-check", .green)
             }
@@ -16,6 +16,8 @@ struct SupportSettings: View {
             }
             .accessibilityIdentifier("settings.help")
             AboutLink(build: build)
+        } header: {
+            SettingsHeading(tr("mobile.native.support"))
         }
     }
 }

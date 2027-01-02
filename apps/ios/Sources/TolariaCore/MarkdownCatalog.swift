@@ -66,7 +66,7 @@ struct MarkdownCatalog {
         case .emoji: return MarkdownEmoji.choices(for: match.query.folded, in: emojis())
         case .media: return mediaChoices(match, source: media)
         case .slash:
-            return slashChoices(match, label: label) + MarkdownSlashCommand.choices(for: match, label: commandLabel)
+            return BlockMenu.choices(match.query, label: label, commandLabel: commandLabel)
         }
     }
 
@@ -78,16 +78,6 @@ struct MarkdownCatalog {
 
     private func mediaChoices(_ match: MarkdownCompletion, source: [MarkdownMedia]?) -> [MarkdownChoice] {
         matching(source ?? media, query: match.query.folded) { $0.name.folded + " " + $0.path.folded }.map(\.choice)
-    }
-
-    private func slashChoices(_ match: MarkdownCompletion, label: ActionLabel) -> [MarkdownChoice] {
-        let query = match.query.folded
-        return MarkdownAction.slashOptions.compactMap { action in
-            let title = label(action)
-            let words = (title + " " + action.completionAliases).folded
-            guard query.isEmpty || words.contains(query) else { return nil }
-            return MarkdownChoice(trigger: .slash, title: title, insertion: "", action: action)
-        }
     }
 
     private func notes(for match: MarkdownCompletion) -> [MarkdownChoice] {
@@ -180,21 +170,5 @@ struct MarkdownCatalog {
             }
             return true
         }
-    }
-}
-
-private extension MarkdownAction {
-    var completionAliases: String {
-        if let level = Self.headings.firstIndex(of: self) {
-            return "h\(level + 1) heading \(level + 1)"
-        }
-        let keywords: [Self: String] = [
-            .paragraph: "text normal", .bulletList: "bullet unordered list", .taskList: "todo task check list",
-            .orderedList: "numbered ordered list", .quote: "blockquote quote", .divider: "divider rule separator",
-            .mathBlock: "math equation latex", .codeBlock: "code block", .table: "table",
-            .mermaid: "mermaid diagram flowchart", .whiteboard: "whiteboard canvas drawing tldraw",
-            .date: "date today", .time: "time clock", .datetime: "datetime timestamp"
-        ]
-        return keywords[self] ?? rawValue
     }
 }

@@ -87,6 +87,7 @@ final class EditorSections: NSObject, NSTextContentStorageDelegate {
                 let origin = view.bounds.maxX - view.textContainerInset.right - 33
                 let frame = CGRect(x: origin, y: rect.midY.rounded() - 22, width: 44, height: 44)
                 if control.frame != frame { control.frame = frame }
+                control.showProgress(item.progress, space: frame.minX - rect.maxX)
                 placed[index] = control
             }
         }
@@ -112,6 +113,30 @@ final class EditorSections: NSObject, NSTextContentStorageDelegate {
 
 private final class SectionButton: UIButton {
     private var collapsed: Bool?
+    private let count = UILabel()
+
+    func showProgress(_ progress: SectionProgress?, space: CGFloat) {
+        guard let progress, traitCollection.userInterfaceIdiom == .pad else {
+            accessibilityValue = nil
+            count.isHidden = true
+            return
+        }
+        let value = tr("mobile.vaults.cloneCount")
+            .replacingOccurrences(of: "{loaded}", with: progress.completed.formatted())
+            .replacingOccurrences(of: "{total}", with: progress.total.formatted())
+        accessibilityValue = value
+        if count.superview == nil {
+            count.textColor = .secondaryLabel
+            count.isAccessibilityElement = false
+            count.adjustsFontForContentSizeCategory = true
+            addSubview(count)
+        }
+        count.font = .preferredFont(forTextStyle: .footnote)
+        count.text = value
+        count.sizeToFit()
+        count.isHidden = space < count.bounds.width + 16 || effectiveUserInterfaceLayoutDirection == .rightToLeft
+        count.frame.origin = CGPoint(x: -count.bounds.width - 4, y: (bounds.height - count.bounds.height) / 2)
+    }
 
     func configure(title: String, folded: Bool) {
         accessibilityLabel = title

@@ -104,30 +104,29 @@ struct StartupScreen: View {
         let choices = rows.prefix(window.limit)
         let ordered = session.usesCustomOrder(first: choices.first)
         let groups = ordered ? [:] : Dictionary(grouping: choices) { Calendar.current.startOfDay(for: $0.modified) }
+        let days = groups.keys.sorted(by: >)
+        let headings = LibraryDatePolicy().headings(for: days, tablet: split)
         return List {
             if !split, let failure = model.startupFailure {
                 StartupRecovery(failure: failure, preview: true, compact: true)
                     .listRowInsets(EdgeInsets())
             }
             if !hasTabletHeading {
-                CollectionHeading(title: session.title, tablet: split, count: total)
-                    .reportsTitleVisibility($collapsed)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: split ? 16 : 20, bottom: 4, trailing: 16))
+                LibraryCollectionHeader(title: session.title, count: total, tablet: split, collapsed: $collapsed)
             }
             if case .folder = session.preview.scope { filter }
             if case .type = session.preview.scope { filter }
             if ordered {
                 visibleRows(Array(choices), in: choices)
             } else {
-                ForEach(groups.keys.sorted(by: >), id: \.self) { date in
-                    LibraryDate(date: date, tablet: split)
+                ForEach(days, id: \.self) { date in
+                    if let heading = headings[date] { LibraryDate(heading: heading, tablet: split) }
                     visibleRows(groups[date] ?? [], in: choices)
                 }
             }
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 30)
+        .environment(\.defaultMinListRowHeight, split ? 18 : 30)
         .motionProbe(.list)
         .navigationTitle(collapsed && !hasTabletHeading ? session.title : "")
         .navigationBarTitleDisplayMode(.inline)
@@ -226,7 +225,7 @@ struct StartupScreen: View {
                         .foregroundStyle(.orange)
                         .accessibilityLabel(tr("sidebar.group.favorites"))
                 }
-                Text(note.modified, style: .time).modifier(LibraryText(.time, tablet: split))
+                LibraryStamp(date: note.modified).modifier(LibraryText(.time, tablet: split))
                     .foregroundStyle(.libraryDetail)
             }
         }

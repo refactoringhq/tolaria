@@ -3,30 +3,55 @@ import Foundation
 struct VaultPlanExecutor {
     struct SupersededProperty: Error {}
     struct SupersededViewOrder: Error {}
+    struct SupersededFile: Error {}
 
     let store: WorkspaceTextRecovery
     let record: URL
     let plan: VaultOperationPlan
     let undo: Bool
     let settings: VaultListStore
+    var submission: UUID?
+    var continuity = LocalUndoContinuity()
+    var repeatedDraft: LocalUndoDraft?
+
+    private var restoredIdentity: LocalVersionIdentity? {
+        guard let original = plan.restoredCopyIdentity, let path = plan.created.first else { return nil }
+        return continuity.current(original, at: path)
+    }
 
     var count: Int {
         plan.fileSteps + (plan.preferences == nil ? 0 : 1)
     }
 
+    mutating func prepareRepeat(_ id: UUID, in directory: URL, step: Int, continuity: LocalUndoContinuity?) throws {
+        self.continuity = continuity ?? LocalUndoContinuity()
+        if step == 0 { repeatedDraft = try LocalUndoDraft(record: id, directory: directory, executor: self) }
+    }
+
+    var updatedContinuity: LocalUndoContinuity? {
+        guard let repeatedDraft else { return nil }
+        var update = continuity
+        update.record(repeatedDraft)
+        return update
+    }
+
     func preflight() throws {
         try plan.validateComposition()
+        if repeatedDraft?.unchanged == false { throw WorkspaceFileError.externalChange }
         if let edit = plan.preferences { try settings.applyLocked(edit, undo: undo, execute: false) }
         let replacements = try undoReplacements()
-        for transfer in plan.transfers {
-            let pair = try endpoints(transfer)
-            let projected = try workspaceEntryFingerprint(pair.source, replacingFiles: replacements)
-            guard !undo || transfer.after != nil, projected == transfer.before,
-                  try availableDestination(pair.destination) else {
-                throw WorkspaceFileError.externalChange
-            }
-        }
+        for transfer in plan.transfers { try preflight(transfer, replacing: replacements) }
         try verifyText(beforeMoving: true)
+    }
+
+    private func preflight(_ transfer: VaultTransfer, replacing replacements: [String: Data]) throws {
+        let pair = try endpoints(transfer)
+        if let expected = restoredIdentity, LocalVersionIdentity(pair.source) != expected {
+            throw WorkspaceFileError.externalChange
+        }
+        let projected = try workspaceEntryFingerprint(pair.source, replacingFiles: replacements)
+        guard !undo || transfer.after != nil, projected == transfer.before,
+              try availableDestination(pair.destination) else { throw WorkspaceFileError.externalChange }
     }
 
     private func availableDestination(_ file: URL) throws -> Bool {
@@ -66,14 +91,24 @@ struct VaultPlanExecutor {
         try plan.validateComposition()
         var result = plan
         for (index, transfer) in plan.transfers.enumerated() {
-            let target = try endpoints(transfer).destination
-            guard let fingerprint = try workspaceEntryFingerprint(target) else {
-                throw WorkspaceFileError.externalChange
-            }
-            guard !undo || fingerprint == transfer.before else { throw WorkspaceFileError.externalChange }
+            let fingerprint = try completedTransfer(transfer)
             if !undo { result.transfers[index].after = fingerprint }
         }
         return result
+    }
+
+    private func completedTransfer(_ transfer: VaultTransfer) throws -> WorkspaceEntryFingerprint {
+        let target = try endpoints(transfer).destination
+        // A persisted final step skips relocate on replay. The file may have vanished or changed since then.
+        if let expected = restoredIdentity {
+            guard LocalVersionIdentity(target) == expected, try workspaceEntryFingerprint(target) == transfer.before,
+                  LocalVersionIdentity(target) == expected else { throw SupersededFile() }
+            return transfer.before
+        }
+        guard let fingerprint = try workspaceEntryFingerprint(target), !undo || fingerprint == transfer.before else {
+            throw WorkspaceFileError.externalChange
+        }
+        return fingerprint
     }
 
     private func publishPreferences(_ edit: PreferenceRevision) throws {
@@ -109,6 +144,13 @@ struct VaultPlanExecutor {
             let current = try endpoints(transfer)
             let before = try workspaceEntryFingerprint(current.source)
             let after = try workspaceEntryFingerprint(current.destination)
+            if let expected = restoredIdentity {
+                // Replay may find the original at its destination and an unrelated replacement at its old path.
+                if after == transfer.before, LocalVersionIdentity(current.destination) == expected { return }
+                guard before == transfer.before, after == nil, LocalVersionIdentity(current.source) == expected else {
+                    throw SupersededFile()
+                }
+            }
             // A crash can land after the exclusive rename but before the progress record.
             if before == nil, after == transfer.before { return }
             guard before == transfer.before, after == nil else { throw WorkspaceFileError.externalChange }
@@ -137,10 +179,25 @@ struct VaultPlanExecutor {
         writer.afterStage = { stage in
             if stage == .prepared { try verifyPendingText() }
         }
-        try writer.publishPreservingDates(changes, identifier: identifier.uuidString)
+        let capture = repeatedDraft?.capture ?? submissionCapture
+        if let draft = repeatedDraft {
+            writer.verifySingleReplay = {
+                guard draft.unchanged else { throw SupersededFile() }
+            }
+        }
+        try writer.publishPreservingDates(changes, identifier: identifier.uuidString, observer: capture?.observe)
+        if let submission {
+            capture?.publish(record: submission, in: record.deletingLastPathComponent(), undoOnly: true)
+        }
+    }
+
+    private var submissionCapture: LocalVersionCapture? {
+        guard submission != nil, let edit = LocalUndoDraft.standaloneEdit(plan) else { return nil }
+        return LocalVersionCapture(root: store.root, path: edit.path)
     }
 
     private func verifyPendingText() throws {
+        if repeatedDraft?.unchanged == false { throw SupersededFile() }
         do {
             try verifyText(beforeMoving: false)
         } catch WorkspaceFileError.externalChange, CocoaError.fileReadNoSuchFile {

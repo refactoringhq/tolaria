@@ -6,13 +6,17 @@ struct TabletListTracking: ViewModifier {
     @Binding var query: String
     let sortByTitle: Bool
 
-    private var selection: TabletListSelection? {
-        tablet ? TabletListSelection(query: query, sortByTitle: sortByTitle) : nil
+    private var selection: TabletListSelection {
+        TabletListSelection(query: query, sortByTitle: sortByTitle)
     }
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: selection, initial: true) { model.tabletList = selection }
+            .onChange(of: selection, initial: true) {
+                model.listRequests.listOrder = selection
+                model.tabletList = tablet ? selection : nil
+            }
+            .onChange(of: tablet) { model.tabletList = tablet ? selection : nil }
             .onDisappear { if tablet { model.tabletList = nil } }
             .onChange(of: model.collectionChoice) { if tablet { query = "" } }
     }
@@ -85,32 +89,7 @@ extension Workspace {
         tabletReveal = note.path
     }
 
-    /// The completed write has refreshed the library. Don't displace a different
-    /// selection, a live composition or a newer user request during that refresh.
-    func followOrganization(_ edit: FlagEdit) async {
-        guard edit.key == "_organized", edit.enabled, let disk, let tabletList, canAdvance(edit) else { return }
-        let session = editor?.id
-        let candidate = firstRow(tabletList)
-        var next: Note?
-        if let candidate { next = try? await ListNoteReadback(candidate).readback(on: disk) }
-        guard canAdvance(edit), editor?.id == session, self.tabletList == tabletList,
-              firstRow(tabletList)?.path == candidate?.path else { return }
-        if let next {
-            display(EditorSession(note: next, disk: disk), reveal: false)
-        } else {
-            editor = nil
-            pages = [.list]
-        }
-        tabletReveal = next?.path
-        history.replaceCurrent(with: Location(scope: scope, path: next?.path))
-    }
-
     private func firstRow(_ selection: TabletListSelection) -> Note? {
         selection.first(in: listRows, library: library, preferences: listPreferences, display: displayedFields)
-    }
-
-    private func canAdvance(_ edit: FlagEdit) -> Bool {
-        guard scope == .inbox, selected?.path == edit.note.path, selected?.organized == true else { return false }
-        return !listRequests.hasPendingNavigation && editor?.hasLiveInput != true
     }
 }

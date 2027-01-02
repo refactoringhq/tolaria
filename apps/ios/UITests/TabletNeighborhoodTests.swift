@@ -93,6 +93,7 @@ final class TabletNeighborhoodTests: XCTestCase {
         let second = try XCTUnwrap(editor.value as? String)
         XCTAssertNotEqual(filename, secondFile)
         tap("tablet.toggleSidebar")
+        app.showFavoriteShortcuts()
         tap("sidebar.favorite." + filename)
         assertSelected(title, filename: filename, body: body)
         capture("Favorite from sidebar")

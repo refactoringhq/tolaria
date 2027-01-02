@@ -142,21 +142,36 @@ enum ReaderWork {
 }
 
 struct FileExportActions: View {
+    @AppStorage(ExportFolderAccess.key) private var bookmark = Data()
+    @State private var directory: ExportFolderAccess?
+    @State private var preparing = false
     @State private var saving = false
     @State private var failed = false
     let file: PreparedFile
 
     var body: some View {
-        Button(tr("common.save"), phosphor: "file-arrow-down") { saving = true }
+        Button(tr("common.save"), phosphor: "file-arrow-down") { preparing = true }
             .accessibilityIdentifier("file.export")
+            .disabled(preparing)
+            .task(id: preparing) {
+                guard preparing else { return }
+                defer { preparing = false }
+                let data = bookmark
+                let access = try? await ReaderWork.run { ExportFolderAccess(data) }
+                guard !Task.isCancelled else { return }
+                directory = access
+                saving = true
+            }
             .fileExporter(isPresented: $saving, document: OutgoingFile(snapshot: file),
                           contentType: contentType, defaultFilename: filename) { result in
                 if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
                     failed = true
                 }
             }
+            .fileDialogDefaultDirectory(directory?.url)
+            .onChange(of: saving) { if !saving { directory = nil } }
             .alert(tr("filePreview.file"), isPresented: $failed) {
-                Button(tr("pulse.retry")) { saving = true }
+                Button(tr("pulse.retry")) { preparing = true }
                 Button(tr("common.cancel"), role: .cancel) {}
             } message: { Text(tr("mobile.vaults.saveFailed")) }
         ShareLink(item: file.url) {

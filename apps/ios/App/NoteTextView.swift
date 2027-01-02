@@ -113,7 +113,13 @@ extension NoteTextView {
                 } else if picturesChanged { refresh(view) }
             }
             if refreshedCatalog { refreshSelection() }
-            if view.window != nil, next.focused != view.isFirstResponder {
+            updateEditingFocus(next, in: view, switchMode: switchMode)
+        }
+
+        private func updateEditingFocus(_ next: NoteTextView, in view: MarkdownTextInput, switchMode: Bool) {
+            let target = tools.focusTarget(in: view, editing: next.focused && !next.readOnly, switchMode: switchMode)
+            guard target != .filter else { return }
+            if view.window != nil, (target == .editor) != view.isFirstResponder {
                 DispatchQueue.main.async { [weak self] in self?.setFocus() }
             }
         }
@@ -152,6 +158,7 @@ extension NoteTextView {
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
+            if tools.filteringBlocks { return }
             owner.focused = false
             if let input { style.refreshSections(input) }
             refreshSelection()
@@ -227,37 +234,11 @@ extension NoteTextView {
 
         private func refreshSelection() {
             guard let input, !style.painting else { return }
+            if !updating, tools.filteringBlocks { updateEditingFocus(owner, in: input, switchMode: false) }
             updatePull(input)
             style.revealSelection(input)
+            owner.tools?.callout.refresh(input, tokens: style.tokens, raw: owner.sourceMode)
             tools.update(input, source: owner.sourceMode, syntax: style.tokens)
-        }
-
-        func command(_ action: MarkdownTool) {
-            guard let input, input.isEditable, !owner.readOnly, input.markedTextRange == nil else { return }
-            if presentLink(for: action, selection: input.selectedRange) { return }
-            execute(action, on: input)
-            if let kind = action.timestamp { owner.insertedTimestamp(kind) }
-        }
-
-        private func execute(_ action: MarkdownTool, on input: MarkdownTextInput) {
-            switch action {
-            case .apply(let action):
-                apply(action.edit(in: input.text, selection: input.selectedRange, sourceMode: sourceMode,
-                                  placeholder: MarkdownPlaceholder(action.sourcePlaceholder)))
-            case .complete(let edit, _, let command): complete(edit, command: command, in: input)
-            case .clipboard: pastePlainText(input)
-            case .attachment:
-                owner.attach(AttachmentInsertion(text: input.text, raw: sourceMode, range: input.selectedRange))
-            case .undo: input.undoManager?.undo()
-            case .redo: input.undoManager?.redo()
-            case .done: input.resignFirstResponder()
-            }
-        }
-
-        private func pastePlainText(_ input: MarkdownTextInput) {
-            guard let value = input.clipboardText(), !value.isEmpty else { return }
-            let range = input.selectedRange
-            apply(richEdit(in: input, range: range, replacement: value) ?? MarkdownEdit(range, value))
         }
 
         func apply(_ edit: MarkdownEdit, focus: Bool = true) {
@@ -313,6 +294,7 @@ extension NoteTextView.Coordinator {
     }
 
     func detach(_ view: MarkdownTextInput) {
+        tools.closeBlocks()
         view.pictures.discard()
         view.delegate = nil
         view.refreshControl = nil
@@ -345,6 +327,8 @@ extension NoteTextView.Coordinator {
         }
         view.onShortcut = { [weak self] in self?.command($0) }
         tools.onCommand = { [weak self] in self?.command($0) }
+        tools.onBlock = { [weak self] choice, context in self?.insertBlock(choice, at: context) }
+        tools.onFilterDismiss = { [weak self] in self?.owner.focused = false }
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         tap.delegate = self
         view.addGestureRecognizer(tap)

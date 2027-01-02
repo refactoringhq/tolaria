@@ -1,13 +1,13 @@
 import UIKit
 
 enum MarkdownTool {
-    case apply(MarkdownAction)
+    case apply(MarkdownAction, replacing: MarkdownCompletion? = nil)
     case complete(MarkdownEdit, timestamp: MarkdownTimestamp? = nil, command: MarkdownSlashCommand? = nil)
     case attachment, clipboard, undo, redo, done
 
     var timestamp: MarkdownTimestamp? {
         switch self {
-        case .apply(let action): action.timestamp
+        case .apply(let action, _): action.timestamp
         case .complete(_, let kind, _): kind
         default: nil
         }
@@ -39,6 +39,11 @@ final class MarkdownAccessory: UIInputView {
     private static let rowHeight: CGFloat = 50
     private var bottomSpace: NSLayoutConstraint?
     var onCommand: ((MarkdownTool) -> Void)?
+    var onBlock: ((MarkdownChoice, BlockMenu) -> Void)?
+    var onFilterDismiss: (() -> Void)?
+    var blockPanel: EditorBlockPicker?
+    var blockQuery: MarkdownCompletion?
+    private(set) var sourceMode = false
     private let scroll = UIScrollView()
     private let stack = UIStackView()
     private lazy var toolWidth: NSLayoutConstraint = {
@@ -46,12 +51,11 @@ final class MarkdownAccessory: UIInputView {
         fit.priority = UILayoutPriority(999)
         return fit
     }()
-    private var catalog = MarkdownCatalog()
-    private weak var insertControl: UIButton?
+    private(set) var catalog = MarkdownCatalog()
     private var picker: MarkdownPicker?
-    private var hiddenMatch: MarkdownCompletion?
+    var hiddenMatch: MarkdownCompletion?
     private var preserved: MarkdownPicker.Highlight?
-    private var active = Set<MarkdownAction>()
+    private(set) var active = Set<MarkdownAction>()
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 390, height: Self.rowHeight), inputViewStyle: .keyboard)
@@ -81,8 +85,6 @@ final class MarkdownAccessory: UIInputView {
             hairline.leadingAnchor.constraint(equalTo: leadingAnchor),
             hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
             hairline.heightAnchor.constraint(equalToConstant: 0.5),
-            scroll.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 5),
-            scroll.trailingAnchor.constraint(equalTo: done.leadingAnchor),
             scroll.topAnchor.constraint(equalTo: topAnchor),
             scroll.heightAnchor.constraint(equalToConstant: Self.rowHeight),
             done.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -5),
@@ -93,6 +95,7 @@ final class MarkdownAccessory: UIInputView {
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
         ])
+        layoutToolbar(done: done, hairline: hairline)
         normalTools()
     }
 
@@ -131,7 +134,7 @@ final class MarkdownAccessory: UIInputView {
         switch refresh {
         case .keep: break
         case .attachment:
-            if let insertControl { configureInsert(insertControl) }
+            if picker == nil { normalTools() }
         case .picker:
             preserved = picker?.highlight
             normalTools()
@@ -139,6 +142,8 @@ final class MarkdownAccessory: UIInputView {
     }
 
     func update(_ input: MarkdownTextInput, source: Bool, syntax: [MarkdownToken]) {
+        updateSourceMode(source)
+        if filteringBlocks { return }
         refreshStyles(input, source: source, syntax: syntax)
         guard input.isEditable, input.isFirstResponder, input.markedTextRange == nil else {
             suspend()
@@ -146,9 +151,26 @@ final class MarkdownAccessory: UIInputView {
         }
         let match = MarkdownCompletion(in: input.text, selection: input.selectedRange, syntax: syntax,
                                        sourceMode: source)
-        guard hiddenMatch != match || picker != nil else { return }
+        guard hiddenMatch != match || hasSuggestions else { return }
         hiddenMatch = nil
         guard let match else { suspend(); return }
+        if match.trigger == .slash {
+            if picker != nil { normalTools() }
+            showTypedBlocks(match, in: input)
+            return
+        }
+        showInlineSuggestions(match)
+    }
+
+    private func updateSourceMode(_ source: Bool) {
+        guard sourceMode != source else { return }
+        sourceMode = source
+        suspend()
+        normalTools()
+    }
+
+    private func showInlineSuggestions(_ match: MarkdownCompletion) {
+        closeBlocks()
         guard picker?.match != match else { return }
         let candidates = catalog.choices(for: match, label: { $0.label }, commandLabel: { $0.label })
         guard let suggestions = refreshedPicker(for: match, options: candidates) else { return }
@@ -181,15 +203,18 @@ final class MarkdownAccessory: UIInputView {
         if picker == nil { updateHighlights() }
     }
 
-    var hasSuggestions: Bool { picker != nil }
+    var hasSuggestions: Bool { picker != nil || blockPanel != nil }
+    var filteringBlocks: Bool { blockPanel?.context != nil }
 
     func suspend() {
+        closeBlocks()
         preserved = nil
         hiddenMatch = nil
         if picker != nil { normalTools() }
     }
 
-    func selectSuggestion(_ key: String) {
+    func selectSuggestion(_ key: String, backwards: Bool) {
+        if let blockPanel { return blockPanel.handle(key, backwards: backwards) }
         guard let picker else { return }
         switch key {
         case UIKeyCommand.inputEscape:
@@ -205,6 +230,7 @@ final class MarkdownAccessory: UIInputView {
 
     @discardableResult
     func commitCurrent() -> Bool {
+        if let blockPanel { return blockPanel.accept() }
         guard let picker else { return false }
         return commit(picker.current, matching: picker.match)
     }
@@ -244,22 +270,11 @@ final class MarkdownAccessory: UIInputView {
         scroll.contentOffset = .zero
     }
 
-    private func normalTools() {
+    func normalTools() {
         let offset = picker == nil ? scroll.contentOffset : .zero
         picker = nil
         clearItems()
-        let tools = [
-            button("text-b", MarkdownAction.bold.label, .apply(.bold)),
-            button("text-italic", MarkdownAction.italic.label, .apply(.italic)),
-            button("link", MarkdownAction.link.label, .apply(.link)),
-            menu("text-h", "headings", MarkdownAction.headings + [.paragraph]),
-            menu("list-bullets", "lists", MarkdownAction.lists + [.indent, .outdent]),
-            insertMenu(),
-            menu("dots-three", "more", [.strikethrough, .code, .highlight, .quote], extra: [
-                action(.clipboard, tr("command.note.pastePlainText"), image: .phosphor("clipboard-text")),
-                tableCommands()
-            ])
-        ]
+        let tools = toolbarButtons()
         tools.forEach { stack.addArrangedSubview($0) }
         updateHighlights()
         stack.distribution = .fillEqually
@@ -269,106 +284,39 @@ final class MarkdownAccessory: UIInputView {
 }
 
 private extension MarkdownAccessory {
+    private func layoutToolbar(done: UIButton, hairline: UIView) {
+        let left = safeAreaLayoutGuide.leadingAnchor
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            scroll.leadingAnchor.constraint(equalTo: left, constant: 5).isActive = true
+            scroll.trailingAnchor.constraint(equalTo: done.leadingAnchor).isActive = true
+            return
+        }
+        hairline.isHidden = true
+        isOpaque = false
+        backgroundColor = .clear
+        let surface = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+        surface.layer.cornerRadius = 24
+        surface.clipsToBounds = true
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        surface.isUserInteractionEnabled = false
+        insertSubview(surface, belowSubview: scroll)
+        let center = scroll.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor)
+        center.priority = .defaultHigh
+        let width = scroll.widthAnchor.constraint(equalToConstant: 332)
+        width.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            center, width, scroll.leadingAnchor.constraint(greaterThanOrEqualTo: left, constant: 5),
+            scroll.trailingAnchor.constraint(lessThanOrEqualTo: done.leadingAnchor, constant: -5),
+            surface.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
+            surface.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
+            surface.heightAnchor.constraint(equalToConstant: 46)
+        ])
+    }
+
     func updateHighlights() {
         for case let button as FormattingButton in stack.arrangedSubviews {
             button.highlightStyles(active)
         }
-    }
-
-    func action(_ tool: MarkdownTool, _ label: String, image: UIImage? = nil) -> UIAction {
-        let result = UIAction(title: label, image: image) { [weak self] _ in self?.onCommand?(tool) }
-        if case .apply(let item) = tool {
-            result.image = item.suggestionIcon
-            if active.contains(item) { result.state = .on }
-        }
-        return result
-    }
-
-    func menu(
-        _ icon: String, _ key: String, _ items: [MarkdownAction], extra: [UIMenuElement] = []
-    ) -> UIButton {
-        let control = button(icon, tr("editor.formatting." + key))
-        control.formats = items
-        control.menu = UIMenu(children: [formatActions(items)] + extra)
-        control.showsMenuAsPrimaryAction = true
-        return control
-    }
-
-    // The buttons outlive the selection. Resolve checkmarks at menu presentation.
-    func formatActions(_ items: [MarkdownAction]) -> UIDeferredMenuElement {
-        UIDeferredMenuElement.uncached { [weak self] complete in
-            guard let self else { complete([]); return }
-            complete(items.map { self.action(.apply($0), $0.label) })
-        }
-    }
-
-    func button(_ icon: String, _ label: String, _ tool: MarkdownTool? = nil) -> FormattingButton {
-        let control = FormattingButton(type: .system)
-        control.accessibilityLabel = label
-        control.titleLabel?.font = UIFont(name: "Phosphor", size: 23)
-        control.setTitle(Phosphor.glyph(icon), for: .normal)
-        control.setTitleColor(.label, for: .normal)
-        if let tool {
-            let tap = UIAction { [weak self] _ in self?.onCommand?(tool) }
-            control.addAction(tap, for: .touchUpInside)
-        }
-        if case .apply(let item) = tool { control.formats = [item] }
-        control.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        control.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        return control
-    }
-}
-
-private extension MarkdownAccessory {
-    func insertMenu() -> UIButton {
-        let control = button("plus", tr("editor.formatting.insert"))
-        insertControl = control
-        configureInsert(control)
-        control.showsMenuAsPrimaryAction = true
-        return control
-    }
-
-    func configureInsert(_ control: UIButton) {
-        let blocks: [MarkdownAction] = [.table, .codeBlock, .mathBlock, .mermaid, .whiteboard, .divider]
-        control.menu = UIMenu(children: [formatActions([.wikilink]), attachmentMenu(), formatActions(blocks)])
-    }
-
-    func attachmentMenu() -> UIMenuElement {
-        let title = tr("editor.formatting.attachment")
-        let icon = UIImage.phosphor("paperclip")
-        let pick = action(.attachment, title, image: icon)
-        guard !catalog.media.isEmpty else { return pick }
-        let files = UIDeferredMenuElement.uncached { [weak self] complete in
-            guard let self, let input = self.host else { complete([]); return }
-            let selection = input.selectedRange
-            let snapshot = input.text ?? ""
-            let items = self.catalog.media.map { media in
-                media.menuItem { [weak self, weak input] in
-                    guard let self, let input, self.host === input, input.isEditable, input.markedTextRange == nil,
-                          input.selectedRange == selection, input.text.utf8.elementsEqual(snapshot.utf8),
-                          self.catalog.allowsInsertion(of: media) else { return }
-                    self.onCommand?(.complete(MarkdownEdit(selection, media.markdown)))
-                }
-            }
-            complete(items)
-        }
-        return UIMenu(title: title, image: icon, children: [pick, files])
-    }
-}
-
-private final class FormattingButton: UIButton {
-    var formats: [MarkdownAction] = []
-
-    func highlightStyles(_ active: Set<MarkdownAction>) {
-        let selected = !active.isDisjoint(with: formats)
-        guard accessibilityTraits.contains(.selected) != selected else { return }
-        if selected {
-            accessibilityTraits.insert(.selected)
-        } else {
-            accessibilityTraits.remove(.selected)
-        }
-        backgroundColor = selected ? tintColor.withAlphaComponent(0.13) : .clear
-        setTitleColor(selected ? .tintColor : .label, for: .normal)
-        layer.cornerRadius = 11
     }
 }

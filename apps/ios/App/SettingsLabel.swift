@@ -30,3 +30,23 @@ struct SettingsLabel: View {
         .frame(minHeight: 29)
     }
 }
+
+/// Keep the system Form, including its Dynamic Type and accessibility behavior.
+struct SettingsHeading: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.regular))
+            .foregroundStyle(.secondary)
+            .textCase(nil)
+    }
+}
+
+extension View {
+    func settingsRows() -> some View {
+        listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+    }
+}

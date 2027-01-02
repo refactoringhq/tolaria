@@ -3,33 +3,41 @@ import SwiftUI
 
 struct LocalPDF: View {
     let file: PreparedFile
-    @State private var document: PDFDocument?
-    @State private var unavailable = false
+    @State private var reader: PDFReader?
+    @State private var unavailable: URL?
 
     var body: some View {
         Group {
-            if let document {
-                PDFPages(document: document)
-                    .accessibilityLabel(file.url.lastPathComponent)
-                    .accessibilityIdentifier("file.pdf")
-            } else if unavailable {
+            if let reader, reader.file.url == file.url {
+                VStack(spacing: 0) {
+                    PDFFindBar(reader: reader)
+                    PDFPages(reader: reader)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel(file.url.lastPathComponent)
+                        .accessibilityIdentifier("file.pdf")
+                    PDFPageBar(reader: reader)
+                }
+                .id(file.url)
+                .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged)) {
+                    reader.pageChanged($0.object as? PDFView)
+                }
+                .onDisappear { reader.clearSearch() }
+            } else if unavailable == file.url {
                 UnsupportedFile()
             } else {
                 ProgressView()
             }
         }
         .task(id: file.url) {
-            guard let loaded = PDFDocument(url: file.url), !loaded.isLocked, loaded.pageCount > 0 else {
-                unavailable = true
-                return
-            }
-            document = loaded
+            guard !Task.isCancelled, reader?.file.url != file.url else { return }
+            reader = PDFReader(file: file)
+            unavailable = reader == nil ? file.url : nil
         }
     }
 }
 
 private struct PDFPages: UIViewRepresentable {
-    let document: PDFDocument
+    let reader: PDFReader
 
     func makeUIView(context: Context) -> PDFView {
         let view = OfflinePDF()
@@ -38,12 +46,16 @@ private struct PDFPages: UIViewRepresentable {
         view.displayMode = .singlePageContinuous
         view.displaysPageBreaks = true
         view.backgroundColor = .secondarySystemBackground
-        view.document = document
+        view.document = reader.document
+        reader.view = view
         return view
     }
 
     func updateUIView(_ uiView: PDFView, context: Context) {
-        if uiView.document !== document { uiView.document = document }
+        if uiView.document !== reader.document {
+            uiView.document = reader.document
+            reader.view = uiView
+        }
     }
 
     // Only navigation inside this PDF is interactive. Never open external URLs, files or form submissions.

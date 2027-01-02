@@ -53,7 +53,7 @@ struct MarkdownPictures {
 
 /// Pair delimiters once. A failed parse must not scan the remaining document
 /// again for every incomplete opener or consume the next valid image.
-private struct PictureDelimiters {
+struct PictureDelimiters {
     typealias Link = MarkdownPictures.Link
 
     private var square = Pairs()
@@ -119,6 +119,19 @@ private struct PictureDelimiters {
             square.stack.removeLast(square.stack.count - destination.depth)
         }
         round.close(at: position)
+    }
+
+    /// Inline code or an image can own the visible token inside a link.
+    /// Include its hidden destination even when the caret is in raw source.
+    func linkEnd(for selection: NSRange) -> Int? {
+        let index = NSMaxRange(selection) - 1
+        let labels = links.filter { $0.label.lowerBound - 1 <= index && index <= $0.end }
+        let images = openers.compactMap { start -> Int? in
+            guard start <= index, let stop = square.ends[start + 1] else { return nil }
+            let end = square.ends[start + 2] == stop - 1 ? stop : round.ends[stop + 1]
+            return end.flatMap { index <= $0 ? $0 + 1 : nil }
+        }
+        return (labels.map { $0.end + 1 } + images).max()
     }
 
     func picture(at start: Int, in text: NSString) -> MarkdownPictures.Picture? {

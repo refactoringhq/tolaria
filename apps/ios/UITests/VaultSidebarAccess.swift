@@ -24,6 +24,15 @@ extension XCUIApplication {
         return sync
     }
 
+    func showFavoriteShortcuts() {
+        let shortcuts = buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.favorite.'"))
+        guard !shortcuts.firstMatch.exists else { return }
+        let disclosure = buttons["favorites.collapse"].firstMatch
+        XCTAssertTrue(disclosure.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        disclosure.tap()
+        XCTAssertTrue(shortcuts.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
     func showInboxFromSidebar() {
         let inbox = buttons["sidebar.Inbox"].firstMatch
         XCTAssertTrue(inbox.wait(for: \.isHittable, toEqual: true, timeout: 6))

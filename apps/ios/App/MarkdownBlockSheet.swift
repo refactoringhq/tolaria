@@ -22,7 +22,9 @@ struct MarkdownBlockSheet: View {
                     }
                 }
             }
-            .navigationTitle(tr(session.category == .table ? "editor.table.edit" : "editor.sourceBlock.edit"))
+            .navigationTitle(session.creationTitle ?? tr(
+                session.category == .table ? "editor.table.edit" : "editor.sourceBlock.edit"
+            ))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

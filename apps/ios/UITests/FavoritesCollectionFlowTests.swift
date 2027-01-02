@@ -17,6 +17,7 @@ final class FavoritesCollectionFlowTests: XCTestCase {
     }
 
     func testFavoritesOpensFromBrowseEvenWithoutShortcuts() {
+        if app.buttons["favorites.collapse"].firstMatch.exists { app.showFavoriteShortcuts() }
         let canMoveDown = shortcuts.count > 1
         let first = shortcuts.firstMatch
         let path = first.exists ? String(first.identifier.dropFirst("sidebar.favorite.".count)) : nil
@@ -42,6 +43,7 @@ final class FavoritesCollectionFlowTests: XCTestCase {
     }
 
     func testFavoriteReorderingIsHiddenWhenSortedOrFiltered() throws {
+        if app.buttons["favorites.collapse"].firstMatch.exists { app.showFavoriteShortcuts() }
         try XCTSkipUnless(shortcuts.count > 1, "Needs a disposable vault with two starred notes")
         tap("sidebar.Favorites")
         sort("Title")
@@ -52,6 +54,38 @@ final class FavoritesCollectionFlowTests: XCTestCase {
         let field = app.textFields["library.filterField"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         checkHiddenReorder()
+    }
+
+    func testFavoriteShortcutsStartCollapsedAndCanBeToggledIndependently() throws {
+        let disclosure = app.buttons["favorites.collapse"].firstMatch
+        try XCTSkipUnless(disclosure.exists, "Needs a disposable vault with a starred note")
+        XCTAssertFalse(shortcuts.firstMatch.exists)
+        XCTAssertEqual(disclosure.label, "Expand Favorites")
+        app.showFavoriteShortcuts()
+        XCTAssertEqual(disclosure.label, "Collapse Favorites")
+        disclosure.tap()
+        XCTAssertTrue(shortcuts.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(disclosure.label, "Expand Favorites")
+        XCTAssertTrue(app.buttons["sidebar.Favorites"].firstMatch.isHittable)
+    }
+
+    func testSelectedFavoritesKeepsItsOwnDisclosureOnPhone() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let disclosure = app.buttons["favorites.collapse"].firstMatch
+        try XCTSkipUnless(disclosure.exists, "Needs a disposable vault with a starred note")
+        tap("sidebar.Favorites")
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.showVaultSidebar()
+        let row = app.buttons["sidebar.Favorites"].firstMatch
+        XCTAssertTrue(row.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(disclosure.isHittable)
+        XCTAssertLessThanOrEqual(row.frame.maxX, disclosure.frame.minX + 1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Selected Favorites with independent disclosure"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.showFavoriteShortcuts()
+        XCTAssertTrue(row.isSelected)
     }
 
     private func checkHiddenReorder() {

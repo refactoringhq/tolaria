@@ -8,6 +8,7 @@ struct SidebarRowLabel<Icon: View>: View {
     let count: Int
     let selected: Bool
     let split: Bool
+    var hasDisclosure = false
     @ViewBuilder let icon: () -> Icon
 
     var body: some View {
@@ -22,14 +23,24 @@ struct SidebarRowLabel<Icon: View>: View {
                     accessory
                 }
             } else {
-                HStack(spacing: split ? 8 : 14) {
+                HStack(spacing: split ? 8 : 10) {
                     mark
-                    VStack(alignment: .leading, spacing: 2) {
-                        standardLabel
-                        subtitle
+                    HStack(spacing: hasDisclosure ? 6 : 14) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            standardLabel
+                            subtitle
+                        }
+                        accessory
                     }
-                    accessory
                 }
+            }
+        }
+        .background {
+            if split && selected {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.10))
+                    .frame(minHeight: 40)
+                    .padding(.horizontal, -9)
             }
         }
         .contentShape(Rectangle())
@@ -43,14 +54,14 @@ struct SidebarRowLabel<Icon: View>: View {
     }
 
     private var mark: some View {
-        icon().frame(minWidth: 24).accessibilityHidden(true)
+        icon().scaleEffect(split ? 0.8 : 1).frame(minWidth: 24).accessibilityHidden(true)
     }
 
     @ViewBuilder private var accessory: some View {
         if !split {
             if selected {
                 PhosphorMark("check", size: 17).foregroundStyle(.tint)
-            } else {
+            } else if !hasDisclosure {
                 PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
             }
         }
@@ -72,14 +83,14 @@ struct SidebarRowLabel<Icon: View>: View {
     }
 
     private var name: some View {
-        Text(title).font(.body)
+        Text(title).font(split ? .subheadline : .body)
             .fontWeight(split && selected ? .semibold : .regular)
             .foregroundStyle(split && selected ? Color.accentColor : .primary)
     }
 
     private var total: some View {
         Text(count, format: .number)
-            .font(.subheadline.monospacedDigit())
+            .font((split ? Font.footnote : .subheadline).monospacedDigit())
             .foregroundStyle(.libraryDetail)
             .lineLimit(1)
             .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
