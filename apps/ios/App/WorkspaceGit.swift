@@ -109,35 +109,33 @@ extension Workspace {
         }
     }
 
-    func commit(_ message: String, push: Bool) {
-        guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            failed = "mobile.git.emptyCommitMessage"
-            return
+    private func readyRepository(automatic: Bool) -> (Vault, URL)? {
+        guard let vault = active, let url = vault.repositoryURL else { return nil }
+        guard state.gitModeReady else {
+            if !automatic { presented = .sync }
+            return nil
         }
-        runGit(message: message, sync: push)
+        return (vault, url)
     }
 
     func runGit(
-        message: String? = nil, sync: Bool = true, resolution: GitResolution? = nil,
+        commit: ReviewedCommit? = nil, sync: Bool = true, resolution: GitResolution? = nil,
         automatic: Bool = false, approval: GitUploadReview? = nil
     ) {
-        guard let vault = active, let url = vault.repositoryURL else { return }
-        guard state.gitModeReady else {
-            if !automatic { presented = .sync }
-            return
-        }
+        guard let (vault, url) = readyRepository(automatic: automatic) else { return }
+        guard !sync || commit?.partialPaths == nil else { return }
         perform("mobile.sync.local", transferring: true) { [self] in
-            captureGitAction(message, resolution: resolution, automatic: automatic)
+            captureGitAction(commit?.message, resolution: resolution, automatic: automatic)
             syncing = true
             defer { syncing = false; progress = nil; progressID = nil }
             do {
                 try await recoverOperations()
-                let revision = try await prepareGit(vault, message: message, approval: approval)
+                let revision = try await prepareGit(vault, commit: commit, approval: approval)
                 if sync {
                     try await synchronizeGit(vault, url: url, revision: revision, resolution: resolution)
                 }
             } catch let review as GitUploadReview {
-                uploadReview = PendingUpload(vault: vault.id, review: review, message: message, sync: sync)
+                uploadReview = PendingUpload(vault: vault.id, review: review, commit: commit, sync: sync)
                 failedSync(vault, kind: .local)
             } catch is CancellationError {
                 await refreshAfterInterruption()
@@ -156,12 +154,15 @@ extension Workspace {
         state.telemetry.capture(.git(automatic ? .autoSync : kind))
     }
 
-    private func prepareGit(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> Int {
+    private func prepareGit(_ vault: Vault, commit: ReviewedCommit?, approval: GitUploadReview?) async throws -> Int {
         try await state.persistHistory()
         let revision = syncRecord.pendingRevision
         let pending = syncRecord.pendingPaths.map(\.path)
-        if let commit = try await checkpoint(vault, message: message, approval: approval) {
-            state.patch(vault) { $0.recordCommit(commit, through: revision) }
+        if let sha = try await checkpoint(vault, commit: commit, approval: approval) {
+            state.patch(vault) {
+                $0.recordCommit(sha, through: revision, including: commit?.partialPaths,
+                                remaining: commit?.selection.remainingPaths ?? [])
+            }
         }
         uploadReview = nil
         // Record ignored files before checkout can replace the vault's ignore rules.
@@ -173,24 +174,32 @@ extension Workspace {
         return revision
     }
 
-    private func checkpoint(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> String? {
+    private func checkpoint(
+        _ vault: Vault, commit: ReviewedCommit?, approval: GitUploadReview?
+    ) async throws -> String? {
         if try await !git.isDirty(at: vault.root) {
-            if message != nil { throw GitFailure.noChanges }
+            if commit != nil { throw GitFailure.noChanges }
             return nil
         }
-        guard !manualGit || message != nil else { throw GitFailure.dirty }
+        guard !manualGit || commit != nil else { throw GitFailure.dirty }
         state.patch(vault) { $0.phase = .checkpoint }
-        let sha = try await commitReviewed(vault, message: message, approval: approval)
-        if message != nil { state.telemetry.capture(.commitMade) }
+        let sha = try await commitReviewed(vault, commit: commit, approval: approval)
+        if commit != nil { state.telemetry.capture(.commitMade) }
         commitDraft = ""
         return sha
     }
 
-    private func commitReviewed(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> String {
+    private func commitReviewed(
+        _ vault: Vault, commit: ReviewedCommit?, approval: GitUploadReview?
+    ) async throws -> String {
         let author = try await account.restore().gitAuthor
         guard let operations else { throw WorkspaceFileError.externalChange }
         let protected = try await operations.retainPrivateFiles(syncRecord.localOnlyPaths)
-        return try await git.commit(at: vault.root, message: message ?? "Update vault from Tolaria mobile",
+        if let commit {
+            return try await git.commit(at: vault.root, message: commit.message, author: author,
+                                        selection: commit.selection, protecting: protected, allowing: approval)
+        }
+        return try await git.commit(at: vault.root, message: "Update vault from Tolaria mobile",
                                     author: author, protecting: protected, allowing: approval)
     }
 
@@ -356,44 +365,5 @@ private extension GitHubSession {
 private extension Optional where Wrapped == GitHubSession {
     var gitAuthor: GitAuthor {
         self?.gitAuthor ?? GitAuthor(name: "Tolaria mobile", email: "mobile@tolaria.app")
-    }
-}
-
-private struct GitIssue {
-    var kind = SyncRecord.Failure.local
-    var key = "mobile.sync.local"
-    var resetReview = false
-
-    init(_ error: Error) {
-        if let account = error as? GitHubError {
-            key = account.messageKey
-            switch account {
-            case .network, .timeout: kind = .retry
-            default: kind = .authentication
-            }
-        } else if let failure = error as? GitFailure {
-            reflect(failure)
-        }
-    }
-
-    private mutating func reflect(_ failure: GitFailure) {
-        switch failure {
-        case .authentication:
-            key = "mobile.sync.authentication"
-            kind = .authentication
-        case .dirty:
-            key = "mobile.git.uncommitted"
-            resetReview = true
-        case .noChanges: key = "git.commitMessage.noChanges"
-        case .staleReview, .remoteChanged:
-            key = "mobile.sync.stale"
-            resetReview = true
-        case .operation:
-            key = "mobile.vaults.requestFailed"
-            kind = .retry
-        case .rejected, .unsupportedConflict:
-            resetReview = true
-        default: break
-        }
     }
 }

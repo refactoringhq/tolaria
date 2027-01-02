@@ -28,6 +28,8 @@ struct GitTree {
 
     let files: [String: Blob]
 
+    init() { files = [:] }
+
     init(index: OpaquePointer) throws {
         var values: [String: Blob] = [:]
         var names: Set<String> = []

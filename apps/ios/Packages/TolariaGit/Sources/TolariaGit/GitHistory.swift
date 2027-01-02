@@ -30,6 +30,8 @@ extension GitRepository {
             do {
                 let result = try integrate(transport, branch: branch, initial: expected, author: author,
                                            resolution: attempt == 1 ? resolution : nil)
+                // Edits can arrive during transfer, and checkout can expose newly unignored files.
+                try ensureClean()
                 guard initial.map(gitID) != expected.map(gitID) else { return result }
                 return result == .pushed || result == .unchanged ? .updated : result
             } catch let race as GitPushRace {

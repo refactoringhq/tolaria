@@ -3,6 +3,23 @@ import XCTest
 @testable import TolariaGit
 
 final class GitLocalFilesTests: XCTestCase {
+    func testFinalInventoryRejectsTrackedEditMadeAfterSync() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        let result = try await vault.sync()
+        XCTAssertEqual(result, .unchanged)
+        try vault.save("Edited while reloading")
+        let local = try await vault.client.localFiles(at: vault.root, among: [])
+        XCTAssertTrue(local.isEmpty)
+        do {
+            _ = try await vault.client.localFiles(at: vault.root, among: [], verifyingTracked: true)
+            XCTFail("Acknowledged changed bytes in a tracked file")
+        } catch GitFailure.dirty {}
+        XCTAssertEqual(try vault.read(), "Edited while reloading")
+        XCTAssertEqual(try vault.run(["status", "--porcelain"], in: vault.root), " M Note.md")
+    }
+
     func testIncludesHiddenPackagesDependenciesAndNestedIgnoredFilesWithoutAnIndexedHint() async throws {
         let vault = try GitFixture()
         defer { try? vault.close() }

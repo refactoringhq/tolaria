@@ -1,10 +1,17 @@
 import SwiftUI
 import TolariaGit
 
+struct ReviewedCommit {
+    let message: String
+    let selection: GitCommitSelection
+
+    var partialPaths: Set<String>? { selection.isComplete ? nil : selection.paths }
+}
+
 struct PendingUpload {
     let vault: String
     let review: GitUploadReview
-    let message: String?
+    let commit: ReviewedCommit?
     let sync: Bool
 }
 
@@ -24,7 +31,7 @@ struct UploadReviewSection: View {
                 .confirmationDialog(tr("mobile.native.privateFiles"), isPresented: $confirming) {
                     Button(tr("mobile.native.uploadConfirm")) {
                         guard model.active?.id == request.vault else { return }
-                        model.runGit(message: request.message, sync: request.sync, approval: request.review)
+                        model.runGit(commit: request.commit, sync: request.sync, approval: request.review)
                     }
                 } message: { Text(tr("mobile.native.uploadWarning")) }
         }

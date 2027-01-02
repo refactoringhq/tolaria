@@ -23,7 +23,7 @@ extension GitClient {
         let metadata = root.appending(path: ".git")
         guard try GitPaths.itemKind(metadata) == .typeDirectory else { throw GitFailure.unsafeRepository }
         let journal = metadata.appending(path: "tolaria-checkout.json")
-        guard try GitPaths.itemKind(journal) != nil else { return }
+        guard try GitPaths.itemKind(journal) != nil || GitSelectedLease.pending(at: root) else { return }
         try perform { _ = try GitRepository(root: root) }
     }
 

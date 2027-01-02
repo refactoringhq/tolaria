@@ -47,6 +47,12 @@ Recheck the following on the disposable Apple targets before accepting the chang
 - Try both swipe directions and a long press on a different row with unsaved edits open. Verify active text, selection, Undo and draft state. Use at least two favorites to exercise manual, filtered and alphabetical order.
 - Run the hardware-keyboard Tide fixture for typography and Find, plus the inspector shortcuts. Check divider reversal and snap distances on a wide iPad and in a narrow split. Record skips and exact simulator versions.
 
+### Manual Git fixtures
+
+- Run `SelectedCommitTests` with `TOLARIA_SELECTED_COMMIT_FIXTURE=1` in the UI test runner. Use only a disposable local clone with AutoGit off, no staged files and exactly two changed notes. Commit `Harbor.md` containing “First harbor”, then change it to “Second harbor” and edit `Inland.md`. Check the preview and choose only Harbor. Commit and sync must be unavailable. Reopening the picker must show only Inland. Check keyboard navigation and a narrow iPad split as well as a large sheet.
+- Use `GitSelectedInitialTests` for the first commit in an empty clone and `GitSelectedBlobTests` for the consent and content race. `GitSelectedRecoveryTests` simulates interruption before and after branch publication. Verify refusal to overwrite an unrelated lock, index, pre-staged change or changed working file. In `SelectedFolderReceiptTests`, check the remaining paths after a partial folder move. A late edit must keep its badge.
+- The Mac ran 121 Git tests and 1,581 core tests in the combined fifty build, including the Quick Find work in progress. The unsigned build for testing passed. The Git destinations were disposable local repositories. The tests simulate persisted crash states. They do not prove physical termination at every filesystem boundary. Real private GitHub authentication, push, recovery and signed migration remain separate checks.
+
 ### Setup, import and image fixtures
 
 - All 1,572 core tests and the unsigned simulator build passed on the Mac at library48. An additional unsigned build at library49 passed with the revised Inbox date spacing and introduction. Both iPhone Welcome replays used the same disposable Personal vault. Its 23 file hashes and 29 path permissions stayed unchanged. The second capture matches the Studio heading wrap and places Get started at roughly 687 pt from the top at 402 pt wide. The safe area, text metrics and secondary actions still differ. The replay offers a tour and GitHub sign-in. Test first launch with sample notes and the iPad sheet separately.

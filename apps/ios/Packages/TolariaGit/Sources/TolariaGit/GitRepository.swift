@@ -6,14 +6,16 @@ final class GitRepository {
     let raw: OpaquePointer
     let root: URL
 
-    init(root: URL, readOnly: Bool = false) throws {
+    init(root: URL, readOnly: Bool = false, publishingSelection: Bool = false) throws {
         let directory = try GitPaths.validateRoot(root)
         self.root = directory
         raw = try Self.open(directory, forCheckout: false)
         if readOnly {
+            if !publishingSelection, try GitSelectedLease.pending(at: root) { throw GitFailure.staleReview }
             let journal = root.appending(path: ".git/tolaria-checkout.json")
             guard try GitPaths.itemKind(journal) == nil else { throw GitFailure.staleReview }
         } else {
+            try GitSelectedLease.recover(in: self)
             try recoverCheckout()
         }
     }
@@ -36,11 +38,37 @@ final class GitRepository {
         }
     }
 
+    /// Both selected commits and sync must reject flags that can hide
+    /// working changes. They also prevent a safe local-copy removal review.
+    func requireVisibleEntries(_ index: OpaquePointer) throws {
+        for offset in 0..<git_index_entrycount(index) {
+            try Task.checkCancellation()
+            guard let item = git_index_get_byindex(index, offset)?.pointee,
+                  item.flags & UInt16(GIT_INDEX_ENTRY_VALID.rawValue) == 0,
+                  item.flags_extended & UInt16(GIT_INDEX_ENTRY_EXTENDED_FLAGS.rawValue) == 0 else {
+                throw GitFailure.dirty
+            }
+        }
+    }
+
+    private func refreshVisibleIndex() throws {
+        var index: OpaquePointer?
+        try checkGit(git_repository_index(&index, raw))
+        defer { git_index_free(index) }
+        guard let index else { throw GitFailure.unsafeRepository }
+        try checkGit(git_index_read(index, 0))
+        try requireVisibleEntries(index)
+    }
+
     func isDirty(preparingCommit: Bool = false) throws -> Bool {
+        // The same repository handle can span a fetch or push. Reload
+        // explicitly, then ask status to use exactly the inspected index.
+        try refreshVisibleIndex()
         var options = git_status_options()
         try checkGit(git_status_options_init(&options, UInt32(GIT_STATUS_OPTIONS_VERSION)))
         options.update_index = GIT_INDEX_UPDATE_NONE
         options.flags = GIT_STATUS_INCLUDE_UNTRACKED.rawValue | GIT_STATUS_RECURSE_UNTRACKED_DIRS.rawValue
+        options.flags |= GIT_STATUS_NO_RELOAD_INDEX.rawValue
         var status: OpaquePointer?
         try checkGit(git_status_workdir(&status, raw, &options))
         defer { git_status_free(status) }

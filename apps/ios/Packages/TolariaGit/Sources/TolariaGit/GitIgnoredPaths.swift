@@ -9,7 +9,10 @@ extension GitClient {
         try perform {
             let repo = try GitRepository(root: root, readOnly: true)
             let inventory = try repo.worktreeFiles().union(paths)
-            return try repo.ignoredPaths(among: Array(inventory), verifyingTracked: verifyingTracked)
+            let ignored = try repo.ignoredPaths(among: Array(inventory), verifyingTracked: verifyingTracked)
+            // Tracked files can change while the workspace reloads after sync.
+            if verifyingTracked { try repo.ensureClean() }
+            return ignored
         }
     }
 

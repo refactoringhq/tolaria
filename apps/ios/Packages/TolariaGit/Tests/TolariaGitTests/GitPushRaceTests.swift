@@ -50,6 +50,57 @@ final class GitPushRaceTests: XCTestCase {
         XCTAssertEqual(try vault.run(["rev-list", "--count", "HEAD"], in: vault.origin), "3")
     }
 
+    func testLateEditDuringSelectedPushStaysPendingUntilNextCommit() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        try vault.save("Selected")
+        let review = try await vault.client.commitReview(at: vault.root)
+        _ = try await vault.submit(review.selection(paths: ["Note.md"]))
+        do {
+            _ = try await compete(vault) { try vault.save("Later edit") }
+            XCTFail("Reported later edits as pushed")
+        } catch GitFailure.dirty {}
+        XCTAssertEqual(try vault.run(["show", "HEAD:Note.md"], in: vault.origin), "Selected")
+        XCTAssertEqual(try vault.read(), "Later edit")
+        let pending = try await vault.client.commitReview(at: vault.root)
+        XCTAssertEqual(pending.files.map(\.path), ["Note.md"])
+        _ = try await vault.submit(pending.selection(paths: ["Note.md"]))
+        let result = try await vault.sync()
+        XCTAssertEqual(result, .pushed)
+        XCTAssertEqual(try vault.run(["show", "HEAD:Note.md"], in: vault.origin), "Later edit")
+    }
+
+    func testLateEditDuringMergePushPreservesBothUpdates() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await prepare(vault)
+        try vault.changeRemote("Incoming")
+        do {
+            _ = try await compete(vault) { try vault.save("Edited after checkout") }
+            XCTFail("Reported a clean checkout after a concurrent edit")
+        } catch GitFailure.dirty {}
+        XCTAssertEqual(try vault.read(), "Edited after checkout")
+        XCTAssertEqual(try vault.run(["show", "HEAD:Phone.md"], in: vault.origin), "Local")
+        XCTAssertEqual(try vault.run(["show", "HEAD:Note.md"], in: vault.origin), "Incoming")
+    }
+
+    func testPullRemovingIgnoreRuleCannotAcknowledgeNewlyVisibleFile() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try vault.changeRemote("Local.md\n", path: ".gitignore")
+        try await vault.clone()
+        try vault.save("Private", at: vault.root.appending(path: "Local.md"))
+        try vault.changeRemote("# obsolete\n", path: ".gitignore")
+        do {
+            _ = try await vault.sync()
+            XCTFail("Reported an untracked note as synced after checkout")
+        } catch GitFailure.dirty {}
+        XCTAssertEqual(try vault.read(".gitignore"), "# obsolete\n")
+        XCTAssertEqual(try vault.read("Local.md"), "Private")
+        XCTAssertEqual(try vault.run(["status", "--porcelain"], in: vault.root), "?? Local.md")
+    }
+
     func testConflictDecisionIsNeverReusedAfterCompetingPush() async throws {
         let vault = try GitFixture()
         defer { try? vault.close() }

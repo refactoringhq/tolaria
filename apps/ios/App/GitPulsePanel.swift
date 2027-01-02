@@ -130,18 +130,29 @@ private struct CommittedFile: View {
         PulseReader(vault: vault) { client in
             try await client.pulsePreview(at: vault.root, file: file)
         } content: { preview in
-            List {
-                Section { Text(verbatim: file.path).font(.subheadline) }
-                if file.kind != .added {
-                    Section(tr("mobile.git.pulseBefore")) { source(preview.before) }
-                }
-                if file.kind != .deleted {
-                    Section(tr("mobile.git.pulseAfter")) { source(preview.after) }
-                }
-            }
-            .accessibilityIdentifier("pulse.preview")
+            GitPreviewList(path: file.path, kind: file.kind, preview: preview)
+                .accessibilityIdentifier("pulse.preview")
         }
         .navigationTitle(tr("mobile.native.preview"))
+    }
+}
+
+struct GitPreviewList: View {
+    let path: String
+    let kind: GitPulse.File.Kind
+    let preview: GitPulse.Preview
+
+    var body: some View {
+        List {
+            Section { Text(verbatim: path).font(.subheadline) }
+            if kind != .added {
+                Section(tr("mobile.git.pulseBefore")) { source(preview.before) }
+            }
+            if kind != .deleted {
+                Section(tr("mobile.git.pulseAfter")) { source(preview.after) }
+            }
+        }
+        .textSelection(.enabled)
     }
 
     @ViewBuilder private func source(_ value: GitPreview?) -> some View {
@@ -156,7 +167,7 @@ private struct CommittedFile: View {
     }
 }
 
-private struct PulseReader<Value: Sendable, Content: View>: View {
+struct PulseReader<Value: Sendable, Content: View>: View {
     @Environment(Workspace.self) private var model
     @State private var value: Value?
     @State private var failed = false

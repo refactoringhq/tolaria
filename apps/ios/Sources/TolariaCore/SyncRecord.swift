@@ -82,13 +82,21 @@ struct SyncRecord: Codable, Equatable, Sendable {
     }
 
     /// Local history covers only this revision. Network delivery still has to succeed.
-    mutating func recordCommit(_ sha: String, through checkpoint: Int) {
-        pendingPaths.removeAll { $0.revision <= checkpoint }
+    /// A partial commit leaves work on disk, even when the remaining changes
+    /// came from another editor and have no corresponding app revision.
+    mutating func recordCommit(
+        _ sha: String, through checkpoint: Int, including paths: Set<String>? = nil, remaining: Set<String> = []
+    ) {
+        if let paths {
+            acknowledgePartial(paths, remaining: remaining, through: checkpoint)
+        } else {
+            pendingPaths.removeAll { $0.revision <= checkpoint }
+        }
         lastCommitId = String(sha.prefix(8))
         phase = nil
         // A local checkpoint says nothing about the remote versions under review.
         guard status != .diverged else { return }
-        status = pendingPaths.isEmpty ? .committed : .pending
+        status = paths == nil && pendingPaths.isEmpty ? .committed : .pending
         // Saving locally cannot verify access to the remote repository.
         if error != .authentication { error = nil }
     }

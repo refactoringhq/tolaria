@@ -75,18 +75,10 @@ struct GitSyncControls: View {
                     .accessibilityIdentifier("git.automatic")
                 automaticRecovery
                 if model.state.loaded && model.manualGit {
-                    TextField(tr("mobile.git.commitMessage"), text: $workspace.commitDraft, axis: .vertical)
-                        .lineLimit(1...4).accessibilityIdentifier("git.message")
-                    Group {
-                        Button(tr("mobile.git.commitLocal"), phosphor: "hard-drive") {
-                            model.commit(model.commitDraft, push: false)
-                        }
-                        Button(tr("mobile.git.commitAndSync"), phosphor: "arrow-circle-up") {
-                            model.commit(model.commitDraft, push: true)
-                        }
+                    if let vault = model.active {
+                        CommitChangesButton(vault: vault)
+                            .disabled(needsDecision)
                     }
-                    .disabled(needsDecision || model.commitDraft
-                        .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             } footer: {
                 if model.state.automaticGitEnabled { Text(tr("mobile.settings.autoGitForeground")) }

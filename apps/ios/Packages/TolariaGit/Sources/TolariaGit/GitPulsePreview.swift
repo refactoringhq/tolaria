@@ -17,7 +17,7 @@ extension GitClient {
     }
 }
 
-private extension GitRepository {
+extension GitRepository {
     /// Look up the committed object by ID, never by opening a path from history.
     func preview(_ identifier: String?) throws -> GitPreview? {
         guard let identifier else { return .deleted }
@@ -35,7 +35,7 @@ private extension GitRepository {
         return .text(text, truncated: false)
     }
 
-    func fitsPreview(_ id: inout git_oid) throws -> Bool {
+    private func fitsPreview(_ id: inout git_oid) throws -> Bool {
         var database: OpaquePointer?
         try checkGit(git_repository_odb(&database, raw))
         defer { git_odb_free(database) }
