@@ -18,6 +18,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,38 +49,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Draw
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.FormatBold
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -133,8 +102,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
-import md.tolaria.android.core.library.CollectionScope
-import md.tolaria.android.core.library.DeepLinkCodec
 import md.tolaria.android.core.markdown.EditorFindEngine
 import md.tolaria.android.core.markdown.FormatAction
 import md.tolaria.android.core.markdown.FrontmatterParser
@@ -154,19 +121,22 @@ import md.tolaria.android.model.EditorFontChoice
 import md.tolaria.android.model.FileKind
 import md.tolaria.android.model.Note
 import md.tolaria.android.model.NoteWidth
-import md.tolaria.android.model.PropertyValue
 import md.tolaria.android.model.WorkspaceEdit
 import md.tolaria.android.state.ActiveOverlay
 import md.tolaria.android.state.EditorViewMode
-import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
 import md.tolaria.android.ui.components.EmptyCollectionView
+import md.tolaria.android.ui.components.NoteThumbnailPreview
 import md.tolaria.android.ui.components.expressivePressScale
 import md.tolaria.android.ui.components.formatRowTimestamp
 import md.tolaria.android.ui.components.tolariaFilterChipColors
+import md.tolaria.android.ui.theme.InterFontFamily
+import md.tolaria.android.ui.theme.InterTightFontFamily
 import md.tolaria.android.ui.theme.LocalTolariaColors
+import md.tolaria.android.ui.theme.PhosphorIcons
 import md.tolaria.android.ui.theme.TolariaExtendedColors
+import md.tolaria.android.ui.theme.TolariaIcons
 import java.io.File
 
 @Composable
@@ -185,7 +155,6 @@ fun NoteEditorPane(
     val ext = LocalTolariaColors.current
     val note = state.selectedNote
     val vaultRoot = remember(state.catalog.activeSummary()?.id) { viewModel.vaultRootForCurrent() }
-    val clipboard = LocalClipboardManager.current
 
     if (note == null) {
         Box(
@@ -196,7 +165,7 @@ fun NoteEditorPane(
             contentAlignment = Alignment.Center,
         ) {
             EmptyCollectionView(
-                icon = Icons.Outlined.Description,
+                icon = PhosphorIcons.Note,
                 title = "Select a note",
                 subtitle = "Choose a note from your list or create a new one.",
                 actionLabel = "New note",
@@ -207,9 +176,13 @@ fun NoteEditorPane(
     }
 
     val effectiveWidth = note.noteWidth ?: state.snapshot?.vaultConfig?.resolvedDefaultNoteWidth() ?: NoteWidth.NORMAL
-    val maxContentWidth = if (effectiveWidth == NoteWidth.WIDE) 1100.dp else 720.dp
+    val maxContentWidth = when {
+        effectiveWidth == NoteWidth.WIDE -> 1080.dp
+        state.focusMode -> 760.dp
+        else -> 730.dp
+    }
     val fontFamily = when (state.settings.editorFont) {
-        EditorFontChoice.SYSTEM -> FontFamily.SansSerif
+        EditorFontChoice.SYSTEM -> InterFontFamily
         EditorFontChoice.SERIF -> FontFamily.Serif
     }
     val bodyFontSize = state.settings.editorTextSizeSp.sp
@@ -219,10 +192,12 @@ fun NoteEditorPane(
     val wysiwygController = remember { TolariaWysiwygController() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val isDocScrolled = if (useLiveWysiwyg) wysiwygScrollY >= 44 else docScrollState.value >= 52
-    val backlinksCount = remember(state.snapshot?.notes, note.id) {
-        val snap = state.snapshot ?: return@remember 0
-        md.tolaria.android.core.library.NeighborhoodBuilder.inspectorReferenceGroups(note, snap.notes)
-            .sumOf { it.notes.size }
+
+    // Jump to Outline heading line smoothly
+    LaunchedEffect(state.editor.scrollRequestId) {
+        val targetLine = state.editor.scrollToLine ?: return@LaunchedEffect
+        val targetPx = (targetLine * 54).coerceAtLeast(0)
+        docScrollState.animateScrollTo(targetPx)
     }
 
     // Auto-focus WYSIWYG when opening a brand-new note in editing mode
@@ -251,6 +226,12 @@ fun NoteEditorPane(
         )
     }
 
+    val horizontalDocPadding = if (isTablet) {
+        (windowWidthDp * 0.04f).coerceIn(24f, 54f).dp
+    } else {
+        22.dp
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -263,32 +244,15 @@ fun NoteEditorPane(
             state = state,
             viewModel = viewModel,
             showBackButton = showBackButton,
-            isTablet = isTablet,
+            isExpandedTablet = windowWidthDp >= 840,
             isDocScrolled = isDocScrolled,
             windowWidthDp = windowWidthDp,
-            onStartEditing = {
-                viewModel.startEditing()
-                if (useLiveWysiwyg) wysiwygController.focus()
-            },
+            wysiwygController = if (useLiveWysiwyg) wysiwygController else null,
             onFinishEditing = {
                 if (useLiveWysiwyg) wysiwygController.blur()
                 keyboardController?.hide()
                 viewModel.finishEditing()
             },
-            onCopyLink = {
-                val active = state.catalog.activeSummary()
-                val link = DeepLinkCodec.buildForNote(note, active?.alias, active?.label ?: "vault")
-                if (link != null) {
-                    clipboard.setText(AnnotatedString(link))
-                    viewModel.showSnackbar("Copied Tolaria link")
-                }
-            },
-            onCopyPath = {
-                clipboard.setText(AnnotatedString(note.relativePath))
-                viewModel.showSnackbar("Copied relative path")
-            },
-            onExportPdf = { onExportPdf(note) },
-            onShareNote = { onShareNote(note) },
         )
 
         if (state.editor.isFrozenForSync) {
@@ -313,7 +277,7 @@ fun NoteEditorPane(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.Visibility, contentDescription = null, tint = ext.textSecondary, modifier = Modifier.size(16.dp))
+                    Icon(PhosphorIcons.BookOpen, contentDescription = null, tint = ext.textSecondary, modifier = Modifier.size(16.dp))
                     Text(
                         text = "Read-only mode",
                         style = MaterialTheme.typography.labelLarge,
@@ -374,17 +338,15 @@ fun NoteEditorPane(
 
             if (useLiveWysiwyg) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Compact Note Metadata Pill & Frontmatter notices above live TipTap WYSIWYG canvas
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = maxContentWidth)
                             .align(Alignment.CenterHorizontally)
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                            .padding(horizontal = horizontalDocPadding, vertical = 6.dp),
                     ) {
                         EditorMetaPill(
                             note = note,
-                            backlinksCount = backlinksCount,
                             onClick = { viewModel.toggleInspector(windowWidthDp) },
                         )
                         when {
@@ -431,20 +393,21 @@ fun NoteEditorPane(
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        // Instant native rich preview while Chromium WebView boots (~80ms) to avoid white flash
                         if (!wysiwygController.isReady) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(ext.tile)
                                     .verticalScroll(docScrollState)
-                                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                                    .padding(horizontal = horizontalDocPadding, vertical = 6.dp),
                             ) {
                                 RichInteractiveMarkdownDocument(
                                     note = note,
                                     rawContent = draftText,
                                     bodyText = parsedFm.body,
                                     isSheetDisplay = sheetDisplay,
+                                    isEditingVisual = state.editor.isEditing,
+                                    isTablet = isTablet,
                                     collapsedHeadings = state.editor.collapsedHeadings,
                                     vaultRoot = vaultRoot,
                                     fontFamily = fontFamily,
@@ -468,32 +431,49 @@ fun NoteEditorPane(
                         .widthIn(max = maxContentWidth)
                         .fillMaxSize()
                         .verticalScroll(docScrollState)
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                        .padding(horizontal = horizontalDocPadding, vertical = 10.dp),
                 ) {
                     EditorMetaPill(
                         note = note,
-                        backlinksCount = backlinksCount,
                         onClick = { viewModel.toggleInspector(windowWidthDp) },
                     )
 
-                    when {
-                        !parsedFm.hasFrontmatter -> {
-                            FrontmatterNoticeCard(
-                                message = "This note has no YAML frontmatter yet.",
-                                actionLabel = "Initialize",
-                                onAction = { viewModel.initializeNoteFrontmatter() },
+                    if (state.editor.mode == EditorViewMode.RAW && parsedFm.malformed) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(ext.errorBg)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Check the frontmatter lines above — keeping your draft intact.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ext.errorText,
+                                modifier = Modifier.weight(1f),
                             )
+                            TextButton(onClick = { viewModel.reloadVaultFromDisk() }) {
+                                Text("Discard draft", color = ext.errorText, fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                        parsedFm.malformed -> {
-                            FrontmatterNoticeCard(
-                                message = "Frontmatter YAML has a syntax issue and is kept verbatim until repaired.",
-                                actionLabel = "Repair",
-                                onAction = { viewModel.repairNoteFrontmatter() },
-                            )
-                        }
+                    } else if (!parsedFm.hasFrontmatter && state.editor.mode != EditorViewMode.RAW) {
+                        FrontmatterNoticeCard(
+                            message = "This note has no YAML frontmatter yet.",
+                            actionLabel = "Initialize",
+                            onAction = { viewModel.initializeNoteFrontmatter() },
+                        )
+                    } else if (parsedFm.malformed) {
+                        FrontmatterNoticeCard(
+                            message = "Frontmatter YAML has a syntax issue and is kept verbatim until repaired.",
+                            actionLabel = "Repair",
+                            onAction = { viewModel.repairNoteFrontmatter() },
+                        )
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     when {
                         state.editor.mode == EditorViewMode.RAW -> {
@@ -513,6 +493,8 @@ fun NoteEditorPane(
                                 rawContent = draftText,
                                 bodyText = parsedFm.body,
                                 isSheetDisplay = sheetDisplay,
+                                isEditingVisual = false,
+                                isTablet = isTablet,
                                 collapsedHeadings = state.editor.collapsedHeadings,
                                 vaultRoot = vaultRoot,
                                 fontFamily = fontFamily,
@@ -537,7 +519,7 @@ fun NoteEditorPane(
                         }
                     }
 
-                    Spacer(Modifier.height(100.dp))
+                    Spacer(Modifier.height(110.dp))
                 }
             }
 
@@ -565,10 +547,15 @@ fun NoteEditorPane(
                     viewModel = viewModel,
                     wysiwygController = if (useLiveWysiwyg) wysiwygController else null,
                     onAttachFile = onAttachFile,
+                    onDismissKeyboard = {
+                        if (useLiveWysiwyg) wysiwygController.blur()
+                        keyboardController?.hide()
+                        viewModel.finishEditing()
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
         }
@@ -581,58 +568,68 @@ private fun EditorTopBar(
     state: WorkspaceUiState,
     viewModel: TolariaViewModel,
     showBackButton: Boolean,
-    isTablet: Boolean,
+    isExpandedTablet: Boolean,
     isDocScrolled: Boolean,
     windowWidthDp: Int,
-    onStartEditing: () -> Unit,
+    wysiwygController: TolariaWysiwygController?,
     onFinishEditing: () -> Unit,
-    onCopyLink: () -> Unit,
-    onCopyPath: () -> Unit,
-    onExportPdf: () -> Unit,
-    onShareNote: () -> Unit,
 ) {
     val ext = LocalTolariaColors.current
     val haptics = LocalHapticFeedback.current
-    var moreOpen by remember { mutableStateOf(false) }
 
-    // Scroll-revealed compact title matching prototype `.t-chrome .t-compact`
     val showCompactTitle = !note.isMarkdown || isDocScrolled
     val compactTitleAlpha by animateFloatAsState(
         targetValue = if (showCompactTitle) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 450f),
         label = "compactTitleAlpha",
     )
-    val barBg by animateColorAsState(
-        targetValue = if (isDocScrolled) ext.paper else ext.tile,
-        label = "editorBarBg",
-    )
 
-    Column(modifier = Modifier.fillMaxWidth().background(barBg)) {
+    Column(modifier = Modifier.fillMaxWidth().background(ext.tile)) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBackButton) {
-                IconButton(onClick = { viewModel.handleAndroidBack() }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
-                }
-            } else if (isTablet) {
                 IconButton(
                     onClick = {
-                        val next = when (state.tabletPaneMode) {
-                            TabletPaneMode.ALL_PANES -> TabletPaneMode.LIST_AND_EDITOR
-                            TabletPaneMode.LIST_AND_EDITOR -> TabletPaneMode.EDITOR_ONLY
-                            TabletPaneMode.EDITOR_ONLY -> TabletPaneMode.ALL_PANES
-                        }
-                        viewModel.setTabletPaneMode(next)
+                        if (state.editor.isEditing) onFinishEditing()
+                        else if (isExpandedTablet && state.canGoBack) viewModel.navigateBackInHistory()
+                        else viewModel.closePhoneEditorToList()
                     },
                     modifier = Modifier.size(44.dp),
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.ViewSidebar, contentDescription = "Toggle pane layout", tint = ext.textSecondary)
+                    Icon(
+                        imageVector = PhosphorIcons.ArrowLeft,
+                        contentDescription = "Back",
+                        tint = ext.textSecondary,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+            }
+            if (isExpandedTablet) {
+                val focusBg = if (state.focusMode) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                val focusTint = if (state.focusMode) MaterialTheme.colorScheme.onPrimaryContainer else ext.textSecondary
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(focusBg)
+                        .clickable { viewModel.toggleFocusMode() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (state.focusMode) PhosphorIcons.Shrink else PhosphorIcons.ArrowsOutSimple,
+                        contentDescription = if (state.focusMode) "Exit focus mode" else "Focus note",
+                        tint = focusTint,
+                        modifier = Modifier.size(19.dp),
+                    )
                 }
             }
 
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
                 if (state.canRetraceLinkTrail && state.linkTrailPreviousTitle != null) {
                     Text(
                         text = "← ${state.linkTrailPreviousTitle}",
@@ -645,7 +642,7 @@ private fun EditorTopBar(
                 }
                 Text(
                     text = note.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
                     color = ext.textHeading,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -653,8 +650,45 @@ private fun EditorTopBar(
                 )
             }
 
-            // Single solid Tolaria Blue confirm pill when editing (matching prototype `.t-editnav .t-confirm`)
             if (state.editor.isEditing) {
+                // Exact editing chrome from `edit.png`: Undo, Redo, Properties, solid blue Confirm pill
+                val undoEnabled = (wysiwygController?.activeState?.canUndo == true) || state.canUndo
+                val redoEnabled = (wysiwygController?.activeState?.canRedo == true) || state.canRedo
+                IconButton(
+                    onClick = {
+                        if (wysiwygController?.activeState?.canUndo == true) wysiwygController.undo()
+                        else viewModel.undoLastWorkspaceEdit()
+                    },
+                    enabled = undoEnabled,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = PhosphorIcons.Undo,
+                        contentDescription = "Undo",
+                        tint = if (undoEnabled) ext.textSecondary else ext.textFaint.copy(alpha = 0.5f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        if (wysiwygController?.activeState?.canRedo == true) wysiwygController.redo()
+                        else viewModel.redoLastWorkspaceEdit()
+                    },
+                    enabled = redoEnabled,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = PhosphorIcons.Redo,
+                        contentDescription = "Redo",
+                        tint = if (redoEnabled) ext.textSecondary else ext.textFaint.copy(alpha = 0.5f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                EditorPropertiesButton(
+                    open = state.inspectorOpen,
+                    onClick = { viewModel.toggleInspector(windowWidthDp) },
+                )
+                Spacer(Modifier.width(4.dp))
                 val confirmInteraction = remember { MutableInteractionSource() }
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -675,209 +709,170 @@ private fun EditorTopBar(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = "Finish editing",
+                            imageVector = PhosphorIcons.Check,
+                            contentDescription = "Done editing",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(21.dp),
                         )
                     }
                 }
-            } else if (note.isMarkdown && state.editor.mode != EditorViewMode.RAW) {
-                IconButton(onClick = onStartEditing, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit note", tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-
-            // Whimsical bouncy spring pop + smooth color transition on Favorite Star toggle
-            val starScale = remember { Animatable(1f) }
-            var prevFavorite by remember(note.id) { mutableStateOf(note.favorite) }
-            LaunchedEffect(note.favorite) {
-                if (note.favorite != prevFavorite) {
-                    prevFavorite = note.favorite
-                    if (note.favorite) {
-                        starScale.snapTo(0.72f)
-                        starScale.animateTo(
-                            targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                        )
-                    }
-                }
-            }
-            val starTint by animateColorAsState(
-                targetValue = if (note.favorite) ext.gold else ext.textSecondary,
-                label = "favoriteStarTint",
-            )
-            IconButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    viewModel.applyWorkspaceEdit(
-                        WorkspaceEdit.ToggleFavorite(note.id),
-                        if (note.favorite) "Removed from Favorites" else "Added to Favorites",
-                    )
-                },
-                modifier = Modifier.size(44.dp),
-            ) {
-                Icon(
-                    imageVector = if (note.favorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (note.favorite) "Remove favorite" else "Add favorite",
-                    tint = starTint,
-                    modifier = Modifier.scale(starScale.value),
-                )
-            }
-
-            if (note.isMarkdown) {
-                val isRaw = state.editor.mode == EditorViewMode.RAW
-                if (isRaw) {
+            } else {
+                // Reading chrome from `top-tab.png` & `top-props.png`: [Raw pill], Star, Properties, More (`⋮` → NoteActions sheet)
+                if (note.isMarkdown && state.editor.mode == EditorViewMode.RAW) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier
-                            .padding(horizontal = 2.dp)
+                            .padding(end = 4.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { viewModel.setEditorMode(EditorViewMode.RICH) },
                     ) {
-                        Row(
+                        Text(
+                            text = "Raw",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Code,
-                                contentDescription = "Switch to Rich view",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "Raw",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+
+                val starScale = remember { Animatable(1f) }
+                var prevFavorite by remember(note.id) { mutableStateOf(note.favorite) }
+                LaunchedEffect(note.favorite) {
+                    if (note.favorite != prevFavorite) {
+                        prevFavorite = note.favorite
+                        if (note.favorite) {
+                            starScale.snapTo(0.72f)
+                            starScale.animateTo(
+                                targetValue = 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
                             )
                         }
                     }
-                } else {
-                    IconButton(
-                        onClick = { viewModel.setEditorMode(EditorViewMode.RAW) },
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Code,
-                            contentDescription = "Switch to Raw Markdown",
-                            tint = ext.textSecondary,
-                        )
-                    }
                 }
-            }
-
-            IconButton(onClick = { viewModel.toggleInspector(windowWidthDp) }, modifier = Modifier.size(44.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = "Properties and links",
-                    tint = if (state.inspectorOpen) MaterialTheme.colorScheme.primary else ext.textSecondary,
+                val starTint by animateColorAsState(
+                    targetValue = if (note.favorite) ext.gold else ext.textSecondary,
+                    label = "favoriteStarTint",
                 )
-            }
-
-            Box {
-                IconButton(onClick = { moreOpen = true }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Note options", tint = ext.textSecondary)
-                }
-                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                    if (note.isMarkdown) {
-                        DropdownMenuItem(text = { Text("Rich view") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.RICH) })
-                        DropdownMenuItem(text = { Text("Read-only mode") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.READ) })
-                        DropdownMenuItem(text = { Text("Raw Markdown") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.RAW) })
-                        HorizontalDivider()
-                        DropdownMenuItem(text = { Text("Find & replace") }, onClick = { moreOpen = false; viewModel.setFindBarOpen(true, true) })
-                        DropdownMenuItem(text = { Text("Outline (Table of contents)") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.Outline) })
-                        DropdownMenuItem(text = { Text("Open Neighborhood") }, onClick = { moreOpen = false; viewModel.selectScope(CollectionScope.NeighborhoodScope(note.id)) })
-                        HorizontalDivider()
-                    }
-                    DropdownMenuItem(
-                        text = { Text(if (note.organized) "Move to Inbox" else "Mark organized") },
-                        onClick = {
-                            moreOpen = false
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.SetOrganized(note.id, !note.organized), if (note.organized) "Moved to Inbox" else "Marked organized")
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(if (note.archived) "Restore from Archive" else "Archive note") },
-                        onClick = {
-                            moreOpen = false
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.SetArchived(note.id, !note.archived), if (note.archived) "Restored" else "Archived")
-                        },
-                    )
-                    DropdownMenuItem(text = { Text("Rename file") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.RenameNote(note.id)) })
-                    if (note.isMarkdown) {
-                        DropdownMenuItem(text = { Text("Rename file to title") }, onClick = { moreOpen = false; viewModel.renameSelectedNoteToTitle() })
-                        DropdownMenuItem(text = { Text("Duplicate note") }, onClick = { moreOpen = false; viewModel.duplicateSelectedNote() })
-                    }
-                    DropdownMenuItem(text = { Text("Move to folder") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.MoveNote(note.id)) })
-                    HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Copy Tolaria link") }, onClick = { moreOpen = false; onCopyLink() })
-                    DropdownMenuItem(text = { Text("Copy relative path") }, onClick = { moreOpen = false; onCopyPath() })
-                    DropdownMenuItem(text = { Text("Share") }, onClick = { moreOpen = false; onShareNote() })
-                    if (note.isMarkdown) {
-                        DropdownMenuItem(text = { Text("Export as PDF") }, onClick = { moreOpen = false; onExportPdf() })
-                        DropdownMenuItem(
-                            text = { Text(if (note.noteWidth == NoteWidth.WIDE) "Normal width" else "Wide width") },
-                            onClick = {
-                                moreOpen = false
-                                val nextVal = if (note.noteWidth == NoteWidth.WIDE) "normal" else "wide"
-                                viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(note.id, "_width", PropertyValue.Text(nextVal)))
-                            },
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.applyWorkspaceEdit(
+                            WorkspaceEdit.ToggleFavorite(note.id),
+                            if (note.favorite) "Removed from Favorites" else "Added to Favorites",
                         )
-                    }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Delete note", color = MaterialTheme.colorScheme.error) },
-                        onClick = {
-                            moreOpen = false
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteNote(note.id), "Deleted ${note.title}")
-                            viewModel.closePhoneEditorToList()
-                        },
+                    },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = if (note.favorite) PhosphorIcons.StarFilled else PhosphorIcons.Star,
+                        contentDescription = if (note.favorite) "Remove favorite" else "Add favorite",
+                        tint = starTint,
+                        modifier = Modifier.size(21.dp).scale(starScale.value),
+                    )
+                }
+
+                EditorPropertiesButton(
+                    open = state.inspectorOpen,
+                    onClick = { viewModel.toggleInspector(windowWidthDp) },
+                )
+
+                IconButton(
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.NoteActions(note.id)) },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = PhosphorIcons.DotsVertical,
+                        contentDescription = "Note options",
+                        tint = ext.textSecondary,
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
         }
         if (isDocScrolled) {
-            HorizontalDivider(color = ext.line)
+            HorizontalDivider(thickness = 1.dp, color = ext.line)
         }
     }
 }
 
 @Composable
-private fun EditorMetaPill(note: Note, backlinksCount: Int, onClick: () -> Unit) {
+private fun EditorPropertiesButton(
+    open: Boolean,
+    onClick: () -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val bg by animateColorAsState(
+        targetValue = if (open) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        label = "propsBtnBg",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (open) MaterialTheme.colorScheme.onPrimaryContainer else ext.textSecondary,
+        label = "propsBtnTint",
+    )
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = PhosphorIcons.SlidersHorizontal,
+            contentDescription = "Properties and links",
+            tint = tint,
+            modifier = Modifier.size(21.dp),
+        )
+    }
+}
+
+/**
+ * Compact document metadata pill matching `.t-docmeta` in `top-tab.png`, `edit.png`, and `properties.png`.
+ */
+@Composable
+private fun EditorMetaPill(note: Note, onClick: () -> Unit) {
     val ext = LocalTolariaColors.current
     val parts = buildList {
         add(note.type)
         if (note.status.isNotBlank()) add(note.status)
-        if (note.folderPath.isNotBlank()) add(note.folderPath)
         val stamp = formatRowTimestamp(note.modifiedAt)
         if (stamp.isNotBlank()) add(stamp)
-        val linkCount = note.outgoingLinks.size + note.relationships.sumOf { it.values.size } + backlinksCount
-        if (linkCount > 0) add(if (linkCount == 1) "1 link" else "$linkCount links")
     }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = ext.paper,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(ext.toneInk(note.typeTone)))
+            Icon(
+                imageVector = TolariaIcons.forIconOrType(note.icon, note.type),
+                contentDescription = null,
+                tint = ext.toneInk(note.typeTone),
+                modifier = Modifier.size(16.dp),
+            )
             Text(
-                text = parts.joinToString(" · "),
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                text = parts.joinToString("  ·  "),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 color = ext.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Icon(Icons.Outlined.Tune, contentDescription = "Open properties", tint = ext.textFaint, modifier = Modifier.size(14.dp))
+            Icon(
+                imageVector = PhosphorIcons.CaretDown,
+                contentDescription = "Open properties",
+                tint = ext.textFaint,
+                modifier = Modifier.size(13.dp),
+            )
         }
     }
 }
@@ -918,12 +913,12 @@ private fun EditorFindReplaceBar(
     Surface(color = ext.well, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = ext.textSecondary)
+                Icon(PhosphorIcons.MagnifyingGlass, contentDescription = null, modifier = Modifier.size(18.dp), tint = ext.textSecondary)
                 BasicTextField(
                     value = ed.findQuery,
                     onValueChange = { viewModel.updateFindState(query = it, activeIndex = 0) },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = ext.textHeading),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .weight(1f)
@@ -939,13 +934,13 @@ private fun EditorFindReplaceBar(
                 IconButton(
                     onClick = { viewModel.updateFindState(activeIndex = EditorFindEngine.nextIndex(activeIdx, matchCount, -1)) },
                     modifier = Modifier.size(36.dp),
-                ) { Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Previous match") }
+                ) { Icon(PhosphorIcons.CaretLeft, contentDescription = "Previous match", modifier = Modifier.size(16.dp)) }
                 IconButton(
                     onClick = { viewModel.updateFindState(activeIndex = EditorFindEngine.nextIndex(activeIdx, matchCount, 1)) },
                     modifier = Modifier.size(36.dp),
-                ) { Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match") }
+                ) { Icon(PhosphorIcons.CaretRight, contentDescription = "Next match", modifier = Modifier.size(16.dp)) }
                 IconButton(onClick = { viewModel.setFindBarOpen(false) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close find")
+                    Icon(PhosphorIcons.X, contentDescription = "Close find", modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -955,7 +950,7 @@ private fun EditorFindReplaceBar(
                         value = ed.replaceQuery,
                         onValueChange = { viewModel.updateFindState(replace = it) },
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = ext.textHeading),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = Modifier
                             .weight(1f)
@@ -1009,6 +1004,8 @@ private fun RichInteractiveMarkdownDocument(
     rawContent: String,
     bodyText: String,
     isSheetDisplay: Boolean,
+    isEditingVisual: Boolean,
+    isTablet: Boolean,
     collapsedHeadings: Set<String>,
     vaultRoot: File?,
     fontFamily: FontFamily,
@@ -1047,7 +1044,7 @@ private fun RichInteractiveMarkdownDocument(
             CollapsibleH2HeadingRow(
                 title = trimmed.removePrefix("## ").trim(),
                 collapsed = collapsed,
-                fontFamily = fontFamily,
+                showChevron = !isEditingVisual,
                 onClick = { onToggleHeading(hKey) },
             )
             idx++
@@ -1123,19 +1120,32 @@ private fun RichInteractiveMarkdownDocument(
         if (imgMatch != null || wikiImgMatch != null) {
             val ref = imgMatch?.groupValues?.get(2) ?: wikiImgMatch!!.groupValues[1]
             val alt = imgMatch?.groupValues?.get(1).orEmpty()
-            val localFile = remember(vaultRoot, ref, note.folderPath) {
-                vaultRoot?.let { AttachmentManager.resolveLocalAttachment(it, ref, note.folderPath) }
-            }
-            if (localFile != null) {
-                AsyncImage(
-                    model = localFile,
-                    contentDescription = alt.ifBlank { localFile.name },
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(16.dp)),
+            if (ref.startsWith("art:")) {
+                NoteThumbnailPreview(
+                    thumbnailPath = ref,
+                    noteFolderPath = note.folderPath,
+                    vaultRoot = vaultRoot,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .padding(vertical = 8.dp)
+                        .clip(RoundedCornerShape(15.dp)),
                 )
             } else {
-                Surface(shape = RoundedCornerShape(12.dp), color = ext.well, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    Text("Image: $ref", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary, modifier = Modifier.padding(12.dp))
+                val localFile = remember(vaultRoot, ref, note.folderPath) {
+                    vaultRoot?.let { AttachmentManager.resolveLocalAttachment(it, ref, note.folderPath) }
+                }
+                if (localFile != null) {
+                    AsyncImage(
+                        model = localFile,
+                        contentDescription = alt.ifBlank { localFile.name },
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(15.dp)),
+                    )
+                } else {
+                    Surface(shape = RoundedCornerShape(12.dp), color = ext.well, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Text("Image: $ref", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary, modifier = Modifier.padding(12.dp))
+                    }
                 }
             }
             idx++
@@ -1165,17 +1175,26 @@ private fun RichInteractiveMarkdownDocument(
             trimmed.startsWith("# ") -> {
                 Text(
                     text = trimmed.removePrefix("# ").trim(),
-                    style = MaterialTheme.typography.headlineMedium.copy(fontFamily = fontFamily),
+                    fontFamily = InterTightFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (isTablet) 35.sp else 32.sp,
+                    lineHeight = if (isTablet) 41.sp else 37.sp,
                     color = ext.textHeading,
-                    modifier = Modifier.fillMaxWidth().clickable { onTapToEdit() }.padding(top = 6.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onTapToEdit() }
+                        .padding(top = 2.dp, bottom = 10.dp),
                 )
             }
             trimmed.startsWith("### ") -> {
                 Text(
                     text = trimmed.removePrefix("### ").trim(),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold),
+                    fontFamily = InterTightFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
                     color = ext.textHeading,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                 )
             }
             trimmed.startsWith("> ") -> {
@@ -1183,14 +1202,14 @@ private fun RichInteractiveMarkdownDocument(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 6.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(ext.well.copy(alpha = 0.6f))
+                        .background(ext.paper)
                         .padding(12.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(3.5.dp)
+                            .width(3.dp)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(2.dp))
                             .background(MaterialTheme.colorScheme.primary),
@@ -1207,14 +1226,14 @@ private fun RichInteractiveMarkdownDocument(
                     )
                 }
             }
-            trimmed == "---" || trimmed == "***" -> HorizontalDivider(color = ext.line, modifier = Modifier.padding(vertical = 12.dp))
+            trimmed == "---" || trimmed == "***" -> HorizontalDivider(color = ext.outline.copy(alpha = 0.6f), modifier = Modifier.padding(vertical = 18.dp))
             trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("•", style = TextStyle(fontSize = bodyFontSize, color = MaterialTheme.colorScheme.primary))
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("•", style = TextStyle(fontSize = bodyFontSize, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold))
                     InlineRichTextLine(text = trimmed.drop(2), fontFamily = fontFamily, fontSize = bodyFontSize, onFollowWikilink = onFollowWikilink, onOpenExternalUrl = onOpenExternalUrl, onTapPlain = onTapToEdit)
                 }
             }
-            trimmed.isEmpty() -> Spacer(Modifier.height(8.dp))
+            trimmed.isEmpty() -> Spacer(Modifier.height(10.dp))
             else -> InlineRichTextLine(text = line, fontFamily = fontFamily, fontSize = bodyFontSize, onFollowWikilink = onFollowWikilink, onOpenExternalUrl = onOpenExternalUrl, onTapPlain = onTapToEdit)
         }
         idx++
@@ -1247,7 +1266,7 @@ private fun InlineRichTextLine(
                         val target = raw.substringBefore('|').trim()
                         val display = raw.substringAfter('|', target).trim()
                         pushStringAnnotation("wikilink", target)
-                        pushStyle(SpanStyle(color = primary, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline))
+                        pushStyle(SpanStyle(color = primary, fontWeight = FontWeight.Normal, textDecoration = TextDecoration.Underline))
                         append(display)
                         pop()
                         pop()
@@ -1256,7 +1275,7 @@ private fun InlineRichTextLine(
                         val label = m.groups[2]!!.value
                         val url = m.groups[3]!!.value
                         pushStringAnnotation("url", url)
-                        pushStyle(SpanStyle(color = primary, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline))
+                        pushStyle(SpanStyle(color = primary, fontWeight = FontWeight.Normal, textDecoration = TextDecoration.Underline))
                         append(label)
                         pop()
                         pop()
@@ -1267,7 +1286,7 @@ private fun InlineRichTextLine(
                         pop()
                     }
                     m.groups[5] != null -> {
-                        pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = ext.syntaxCode, background = ext.syntaxCodeBg))
+                        pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = ext.syntaxCode, background = ext.well))
                         append(" ${m.groups[5]!!.value} ")
                         pop()
                     }
@@ -1293,8 +1312,9 @@ private fun InlineRichTextLine(
         style = TextStyle(
             fontFamily = fontFamily,
             fontSize = fontSize,
-            lineHeight = (fontSize.value * 1.55f).sp,
-            color = if (strikethrough) ext.textFaint else MaterialTheme.colorScheme.onSurface,
+            lineHeight = (fontSize.value * 1.58f).sp,
+            letterSpacing = (-0.15).sp,
+            color = if (strikethrough) ext.textSecondary else ext.textHeading,
             textDecoration = if (strikethrough) TextDecoration.LineThrough else TextDecoration.None,
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
         ),
@@ -1320,7 +1340,6 @@ private fun ActiveRichMarkdownComposer(
 ) {
     val ext = LocalTolariaColors.current
     val ed = state.editor
-    // Rich mode hides YAML frontmatter and edits only the Markdown body, preserving frontmatter verbatim (E02, E03)
     val parsedSplit = remember(ed.draftText) {
         val parsed = FrontmatterParser.parse(ed.draftText)
         val prefixLen = (ed.draftText.length - parsed.body.length).coerceAtLeast(0)
@@ -1353,7 +1372,7 @@ private fun ActiveRichMarkdownComposer(
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (completion != null && completion.suggestions.isNotEmpty()) {
-            Surface(shape = RoundedCornerShape(16.dp), color = ext.well, tonalElevation = 4.dp) {
+            Surface(shape = RoundedCornerShape(16.dp), color = ext.panel, tonalElevation = 4.dp) {
                 Column(modifier = Modifier.fillMaxWidth().padding(6.dp)) {
                     Text(
                         text = when (completion.kind) {
@@ -1397,10 +1416,10 @@ private fun ActiveRichMarkdownComposer(
                 }.take(7)
             }
             if (cmds.isNotEmpty()) {
-                Surface(shape = RoundedCornerShape(16.dp), color = ext.well, tonalElevation = 4.dp) {
+                Surface(shape = RoundedCornerShape(16.dp), color = ext.panel, tonalElevation = 4.dp) {
                     Column(modifier = Modifier.fillMaxWidth().padding(6.dp)) {
                         Text(
-                            text = "Slash commands",
+                            text = "Insert block",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1462,8 +1481,8 @@ private fun ActiveRichMarkdownComposer(
             textStyle = TextStyle(
                 fontFamily = fontFamily,
                 fontSize = bodyFontSize,
-                lineHeight = (bodyFontSize.value * 1.55f).sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = (bodyFontSize.value * 1.58f).sp,
+                color = ext.textHeading,
             ),
             cursorBrush = SolidColor(primaryColor),
             modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
@@ -1471,11 +1490,6 @@ private fun ActiveRichMarkdownComposer(
     }
 }
 
-/**
- * Live WYSIWYG-styled VisualTransformation for active Rich editing using 1:1 OffsetMapping.Identity
- * so cursor, Gboard IME composition, selection, and slash/wikilink menus stay exact while headings,
- * bold, italic, strikethrough, inline code, quotes, tasks, and wikilinks render styled live.
- */
 private fun styleRichMarkdownLive(
     src: String,
     ext: TolariaExtendedColors,
@@ -1492,15 +1506,15 @@ private fun styleRichMarkdownLive(
         when {
             trimmed.startsWith("# ") -> {
                 addStyle(SpanStyle(color = ext.textFaint, fontSize = 14.sp), offset + leadingWs, (offset + leadingWs + 2).coerceAtMost(end))
-                addStyle(SpanStyle(color = ext.textHeading, fontSize = (bodySize.value + 9f).sp, fontWeight = FontWeight.Bold), (offset + leadingWs + 2).coerceAtMost(end), end)
+                addStyle(SpanStyle(color = ext.textHeading, fontFamily = InterTightFontFamily, fontSize = (bodySize.value + 14f).sp, fontWeight = FontWeight.Bold), (offset + leadingWs + 2).coerceAtMost(end), end)
             }
             trimmed.startsWith("## ") -> {
                 addStyle(SpanStyle(color = ext.textFaint, fontSize = 14.sp), offset + leadingWs, (offset + leadingWs + 3).coerceAtMost(end))
-                addStyle(SpanStyle(color = ext.textHeading, fontSize = (bodySize.value + 4f).sp, fontWeight = FontWeight.SemiBold), (offset + leadingWs + 3).coerceAtMost(end), end)
+                addStyle(SpanStyle(color = ext.textHeading, fontFamily = InterTightFontFamily, fontSize = (bodySize.value + 5f).sp, fontWeight = FontWeight.SemiBold), (offset + leadingWs + 3).coerceAtMost(end), end)
             }
             trimmed.startsWith("### ") -> {
                 addStyle(SpanStyle(color = ext.textFaint, fontSize = 13.sp), offset + leadingWs, (offset + leadingWs + 4).coerceAtMost(end))
-                addStyle(SpanStyle(color = ext.textHeading, fontSize = (bodySize.value + 1.5f).sp, fontWeight = FontWeight.SemiBold), (offset + leadingWs + 4).coerceAtMost(end), end)
+                addStyle(SpanStyle(color = ext.textHeading, fontFamily = InterTightFontFamily, fontSize = (bodySize.value + 2f).sp, fontWeight = FontWeight.SemiBold), (offset + leadingWs + 4).coerceAtMost(end), end)
             }
             trimmed.startsWith("> ") -> {
                 addStyle(SpanStyle(color = primary, fontWeight = FontWeight.Bold), offset + leadingWs, (offset + leadingWs + 2).coerceAtMost(end))
@@ -1508,7 +1522,7 @@ private fun styleRichMarkdownLive(
             }
             trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") -> {
                 addStyle(SpanStyle(color = primary, fontWeight = FontWeight.Bold), offset + leadingWs, (offset + leadingWs + 6).coerceAtMost(end))
-                addStyle(SpanStyle(color = ext.textFaint, textDecoration = TextDecoration.LineThrough), (offset + leadingWs + 6).coerceAtMost(end), end)
+                addStyle(SpanStyle(color = ext.textSecondary, textDecoration = TextDecoration.LineThrough), (offset + leadingWs + 6).coerceAtMost(end), end)
             }
             trimmed.startsWith("- [ ] ") -> {
                 addStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold), offset + leadingWs, (offset + leadingWs + 6).coerceAtMost(end))
@@ -1520,7 +1534,7 @@ private fun styleRichMarkdownLive(
         val s = m.range.first
         val e = m.range.last + 1
         addStyle(SpanStyle(color = ext.textFaint, fontSize = 12.sp), s, (s + 2).coerceAtMost(e))
-        addStyle(SpanStyle(color = primary, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline), (s + 2).coerceAtMost(e), (e - 2).coerceAtLeast(s))
+        addStyle(SpanStyle(color = primary, textDecoration = TextDecoration.Underline), (s + 2).coerceAtMost(e), (e - 2).coerceAtLeast(s))
         addStyle(SpanStyle(color = ext.textFaint, fontSize = 12.sp), (e - 2).coerceAtLeast(s), e)
     }
     Regex("""\*\*([^*]+)\*\*""").findAll(src).forEach { m ->
@@ -1591,8 +1605,8 @@ private fun RawSyntaxHighlightedEditor(
         textStyle = TextStyle(
             fontFamily = FontFamily.Monospace,
             fontSize = (fontSize.value - 2f).coerceAtLeast(13f).sp,
-            lineHeight = (fontSize.value * 1.45f).sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            lineHeight = (fontSize.value * 1.48f).sp,
+            color = ext.textHeading,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = Modifier.fillMaxWidth().heightIn(min = 480.dp),
@@ -1639,6 +1653,9 @@ private fun highlightMarkdownAndYaml(src: String, ext: TolariaExtendedColors): A
     }
 }
 
+/**
+ * Floating pill formatting toolbar matching `edit.png` (`.t-accessory` / `.t-format` in `design.css`).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FloatingEditorToolbar(
@@ -1646,6 +1663,7 @@ private fun FloatingEditorToolbar(
     viewModel: TolariaViewModel,
     wysiwygController: TolariaWysiwygController? = null,
     onAttachFile: () -> Unit,
+    onDismissKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ext = LocalTolariaColors.current
@@ -1663,7 +1681,7 @@ private fun FloatingEditorToolbar(
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier.widthIn(max = 540.dp).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1673,7 +1691,12 @@ private fun FloatingEditorToolbar(
             exit = fadeOut(spring(stiffness = 550f)) + shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 480f)),
         ) {
             val shownTray = activeTray ?: "format"
-            Surface(shape = RoundedCornerShape(22.dp), color = ext.well, tonalElevation = 6.dp, shadowElevation = 4.dp) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = ext.well,
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 FlowRow(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1681,42 +1704,30 @@ private fun FloatingEditorToolbar(
                 ) {
                     val trayActions: List<Pair<String, FormatAction>> = when (shownTray) {
                         "format" -> listOf(
-                            "Bold" to FormatAction.BOLD,
-                            "Italic" to FormatAction.ITALIC,
-                            "Strike" to FormatAction.STRIKE,
-                            "Code" to FormatAction.CODE,
-                            "Highlight" to FormatAction.HIGHLIGHT,
                             "H1" to FormatAction.HEADING1,
                             "H2" to FormatAction.HEADING2,
                             "H3" to FormatAction.HEADING3,
-                            "H4" to FormatAction.HEADING4,
-                            "H5" to FormatAction.HEADING5,
-                            "H6" to FormatAction.HEADING6,
-                        )
-                        "lists" -> listOf(
+                            "Bold" to FormatAction.BOLD,
+                            "Italic" to FormatAction.ITALIC,
                             "Bullet" to FormatAction.BULLET_LIST,
-                            "Numbered" to FormatAction.ORDERED_LIST,
-                            "Checklist" to FormatAction.TASK_LIST,
                             "Quote" to FormatAction.QUOTE,
-                            "Indent" to FormatAction.INDENT,
-                            "Outdent" to FormatAction.OUTDENT,
                         )
-                        "insert" -> listOf(
-                            "Wikilink" to FormatAction.WIKILINK,
-                            "Link" to FormatAction.LINK,
+                        "media" -> listOf(
+                            "Table" to FormatAction.TABLE,
                             "Code block" to FormatAction.CODE_BLOCK,
                             "Mermaid" to FormatAction.MERMAID,
                             "Math" to FormatAction.MATH_BLOCK,
-                            "Table" to FormatAction.TABLE,
                             "Whiteboard" to FormatAction.WHITEBOARD,
                             "Divider" to FormatAction.DIVIDER,
                         )
                         else -> listOf(
+                            "Numbered" to FormatAction.ORDERED_LIST,
+                            "Strike" to FormatAction.STRIKE,
+                            "Inline code" to FormatAction.CODE,
+                            "Highlight" to FormatAction.HIGHLIGHT,
+                            "Indent" to FormatAction.INDENT,
+                            "Outdent" to FormatAction.OUTDENT,
                             "Paste plain" to FormatAction.PASTE_PLAIN_TEXT,
-                            "+ Row" to FormatAction.TABLE_ADD_ROW_AFTER,
-                            "+ Column" to FormatAction.TABLE_ADD_COLUMN_AFTER,
-                            "- Row" to FormatAction.TABLE_DELETE_ROW,
-                            "- Column" to FormatAction.TABLE_DELETE_COLUMN,
                         )
                     }
 
@@ -1741,7 +1752,7 @@ private fun FloatingEditorToolbar(
                         }
                     }
 
-                    if (shownTray == "insert") {
+                    if (shownTray == "media") {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -1750,10 +1761,10 @@ private fun FloatingEditorToolbar(
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text("Attach file", style = MaterialTheme.typography.labelLarge)
+                                Icon(PhosphorIcons.Image, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("Attach photo/file", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -1761,64 +1772,67 @@ private fun FloatingEditorToolbar(
             }
         }
 
-        Surface(shape = RoundedCornerShape(28.dp), color = ext.well, tonalElevation = 6.dp, shadowElevation = 6.dp) {
+        // Main capsule bar matching `edit.png`
+        Surface(
+            shape = RoundedCornerShape(29.dp),
+            color = ext.well,
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 FloatingToolbarButton(
-                    icon = Icons.Outlined.FormatBold,
-                    contentDescription = "Format text",
+                    icon = PhosphorIcons.Plus,
+                    contentDescription = "Insert block",
+                    active = false,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.InsertBlock()) },
+                    modifier = Modifier.weight(1f),
+                )
+                FloatingToolbarButton(
+                    icon = PhosphorIcons.FormatText,
+                    contentDescription = "Text formatting",
                     active = activeTray == "format" || activeMarks?.bold == true || activeMarks?.italic == true,
                     onClick = { viewModel.setToolbarTray("format") },
+                    modifier = Modifier.weight(1f),
                 )
                 FloatingToolbarButton(
-                    icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
-                    contentDescription = "Lists and blocks",
-                    active = activeTray == "lists" || activeMarks?.bulletList == true || activeMarks?.taskList == true,
-                    onClick = { viewModel.setToolbarTray("lists") },
+                    icon = PhosphorIcons.ListChecks,
+                    contentDescription = "Checklist",
+                    active = activeMarks?.taskList == true,
+                    onClick = { dispatchFormat(FormatAction.TASK_LIST) },
+                    modifier = Modifier.weight(1f),
                 )
                 FloatingToolbarButton(
-                    icon = Icons.Outlined.Link,
-                    contentDescription = "Insert wikilink",
+                    icon = PhosphorIcons.LinkSimple,
+                    contentDescription = "Link note",
                     active = activeMarks?.link == true,
-                    onClick = { dispatchFormat(FormatAction.WIKILINK) },
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.LinkNotePicker()) },
+                    modifier = Modifier.weight(1f),
                 )
                 FloatingToolbarButton(
-                    icon = Icons.Outlined.Add,
-                    contentDescription = "Insert blocks",
-                    active = activeTray == "insert",
-                    onClick = { viewModel.setToolbarTray("insert") },
+                    icon = PhosphorIcons.Image,
+                    contentDescription = "Media and embeds",
+                    active = activeTray == "media",
+                    onClick = { viewModel.setToolbarTray("media") },
+                    modifier = Modifier.weight(1f),
                 )
                 FloatingToolbarButton(
-                    icon = Icons.Outlined.MoreHoriz,
-                    contentDescription = "More edit actions",
-                    active = activeTray == "more",
-                    onClick = { viewModel.setToolbarTray("more") },
+                    icon = PhosphorIcons.DotsVertical,
+                    contentDescription = "More tools",
+                    active = activeTray == "tools",
+                    onClick = { viewModel.setToolbarTray("tools") },
+                    modifier = Modifier.weight(1f),
                 )
-                val undoEnabled = (wysiwygController?.activeState?.canUndo == true) || state.canUndo
-                val redoEnabled = (wysiwygController?.activeState?.canRedo == true) || state.canRedo
-                IconButton(
-                    onClick = {
-                        if (wysiwygController?.activeState?.canUndo == true) wysiwygController.undo()
-                        else viewModel.undoLastWorkspaceEdit()
-                    },
-                    enabled = undoEnabled,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo")
-                }
-                IconButton(
-                    onClick = {
-                        if (wysiwygController?.activeState?.canRedo == true) wysiwygController.redo()
-                        else viewModel.redoLastWorkspaceEdit()
-                    },
-                    enabled = redoEnabled,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo")
-                }
+                FloatingToolbarButton(
+                    icon = PhosphorIcons.Keyboard,
+                    contentDescription = "Hide keyboard",
+                    active = false,
+                    onClick = onDismissKeyboard,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -1846,12 +1860,11 @@ private fun WysiwygInlineTriggerPopup(
                 modifier = modifier.fillMaxWidth().widthIn(max = 460.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = ext.panel,
-                tonalElevation = 8.dp,
                 shadowElevation = 8.dp,
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     Text(
-                        text = "Slash commands",
+                        text = "Insert block",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1888,7 +1901,6 @@ private fun WysiwygInlineTriggerPopup(
                 modifier = modifier.fillMaxWidth().widthIn(max = 460.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = ext.panel,
-                tonalElevation = 8.dp,
                 shadowElevation = 8.dp,
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
@@ -1933,6 +1945,7 @@ private fun FloatingToolbarButton(
     contentDescription: String,
     active: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val ext = LocalTolariaColors.current
     val interaction = remember { MutableInteractionSource() }
@@ -1950,10 +1963,10 @@ private fun FloatingToolbarButton(
         label = "toolbarBtnScale",
     )
     Box(
-        modifier = Modifier
-            .size(42.dp)
+        modifier = modifier
+            .height(44.dp)
             .expressivePressScale(interaction, pressedScale = 0.9f)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .clickable(
                 interactionSource = interaction,
@@ -1966,16 +1979,19 @@ private fun FloatingToolbarButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(21.dp).scale(iconScale),
+            modifier = Modifier.size(20.dp).scale(iconScale),
         )
     }
 }
 
+/**
+ * Collapsible H2 matching `top-tab.png` & `top-props.png` (Inter Tight SemiBold 21sp + right-aligned chevron).
+ */
 @Composable
 private fun CollapsibleH2HeadingRow(
     title: String,
     collapsed: Boolean,
-    fontFamily: FontFamily,
+    showChevron: Boolean,
     onClick: () -> Unit,
 ) {
     val ext = LocalTolariaColors.current
@@ -1990,24 +2006,32 @@ private fun CollapsibleH2HeadingRow(
             .clip(RoundedCornerShape(10.dp))
             .semantics { heading() }
             .clickable(onClick = onClick)
-            .padding(top = 18.dp, bottom = 6.dp),
+            .padding(top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = Icons.Outlined.ExpandMore,
-            contentDescription = if (collapsed) "Expand section" else "Collapse section",
-            tint = ext.textFaint,
-            modifier = Modifier.size(18.dp).rotate(rotation),
-        )
-        Spacer(Modifier.width(4.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold),
+            fontFamily = InterTightFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 21.sp,
+            lineHeight = 27.sp,
             color = ext.textHeading,
+            modifier = Modifier.weight(1f),
         )
+        if (showChevron) {
+            Icon(
+                imageVector = PhosphorIcons.CaretDown,
+                contentDescription = if (collapsed) "Expand section" else "Collapse section",
+                tint = ext.textFaint,
+                modifier = Modifier.size(16.dp).rotate(rotation),
+            )
+        }
     }
 }
 
+/**
+ * Things-style rounded-7dp 21×21dp checkbox row matching `top-tab.png` & `edit.png`.
+ */
 @Composable
 private fun InteractiveTaskRow(
     checked: Boolean,
@@ -2038,9 +2062,13 @@ private fun InteractiveTaskRow(
             }
         }
     }
-    val boxTint by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primary else ext.textSecondary,
-        label = "taskCheckboxTint",
+    val boxFill by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "taskBoxFill",
+    )
+    val boxBorder by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else ext.outline,
+        label = "taskBoxBorder",
     )
     Row(
         modifier = Modifier
@@ -2050,16 +2078,28 @@ private fun InteractiveTaskRow(
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggle()
             }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Icon(
-            imageVector = if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-            contentDescription = if (checked) "Completed task" else "Incomplete task",
-            tint = boxTint,
-            modifier = Modifier.size(22.dp).scale(checkScale.value),
-        )
+        Box(
+            modifier = Modifier
+                .size(21.dp)
+                .scale(checkScale.value)
+                .clip(RoundedCornerShape(7.dp))
+                .background(boxFill)
+                .border(1.6.dp, boxBorder, RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = PhosphorIcons.Check,
+                    contentDescription = "Completed task",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
         InlineRichTextLine(
             text = taskText,
             fontFamily = fontFamily,
@@ -2084,7 +2124,7 @@ private fun OfflineDiagramBlockCard(
     val label = if (kind == SourceBlockKind.MERMAID) "Mermaid diagram" else "Math expression"
     var renderWebView by remember { mutableStateOf(false) }
 
-    Surface(shape = RoundedCornerShape(16.dp), color = ext.well, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Surface(shape = RoundedCornerShape(16.dp), color = ext.paper, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -2121,15 +2161,15 @@ private fun OfflineDiagramBlockCard(
 @Composable
 private fun CodeBlockCard(language: String, code: String, onEdit: () -> Unit) {
     val ext = LocalTolariaColors.current
-    Surface(shape = RoundedCornerShape(14.dp), color = ext.well, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Column(modifier = Modifier.padding(12.dp)) {
+    Surface(shape = RoundedCornerShape(14.dp), color = ext.paper, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(language.uppercase(), style = MaterialTheme.typography.labelMedium, color = ext.textSecondary, modifier = Modifier.weight(1f))
                 TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Edit") }
             }
             Text(
                 text = code,
-                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = ext.syntaxCode),
+                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 21.sp, color = ext.textHeading),
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             )
         }
@@ -2139,27 +2179,32 @@ private fun CodeBlockCard(language: String, code: String, onEdit: () -> Unit) {
 @Composable
 private fun MarkdownTableBlock(headers: List<String>, rows: List<List<String>>, onEdit: () -> Unit) {
     val ext = LocalTolariaColors.current
-    Surface(shape = RoundedCornerShape(14.dp), color = ext.well, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Surface(shape = RoundedCornerShape(14.dp), color = ext.paper, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Column(modifier = Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(PhosphorIcons.Table, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(6.dp))
                 Text("Table (${rows.size} rows)", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary, modifier = Modifier.weight(1f))
                 TextButton(onClick = onEdit) { Text("Edit table") }
             }
             Column(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(10.dp)).background(ext.tile),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, ext.line, RoundedCornerShape(10.dp))
+                    .background(ext.tile),
             ) {
-                Row(modifier = Modifier.background(ext.well)) {
+                Row(modifier = Modifier.background(ext.paper)) {
                     headers.forEach { h ->
-                        Text(text = h, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.width(120.dp).padding(8.dp))
+                        Text(text = h, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.width(124.dp).padding(9.dp))
                     }
                 }
                 rows.forEach { row ->
                     HorizontalDivider(color = ext.line)
                     Row {
                         headers.indices.forEach { c ->
-                            Text(text = row.getOrElse(c) { "" }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp).padding(8.dp))
+                            Text(text = row.getOrElse(c) { "" }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(124.dp).padding(9.dp))
                         }
                     }
                 }
@@ -2173,7 +2218,7 @@ private fun WhiteboardBlockCard(caption: String, onEdit: () -> Unit) {
     val ext = LocalTolariaColors.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = ext.well,
+        color = ext.paper,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable(onClick = onEdit),
     ) {
         Row(
@@ -2181,7 +2226,7 @@ private fun WhiteboardBlockCard(caption: String, onEdit: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(Icons.Outlined.Draw, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            Icon(PhosphorIcons.PencilSimple, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("Whiteboard", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
                 Text(caption, style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
@@ -2217,7 +2262,7 @@ private fun NonMarkdownFileViewer(
                 BasicTextField(
                     value = draftText,
                     onValueChange = onUpdateText,
-                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = ext.textHeading),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 )
@@ -2235,7 +2280,7 @@ private fun NonMarkdownFileViewer(
         }
         extension == "pdf" && file != null && file.exists() -> NativePdfViewer(file = file, onShare = onShare)
         else -> EmptyCollectionView(
-            icon = Icons.Outlined.Description,
+            icon = PhosphorIcons.FileText,
             title = note.filename,
             subtitle = "Preview not supported for .$extension files. Share to open in another app.",
             actionLabel = "Share file",
@@ -2245,7 +2290,7 @@ private fun NonMarkdownFileViewer(
 }
 
 @Composable
-private fun NativePdfViewer(file: File, onShare: () -> Unit) {
+fun NativePdfViewer(file: File, onShare: () -> Unit) {
     val pages = remember(file) {
         runCatching {
             val list = mutableListOf<Bitmap>()
@@ -2270,7 +2315,7 @@ private fun NativePdfViewer(file: File, onShare: () -> Unit) {
     }
 
     if (pages.isEmpty()) {
-        EmptyCollectionView(icon = Icons.Outlined.Description, title = file.name, subtitle = "Could not render PDF preview.", actionLabel = "Share PDF", onAction = onShare)
+        EmptyCollectionView(icon = PhosphorIcons.FileText, title = file.name, subtitle = "Could not render PDF preview.", actionLabel = "Share PDF", onAction = onShare)
     } else {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             pages.forEachIndexed { idx, bmp ->

@@ -561,6 +561,45 @@ class JGitSyncEngine {
     private fun isBinaryBytes(bytes: ByteArray?): Boolean =
         bytes != null && bytes.take(8000).any { it == 0.toByte() }
 
+    fun getNoteHistory(
+        repoDir: File,
+        relativePath: String,
+        maxEntries: Int = 20,
+    ): List<md.tolaria.android.core.storage.NoteRevision> {
+        if (!File(repoDir, ".git").exists() || relativePath.isBlank()) return emptyList()
+        return runCatching {
+            Git.open(repoDir).use { git ->
+                val repo = git.repository
+                val normalized = relativePath.trimStart('/')
+                val commits = git.log().addPath(normalized).setMaxCount(maxEntries).call()
+                val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault())
+                commits.mapNotNull { commit ->
+                    val content = readFileAtCommit(repo, commit.id, normalized) ?: return@mapNotNull null
+                    val tsMs = commit.commitTime * 1000L
+                    md.tolaria.android.core.storage.NoteRevision(
+                        id = commit.id.name,
+                        timestampMs = tsMs,
+                        stampLabel = fmt.format(java.util.Date(tsMs)),
+                        summary = commit.shortMessage.orEmpty().ifBlank { "Commit ${commit.id.name.take(7)}" },
+                        content = content,
+                        source = "git",
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun readFileAtCommit(repo: Repository, commitId: ObjectId, relativePath: String): String? {
+        RevWalk(repo).use { walk ->
+            val tree = walk.parseCommit(commitId).tree
+            TreeWalk.forPath(repo, relativePath, tree)?.use { tw ->
+                val bytes = repo.open(tw.getObjectId(0)).bytes
+                return bytes.toString(Charsets.UTF_8)
+            }
+        }
+        return null
+    }
+
     private fun collisionSafeConflictPath(repoDir: File, relativePath: String): String {
         val dot = relativePath.lastIndexOf('.')
         val slash = relativePath.lastIndexOf('/')

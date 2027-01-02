@@ -58,7 +58,7 @@ object NoteDeriver {
 
         val typeName = FrontmatterParser.scalar(fm, "type", "is_a", "is a")?.trim()?.ifEmpty { null } ?: "Note"
         val typeDef = findTypeDef(typeDefinitions, typeName)
-        val typeTone = typeDef?.tone ?: Tone.fromString(typeDef?.color) ?: defaultToneForType(typeName)
+        val typeTone = typeDef?.tone ?: typeDef?.color?.let { Tone.fromString(it) } ?: defaultToneForType(typeName)
 
         val status = FrontmatterParser.scalar(fm, "status")?.trim().orEmpty()
         val tags = FrontmatterParser.stringList(fm, "tags")
@@ -286,9 +286,9 @@ object NoteDeriver {
         defs[typeName] ?: defs.entries.firstOrNull { it.key.equals(typeName, ignoreCase = true) }?.value
 
     fun defaultToneForType(typeName: String): Tone = when (typeName.trim().lowercase()) {
-        "project" -> Tone.BLUE
+        "project", "note" -> Tone.BLUE
         "meeting", "event", "idea", "topic" -> Tone.ORANGE
-        "place", "note" -> Tone.GREEN
+        "place" -> Tone.GREEN
         "essay" -> Tone.PURPLE
         "book" -> Tone.RED
         "person" -> Tone.TEAL

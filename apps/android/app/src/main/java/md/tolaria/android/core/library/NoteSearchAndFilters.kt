@@ -18,6 +18,7 @@ sealed interface CollectionScope {
     data object AllNotes : CollectionScope
     data object Favorites : CollectionScope
     data object Archive : CollectionScope
+    data object Trash : CollectionScope
     data class SavedViewScope(val viewId: String, val label: String) : CollectionScope
     data class TypeScope(val typeName: String, val label: String) : CollectionScope
     data class FolderScope(val folderPath: String) : CollectionScope
@@ -29,6 +30,7 @@ sealed interface CollectionScope {
             AllNotes -> "All Notes"
             Favorites -> "Favorites"
             Archive -> "Archive"
+            Trash -> "Recently deleted"
             is SavedViewScope -> label
             is TypeScope -> label
             is FolderScope -> folderPath.substringAfterLast('/').ifEmpty { folderPath }
@@ -93,6 +95,7 @@ object NoteLibraryEngine {
             CollectionScope.Inbox -> notes.filter(::isInboxNote)
             CollectionScope.AllNotes -> notes.filter { isAllNotesEntry(it, snapshot.vaultConfig.resolvedFileVisibility()) }
             CollectionScope.Archive -> notes.filter { it.isMarkdown && it.archived }
+            CollectionScope.Trash -> emptyList()
             CollectionScope.Favorites -> orderedFavorites(notes)
             is CollectionScope.SavedViewScope -> {
                 val view = snapshot.views.firstOrNull { it.id == scope.viewId } ?: return emptyList()

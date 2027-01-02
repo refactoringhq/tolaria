@@ -66,6 +66,7 @@ object KanbanEngine {
             CollectionScope.Inbox -> "builtin:inbox"
             CollectionScope.AllNotes -> "builtin:all"
             CollectionScope.Archive -> "builtin:archived"
+            CollectionScope.Trash -> "builtin:trash"
             CollectionScope.Favorites -> "builtin:favorites"
             is CollectionScope.TypeScope -> "type:${scope.typeName}"
             is CollectionScope.FolderScope -> "folder:${scope.folderPath}"

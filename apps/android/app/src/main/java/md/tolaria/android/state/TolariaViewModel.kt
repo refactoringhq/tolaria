@@ -44,13 +44,17 @@ import md.tolaria.android.core.markdown.TextSelectionRange
 import md.tolaria.android.core.markdown.TldrawWhiteboards
 import md.tolaria.android.core.markdown.WikilinkResolver
 import md.tolaria.android.core.storage.AttachmentManager
+import md.tolaria.android.core.storage.NoteRevision
 import md.tolaria.android.core.storage.SafVaultImporter
 import md.tolaria.android.core.storage.SafeAtomicFileStore
 import md.tolaria.android.core.storage.SettingsStore
 import md.tolaria.android.core.storage.StarterInstallOutcome
 import md.tolaria.android.core.storage.StarterVaultInstaller
 import md.tolaria.android.core.storage.SyncLedgerStore
+import md.tolaria.android.core.storage.TrashStore
+import md.tolaria.android.core.storage.TrashedNote
 import md.tolaria.android.core.storage.VaultCatalogStore
+import md.tolaria.android.core.storage.VaultExporter
 import md.tolaria.android.core.storage.VaultFileScanner
 import md.tolaria.android.core.storage.WorkspaceSnapshotCache
 import md.tolaria.android.core.storage.WriteRecoveryJournal
@@ -71,6 +75,7 @@ import md.tolaria.android.model.CreateNoteDefaults
 import md.tolaria.android.model.EditorFontChoice
 import md.tolaria.android.model.FileKind
 import md.tolaria.android.model.GitConflictReview
+import md.tolaria.android.model.LocalAccountState
 import md.tolaria.android.model.ManagedGitVault
 import md.tolaria.android.model.ManagedLocalVault
 import md.tolaria.android.model.MoveDirection
@@ -252,12 +257,12 @@ class TolariaViewModel(
         val scanResult = withContext(Dispatchers.IO) {
             runCatching {
                 if (vault.isGit) gitEngine.recoverInterruptedCheckout(dir)
-                scanner.scan(dir, vault)
+                scanner.scan(dir, vault) to TrashStore.listTrashed(dir)
             }
         }
         if (gen != vaultGeneration) return
 
-        scanResult.onSuccess { live ->
+        scanResult.onSuccess { (live, trashed) ->
             withContext(Dispatchers.IO) { snapshotCache.save(live) }
             val currentNoteId = _uiState.value.editor.noteId?.takeIf { live.noteById(it) != null }
                 ?: live.selectedNoteId
@@ -270,6 +275,7 @@ class TolariaViewModel(
                     isLoading = false,
                     startupError = null,
                     snapshot = live,
+                    trashedNotes = trashed,
                     syncRecord = syncLedger.get(vault.id),
                     editor = if (state.editor.isDirty && state.editor.noteId == activeNote?.id) {
                         state.editor
@@ -762,12 +768,490 @@ class TolariaViewModel(
                 val allArchived = targets.all { snap.noteById(it)?.archived == true }
                 targets.map { WorkspaceEdit.SetArchived(it, !allArchived) }
             }
+            "trash" -> {
+                clearBulkSelection()
+                moveNotesToTrash(targets)
+                return
+            }
             "delete" -> targets.map { WorkspaceEdit.DeleteNote(it) }
             else -> emptyList()
         }
         clearBulkSelection()
         if (edits.isNotEmpty()) {
             applyWorkspaceEdit(WorkspaceEdit.BulkEdit(edits), feedbackLabel = "${targets.size} notes updated")
+        }
+    }
+
+    fun applyBulkFieldUpdate(field: String, value: String) {
+        val snap = _uiState.value.snapshot ?: return
+        val targets = _uiState.value.bulkSelectedIds.toList()
+        if (targets.isEmpty()) return
+        val edits = targets.mapNotNull { id ->
+            val note = snap.noteById(id) ?: return@mapNotNull null
+            when (field) {
+                "type" -> WorkspaceEdit.ChangeNoteType(note.id, value)
+                "status" -> WorkspaceEdit.UpdateProperty(note.id, "status", PropertyValue.Text(value))
+                "folder" -> WorkspaceEdit.MoveNoteToFolder(note.id, value)
+                else -> null
+            }
+        }
+        clearBulkSelection()
+        closeAllOverlays()
+        if (edits.isNotEmpty()) {
+            val label = when (field) {
+                "type" -> "Type"
+                "status" -> "Status"
+                else -> "Folder"
+            }
+            applyWorkspaceEdit(WorkspaceEdit.BulkEdit(edits), feedbackLabel = "$label updated on ${edits.size} notes")
+        }
+    }
+
+    // --- Recoverable Trash ("Recently deleted") ---
+
+    fun moveNotesToTrash(noteIds: List<String>) {
+        val snap = _uiState.value.snapshot ?: return
+        val vaultRoot = vaultRootForCurrent() ?: return
+        val targets = noteIds.mapNotNull { snap.noteById(it) }.filter { it.isMarkdown }
+        if (targets.isEmpty()) return
+
+        viewModelScope.launch {
+            flushEditorNow()
+            val trashedItems = mutableListOf<TrashedNote>()
+            withContext(Dispatchers.IO) {
+                for (note in targets) {
+                    TrashStore.moveToTrash(vaultRoot, note)?.let { trashedItems.add(it) }
+                }
+            }
+            val deleteEdits = targets.map { WorkspaceEdit.DeleteNote(it.id) }
+            val bulk = if (deleteEdits.size == 1) deleteEdits.first() else WorkspaceEdit.BulkEdit(deleteEdits)
+            applyWorkspaceEdit(bulk, recordUndo = false)
+            val refreshedTrash = withContext(Dispatchers.IO) { TrashStore.listTrashed(vaultRoot) }
+            _uiState.update { state ->
+                val closedCurrent = state.editor.noteId in noteIds
+                state.copy(
+                    trashedNotes = refreshedTrash,
+                    phoneEditorOpen = if (closedCurrent) false else state.phoneEditorOpen,
+                    inspectorOpen = if (closedCurrent) false else state.inspectorOpen,
+                )
+            }
+            val msg = if (trashedItems.size == 1) "Note moved to trash" else "${trashedItems.size} notes moved to trash"
+            showSnackbar(
+                message = msg,
+                actionLabel = "Undo",
+                onAction = {
+                    trashedItems.forEach { restoreTrashedNote(it.id, silent = true) }
+                    showSnackbar("Restored")
+                },
+            )
+        }
+    }
+
+    fun restoreTrashedNote(trashedId: String, silent: Boolean = false) {
+        val vaultRoot = vaultRootForCurrent() ?: return
+        val active = _uiState.value.catalog.activeSummary() ?: return
+        viewModelScope.launch {
+            val restored = withContext(Dispatchers.IO) { TrashStore.restore(vaultRoot, trashedId) }
+            if (restored != null) {
+                closeAllOverlays()
+                openVaultInternal(active)
+                if (!silent) showSnackbar("Note restored")
+            }
+        }
+    }
+
+    fun purgeTrashedNote(trashedId: String) {
+        val vaultRoot = vaultRootForCurrent() ?: return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { TrashStore.purge(vaultRoot, trashedId) }
+            val refreshed = withContext(Dispatchers.IO) { TrashStore.listTrashed(vaultRoot) }
+            _uiState.update { it.copy(trashedNotes = refreshed) }
+            closeAllOverlays()
+            if (ok) showSnackbar("Permanently deleted")
+        }
+    }
+
+    fun emptyTrash() {
+        val vaultRoot = vaultRootForCurrent() ?: return
+        viewModelScope.launch {
+            val count = withContext(Dispatchers.IO) { TrashStore.emptyTrash(vaultRoot) }
+            _uiState.update { it.copy(trashedNotes = emptyList()) }
+            closeAllOverlays()
+            if (count > 0) showSnackbar("Permanently deleted")
+        }
+    }
+
+    // --- Adaptive Layout, Focus Mode, Board Tabs & Checklists ---
+
+    fun toggleFocusMode() {
+        _uiState.update { it.copy(focusMode = !it.focusMode, inspectorOpen = false) }
+    }
+
+    fun setTabletListWidthDp(widthDp: Float?) {
+        _uiState.update { it.copy(tabletListWidthDp = widthDp) }
+    }
+
+    fun setSelectedPhoneBoardColumn(index: Int) {
+        _uiState.update { it.copy(selectedPhoneBoardColumn = index.coerceAtLeast(0)) }
+    }
+
+    fun toggleShowCompletedTasks() {
+        _uiState.update { it.copy(showCompletedTasks = !it.showCompletedTasks) }
+    }
+
+    fun toggleTaskInNote(noteId: String, bodyLineIndex: Int) {
+        val snap = _uiState.value.snapshot ?: return
+        val note = snap.noteById(noteId) ?: return
+        val currentRaw = if (_uiState.value.editor.noteId == noteId && _uiState.value.editor.isDirty) {
+            _uiState.value.editor.draftText
+        } else {
+            note.rawContent ?: run {
+                val root = vaultRootForCurrent() ?: return
+                runCatching { SafeAtomicFileStore.resolveSafeFile(root, note.relativePath).readText(Charsets.UTF_8) }.getOrNull()
+            } ?: return
+        }
+        val updated = TaskCheckboxEditor.toggleAtBodyLine(currentRaw, bodyLineIndex) ?: return
+        applyWorkspaceEdit(
+            WorkspaceEdit.UpdateNoteContent(noteId, updated),
+            feedbackLabel = "Checklist updated",
+        )
+        if (_uiState.value.editor.noteId == noteId) {
+            _uiState.update { it.copy(editor = it.editor.copy(draftText = updated, isDirty = false, revision = it.editor.revision + 1)) }
+        }
+    }
+
+    fun jumpToHeadingLine(bodyLineIndex: Int) {
+        closeAllOverlays()
+        _uiState.update {
+            it.copy(
+                editor = it.editor.copy(
+                    mode = if (it.editor.mode == EditorViewMode.RAW) EditorViewMode.RICH else it.editor.mode,
+                    scrollToLine = bodyLineIndex,
+                    scrollRequestId = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
+    fun appendHeadingToCurrentNote(headingText: String) {
+        val clean = headingText.trim()
+        if (clean.isEmpty()) return
+        val ed = _uiState.value.editor
+        val prefix = if (ed.draftText.endsWith("\n\n") || ed.draftText.isEmpty()) "" else if (ed.draftText.endsWith("\n")) "\n" else "\n\n"
+        val next = "${ed.draftText}$prefix## $clean\n\n"
+        updateEditorDraft(next, next.length, next.length)
+        viewModelScope.launch { flushEditorNow() }
+        closeAllOverlays()
+        showSnackbar("Heading added")
+    }
+
+    // --- Templates & Incoming Share Capture ---
+
+    fun createNoteFromTemplate(title: String, typeName: String, bodyMarkdown: String, folderPath: String? = null) {
+        val cleanTitle = title.trim().ifEmpty { "Untitled" }
+        closeAllOverlays()
+        val folder = folderPath ?: (_uiState.value.activeScope as? CollectionScope.FolderScope)?.folderPath
+        createNewNote(
+            explicitDefaults = CreateNoteDefaults(
+                type = typeName,
+                folderPath = folder,
+                template = "# $cleanTitle\n\n$bodyMarkdown\n",
+            ),
+        )
+    }
+
+    fun handleIncomingShareIntent(subject: String?, text: String?) {
+        val body = text?.trim().orEmpty()
+        if (body.isEmpty() && subject.isNullOrBlank()) return
+        val isLink = body.startsWith("http://", ignoreCase = true) || body.startsWith("https://", ignoreCase = true)
+        val derivedTitle = subject?.trim()?.ifEmpty { null }
+            ?: body.lines().firstOrNull()?.take(60)?.trim()?.ifEmpty { null }
+            ?: "Shared note"
+        pushOverlay(ActiveOverlay.IncomingCapture(initialTitle = derivedTitle, initialText = body, isLink = isLink))
+    }
+
+    fun saveIncomingCapture(title: String, text: String, appendToNoteId: String?) {
+        val cleanTitle = title.trim().ifEmpty { "Captured note" }
+        val cleanText = text.trim()
+        if (cleanText.isEmpty()) return
+        closeAllOverlays()
+        if (appendToNoteId != null) {
+            val snap = _uiState.value.snapshot ?: return
+            val target = snap.noteById(appendToNoteId) ?: return
+            val existing = target.rawContent ?: run {
+                val root = vaultRootForCurrent() ?: return
+                runCatching { SafeAtomicFileStore.resolveSafeFile(root, target.relativePath).readText(Charsets.UTF_8) }.getOrNull()
+            }.orEmpty()
+            val sep = if (existing.endsWith("\n\n") || existing.isEmpty()) "" else if (existing.endsWith("\n")) "\n" else "\n\n"
+            val next = "$existing$sep## $cleanTitle\n\n$cleanText\n"
+            applyWorkspaceEdit(WorkspaceEdit.UpdateNoteContent(target.id, next), feedbackLabel = "Added to ${target.title}")
+            openNote(target.id)
+        } else {
+            selectScope(CollectionScope.Inbox)
+            createNewNote(
+                explicitDefaults = CreateNoteDefaults(
+                    type = "Note",
+                    template = "# $cleanTitle\n\n$cleanText\n",
+                ),
+            )
+            showSnackbar("Saved to Inbox")
+        }
+    }
+
+    // --- Version History (Real Git Commits + Local Session Checkpoints) ---
+
+    fun recordSessionCheckpoint(noteId: String, content: String) {
+        if (content.isBlank()) return
+        val currentList = _uiState.value.noteRevisions[noteId].orEmpty()
+        val now = System.currentTimeMillis()
+        val latest = currentList.firstOrNull { it.source == "session" }
+        if (latest != null && latest.content == content) return
+        val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+        val entry = NoteRevision(
+            id = "sess-$now",
+            timestampMs = now,
+            stampLabel = fmt.format(java.util.Date(now)),
+            summary = "Edited locally",
+            content = content,
+            source = "session",
+        )
+        val merged = (listOf(entry) + currentList).take(20)
+        _uiState.update { it.copy(noteRevisions = it.noteRevisions + (noteId to merged)) }
+    }
+
+    fun openVersionHistory(noteId: String) {
+        pushOverlay(ActiveOverlay.VersionHistory(noteId))
+        val snap = _uiState.value.snapshot ?: return
+        val note = snap.noteById(noteId) ?: return
+        val vaultRoot = vaultRootForCurrent() ?: return
+        viewModelScope.launch {
+            val gitHistory = withContext(Dispatchers.IO) {
+                gitEngine.getNoteHistory(vaultRoot, note.relativePath, maxEntries = 20)
+            }
+            val existingSession = _uiState.value.noteRevisions[noteId].orEmpty().filter { it.source == "session" }
+            val combined = (existingSession + gitHistory)
+                .distinctBy { it.content }
+                .sortedByDescending { it.timestampMs }
+                .take(20)
+            _uiState.update { it.copy(noteRevisions = it.noteRevisions + (noteId to combined)) }
+        }
+    }
+
+    fun restoreNoteRevision(noteId: String, revisionContent: String) {
+        val snap = _uiState.value.snapshot ?: return
+        val note = snap.noteById(noteId) ?: return
+        val currentRaw = if (_uiState.value.editor.noteId == noteId) _uiState.value.editor.draftText else note.rawContent.orEmpty()
+        val currentFm = md.tolaria.android.core.markdown.FrontmatterParser.parse(currentRaw)
+        val targetFm = md.tolaria.android.core.markdown.FrontmatterParser.parse(revisionContent)
+        val currentPrefixLen = (currentRaw.length - currentFm.body.length).coerceAtLeast(0)
+        val preservedHeader = currentRaw.substring(0, currentPrefixLen)
+        val merged = preservedHeader + targetFm.body
+        closeAllOverlays()
+        applyWorkspaceEdit(WorkspaceEdit.UpdateNoteContent(noteId, merged), feedbackLabel = "Version restored")
+        if (_uiState.value.editor.noteId == noteId) {
+            _uiState.update { it.copy(editor = it.editor.copy(draftText = merged, isDirty = false, revision = it.editor.revision + 1)) }
+        }
+    }
+
+    // --- Real ZIP Vault Export & Cache Clear ---
+
+    fun exportActiveVaultZip(context: Context, onReady: (File) -> Unit) {
+        val active = _uiState.value.catalog.activeSummary() ?: return
+        val root = catalogStore.vaultDirectory(active)
+        viewModelScope.launch {
+            flushEditorNow()
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    VaultExporter.exportVaultToZip(root, active.label, File(context.cacheDir, "exports"))
+                }
+            }
+            result.onSuccess { zip ->
+                onReady(zip)
+                showSnackbar("Exported ${zip.name}")
+            }.onFailure { err ->
+                showSnackbar("Export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun clearCachedPreviews(context: Context) {
+        viewModelScope.launch {
+            val freedBytes = withContext(Dispatchers.IO) {
+                val imgCache = File(context.cacheDir, "image_cache")
+                val size = imgCache.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                imgCache.deleteRecursively()
+                size
+            }
+            val label = if (freedBytes > 1024 * 1024) "${freedBytes / (1024 * 1024)} MB" else "cached previews"
+            closeAllOverlays()
+            showSnackbar("Cleared $label · Changes saved")
+        }
+    }
+
+    // --- Account, Publishing, Shared With Me & Feedback State ---
+
+    fun completeAccountSignIn(name: String, email: String, method: String) {
+        val updated = _uiState.value.account.copy(
+            authenticated = true,
+            name = name.trim().ifEmpty { _uiState.value.account.name },
+            email = email.trim().ifEmpty { _uiState.value.account.email },
+        )
+        _uiState.update { it.copy(account = updated) }
+        val stack = _uiState.value.overlayStack
+        val resumeTarget = stack.lastOrNull { it is ActiveOverlay.PublishLink || it is ActiveOverlay.SharedInvitation }
+        if (resumeTarget != null) {
+            val idx = stack.lastIndexOf(resumeTarget)
+            _uiState.update { it.copy(overlay = resumeTarget, overlayStack = stack.take(idx)) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    overlay = ActiveOverlay.AccountReady(method),
+                    overlayStack = stack.filterNot { o ->
+                        o is ActiveOverlay.Account || o is ActiveOverlay.AccountAuth || o is ActiveOverlay.AccountVerify ||
+                            o is ActiveOverlay.AccountExpired || o is ActiveOverlay.AccountRecovery
+                    },
+                )
+            }
+        }
+    }
+
+    fun updateAccountProfile(name: String, color: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        _uiState.update {
+            it.copy(account = it.account.copy(authenticated = true, name = clean, avatarColor = color))
+        }
+        popOverlay()
+        showSnackbar("Profile saved")
+    }
+
+    fun signOutAccountDevice(deviceId: String) {
+        val dev = _uiState.value.account.devices.firstOrNull { it.id == deviceId }
+        _uiState.update {
+            it.copy(account = it.account.copy(devices = it.account.devices.filterNot { d -> d.id == deviceId }))
+        }
+        popOverlay()
+        if (dev != null) showSnackbar("${dev.name} signed out")
+    }
+
+    fun signOutLocalAccount() {
+        _uiState.update { it.copy(account = it.account.copy(authenticated = false)) }
+        popOverlay()
+        showSnackbar("Signed out")
+    }
+
+    fun deleteLocalAccount() {
+        _uiState.update {
+            it.copy(
+                account = LocalAccountState(),
+                publishedLinks = emptyMap(),
+                sharedInviteStatus = "pending",
+                overlay = ActiveOverlay.Account,
+                overlayStack = emptyList(),
+            )
+        }
+        showSnackbar("Account removed from device")
+    }
+
+    fun setPublishDuration(noteId: String, durationSeconds: Long) {
+        val cur = _uiState.value.publishedLinks[noteId] ?: PublishedLinkState()
+        _uiState.update { it.copy(publishedLinks = it.publishedLinks + (noteId to cur.copy(durationSeconds = durationSeconds))) }
+    }
+
+    fun createOrUpdatePublishedLink(noteId: String) {
+        val note = _uiState.value.snapshot?.noteById(noteId) ?: return
+        val raw = if (_uiState.value.editor.noteId == noteId) _uiState.value.editor.draftText else note.rawContent.orEmpty()
+        val body = md.tolaria.android.core.markdown.FrontmatterParser.parse(raw).body
+        val cur = _uiState.value.publishedLinks[noteId] ?: PublishedLinkState()
+        val wasActive = cur.active
+        val next = cur.copy(
+            active = true,
+            status = "active",
+            expiresAtMs = System.currentTimeMillis() + cur.durationSeconds * 1000L,
+            snapshotTitle = note.title,
+            snapshotBodyMarkdown = body,
+        )
+        _uiState.update { it.copy(publishedLinks = it.publishedLinks + (noteId to next)) }
+        showSnackbar(if (wasActive) "Shared copy updated" else "Read-only link created")
+    }
+
+    fun revokePublishedLink(noteId: String) {
+        val cur = _uiState.value.publishedLinks[noteId] ?: PublishedLinkState()
+        val next = cur.copy(active = false, status = "revoked", expiresAtMs = null, snapshotBodyMarkdown = "")
+        _uiState.update { it.copy(publishedLinks = it.publishedLinks + (noteId to next)) }
+        popOverlay()
+        showSnackbar("Link revoked")
+    }
+
+    fun setSharedInviteStatus(status: String, feedback: String? = null) {
+        _uiState.update { it.copy(sharedInviteStatus = status) }
+        if (feedback != null) showSnackbar(feedback)
+    }
+
+    fun saveFeedbackDraft(draft: String) {
+        _uiState.update { it.copy(feedbackDraft = draft) }
+        popOverlay()
+        showSnackbar("Feedback draft saved")
+    }
+
+    // --- Markdown File Import Preview ---
+
+    fun prepareMarkdownImportFromUris(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val existingStems = _uiState.value.snapshot?.notes.orEmpty()
+            .map { it.filename.removeSuffix(".md").lowercase() }
+            .toMutableSet()
+        viewModelScope.launch {
+            val drafts = withContext(Dispatchers.IO) {
+                uris.mapIndexedNotNull { idx, uri ->
+                    val content = runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull() ?: return@mapIndexedNotNull null
+                    val rawName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Imported-$idx.md"
+                    val baseStem = rawName.removeSuffix(".md").ifBlank { "Imported-$idx" }
+                    var target = baseStem
+                    var n = 2
+                    while (target.lowercase() in existingStems) {
+                        target = "$baseStem ($n)"
+                        n++
+                    }
+                    existingStems.add(target.lowercase())
+                    ImportedDraftFile(
+                        id = "imp-$idx-${System.currentTimeMillis()}",
+                        filename = "$baseStem.md",
+                        targetStem = target,
+                        body = content,
+                        selected = true,
+                    )
+                }
+            }
+            _uiState.update { it.copy(pendingImportFiles = drafts) }
+            if (drafts.isNotEmpty()) pushOverlay(ActiveOverlay.ImportReview)
+        }
+    }
+
+    fun toggleImportDraft(id: String) {
+        _uiState.update {
+            it.copy(pendingImportFiles = it.pendingImportFiles.map { f -> if (f.id == id) f.copy(selected = !f.selected) else f })
+        }
+    }
+
+    fun commitPendingImport() {
+        val picked = _uiState.value.pendingImportFiles.filter { it.selected }
+        if (picked.isEmpty()) return
+        val vaultRoot = vaultRootForCurrent() ?: return
+        val active = _uiState.value.catalog.activeSummary() ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                for (item in picked) {
+                    val file = SafeAtomicFileStore.resolveSafeFile(vaultRoot, "${item.targetStem}.md")
+                    SafeAtomicFileStore.writeTextAtomically(file, item.body)
+                }
+            }
+            _uiState.update { it.copy(pendingImportFiles = emptyList()) }
+            closeAllOverlays()
+            openVaultInternal(active)
+            showSnackbar(if (picked.size == 1) "1 note imported" else "${picked.size} notes imported")
         }
     }
 
@@ -1558,6 +2042,11 @@ class TolariaViewModel(
             commandId == "nav.all_notes" -> selectScope(CollectionScope.AllNotes)
             commandId == "nav.favorites" -> selectScope(CollectionScope.Favorites)
             commandId == "nav.archive" -> selectScope(CollectionScope.Archive)
+            commandId == "nav.trash" -> selectScope(CollectionScope.Trash)
+            commandId == "nav.files" -> pushOverlay(ActiveOverlay.FilesBrowser)
+            commandId == "nav.tasks" -> pushOverlay(ActiveOverlay.Checklists)
+            commandId == "nav.shared" -> pushOverlay(ActiveOverlay.SharedWithMe)
+            commandId == "nav.types" -> pushOverlay(ActiveOverlay.ManageTypes)
             commandId == "nav.back" -> navigateBackInHistory()
             commandId == "nav.forward" -> navigateForwardInHistory()
             commandId.startsWith("nav.type:") -> {
@@ -1570,6 +2059,7 @@ class TolariaViewModel(
                 createNewNote(explicitDefaults = CreateNoteDefaults(type = typeName))
             }
             commandId == "note.new" -> createNewNote()
+            commandId == "note.template" -> pushOverlay(ActiveOverlay.CreateFromTemplate)
             commandId == "note.new_in_folder" -> {
                 val folder = (_uiState.value.activeScope as? CollectionScope.FolderScope)?.folderPath
                 createNewNote(explicitDefaults = CreateNoteDefaults(folderPath = folder))
@@ -1580,20 +2070,24 @@ class TolariaViewModel(
             commandId == "note.save" -> viewModelScope.launch { if (flushEditorNow()) showSnackbar("Saved") }
             commandId == "note.undo" -> undoLastWorkspaceEdit()
             commandId == "note.redo" -> redoLastWorkspaceEdit()
-            commandId == "note.find" -> setFindBarOpen(true, replaceExpanded = false)
-            commandId == "note.replace" -> setFindBarOpen(true, replaceExpanded = true)
+            commandId == "note.find" -> pushOverlay(ActiveOverlay.FindReplace)
+            commandId == "note.replace" -> pushOverlay(ActiveOverlay.FindReplace)
             commandId == "note.favorite" && note != null -> applyWorkspaceEdit(WorkspaceEdit.ToggleFavorite(note.id), if (note.favorite) "Removed from Favorites" else "Added to Favorites")
             commandId == "note.organize" && note != null -> applyWorkspaceEdit(WorkspaceEdit.SetOrganized(note.id, !note.organized), if (note.organized) "Moved to Inbox" else "Marked organized")
             commandId == "note.archive" && note != null -> applyWorkspaceEdit(WorkspaceEdit.SetArchived(note.id, !note.archived), if (note.archived) "Restored" else "Archived")
-            commandId == "note.neighborhood" && note != null -> selectScope(CollectionScope.NeighborhoodScope(note.id))
+            commandId == "note.neighborhood" && note != null -> pushOverlay(ActiveOverlay.Neighborhood(note.id))
+            commandId == "note.history" && note != null -> openVersionHistory(note.id)
+            commandId == "note.share" && note != null -> pushOverlay(ActiveOverlay.ShareCopy(note.id))
+            commandId == "note.publish" && note != null -> pushOverlay(ActiveOverlay.PublishLink(note.id))
+            commandId == "note.file_details" && note != null -> pushOverlay(ActiveOverlay.FileDetails(note.id))
             commandId == "note.rename" && note != null -> pushOverlay(ActiveOverlay.RenameNote(note.id))
             commandId == "note.rename_to_title" -> renameSelectedNoteToTitle()
             commandId == "note.move_folder" && note != null -> pushOverlay(ActiveOverlay.MoveNote(note.id))
-            commandId == "note.delete" && note != null -> applyWorkspaceEdit(WorkspaceEdit.DeleteNote(note.id), "Note deleted")
+            commandId == "note.delete" && note != null -> moveNotesToTrash(listOf(note.id))
             commandId == "view.toggle_raw" -> setEditorMode(if (_uiState.value.editor.mode == EditorViewMode.RAW) EditorViewMode.RICH else EditorViewMode.RAW)
             commandId == "view.toggle_properties" -> toggleInspector()
             commandId == "view.outline" -> pushOverlay(ActiveOverlay.Outline)
-            commandId == "view.backlinks" -> if (!_uiState.value.inspectorOpen) toggleInspector()
+            commandId == "view.backlinks" && note != null -> pushOverlay(ActiveOverlay.Neighborhood(note.id))
             commandId == "view.editor_only" -> setTabletPaneMode(TabletPaneMode.EDITOR_ONLY)
             commandId == "view.editor_list" -> setTabletPaneMode(TabletPaneMode.LIST_AND_EDITOR)
             commandId == "view.all_panes" -> setTabletPaneMode(TabletPaneMode.ALL_PANES)
@@ -1611,6 +2105,8 @@ class TolariaViewModel(
             commandId == "settings.switch_vault" -> pushOverlay(ActiveOverlay.VaultSwitcher)
             commandId == "settings.sync" -> triggerManualSync()
             commandId == "settings.reload" -> reloadVaultFromDisk()
+            commandId == "settings.account" -> pushOverlay(ActiveOverlay.Account)
+            commandId == "settings.shortcuts" -> pushOverlay(ActiveOverlay.KeyboardShortcuts)
             commandId == "settings.open" -> pushOverlay(ActiveOverlay.Settings)
         }
     }

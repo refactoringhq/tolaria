@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,24 +74,22 @@ class TolariaUiParityTest {
         val vm = launchApp()
         val state = vm.uiState.value
 
-        // Normal Tolaria palette, AutoGit OFF, Analytics OFF, Crash OFF, Stable channel (V23, V28–V32)
         assertEquals(ColorPalettePreset.TOLARIA, state.settings.palette)
+        assertEquals(1, state.settings.previewLines)
         assertFalse(state.settings.autoGit)
         assertFalse(state.settings.analytics)
         assertFalse(state.settings.crashReporting)
         assertEquals(ReleaseChannel.STABLE, state.settings.updateChannel)
 
-        // Starter vault installed offline with real notes (L01, L02, V02)
         assertTrue(state.snapshot!!.notes.size >= 5)
         composeRule.onAllNodesWithText("Inbox").onFirst().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("New note").assertIsDisplayed()
     }
 
     @Test
-    fun drawerNavigationAndCollectionScopesWorkEndToEnd() {
+    fun drawerNavigationAndSettingsSubpagesWorkEndToEnd() {
         val vm = launchApp()
 
-        // Open drawer and navigate to All Notes -> Favorites -> Archive
         composeRule.onNodeWithContentDescription("Open navigation").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("All Notes").performClick()
@@ -102,10 +101,9 @@ class TolariaUiParityTest {
         composeRule.onNodeWithText("Settings").performClick()
         composeRule.waitForIdle()
         assertEquals(ActiveOverlay.Settings, vm.uiState.value.overlay)
-        composeRule.onNodeWithText("Color palette (Tolaria default)").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Privacy & Telemetry (Opt-in)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Appearance").assertIsDisplayed()
+        composeRule.onNodeWithText("Privacy").assertIsDisplayed()
 
-        // Single-layer Back dismisses Settings back to All Notes
         assertTrue(vm.handleAndroidBack())
         composeRule.waitForIdle()
         assertEquals(ActiveOverlay.None, vm.uiState.value.overlay)
@@ -117,17 +115,15 @@ class TolariaUiParityTest {
         val vm = launchApp()
         val firstNote = vm.uiState.value.snapshot!!.notes.first { it.isMarkdown }
 
-        // Open note in Phone editor
         vm.openNote(firstNote.id)
         composeRule.waitForIdle()
         assertTrue(vm.uiState.value.phoneEditorOpen)
         composeRule.onAllNodesWithText(firstNote.title).onFirst().assertIsDisplayed()
 
-        // Start editing, verify single solid Finish editing confirm pill & format toolbar
         vm.startEditing()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Finish editing").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Format text").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Done editing").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Text formatting").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Undo").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Redo").assertIsDisplayed()
         vm.updateEditorDraft(vm.uiState.value.editor.draftText + "\n\nNative Compose verification line.")
@@ -137,14 +133,12 @@ class TolariaUiParityTest {
             !vm.uiState.value.editor.isDirty
         }
 
-        // Switch Rich -> Raw -> Read
         vm.setEditorMode(EditorViewMode.RAW)
         composeRule.waitForIdle()
         assertEquals(EditorViewMode.RAW, vm.uiState.value.editor.mode)
         vm.setEditorMode(EditorViewMode.RICH)
         composeRule.waitForIdle()
 
-        // Open Properties sheet & add a custom property
         composeRule.onNodeWithContentDescription("Properties and links").performClick()
         composeRule.waitForIdle()
         assertTrue(vm.uiState.value.inspectorOpen)
@@ -159,61 +153,78 @@ class TolariaUiParityTest {
     }
 
     @Test
-    fun searchCommandPaletteBulkSelectionAndKanbanBoard() {
+    fun searchCommandPaletteBulkSelectionKanbanAndChecklists() {
         val vm = launchApp()
 
-        // Search mode & query
         vm.startSearch()
         vm.updateSearchQuery("Tolaria")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("All notes").assertIsDisplayed()
+        composeRule.onNodeWithText("Save view").assertIsDisplayed()
         vm.endSearch()
         composeRule.waitForIdle()
 
-        // Command palette opens and executes New note
         vm.pushOverlay(ActiveOverlay.CommandPalette)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Command palette").assertIsDisplayed()
         vm.popOverlay()
         composeRule.waitForIdle()
 
-        // Bulk selection shows Contextual Action Bar
         val notes = vm.uiState.value.snapshot!!.notes.filter { it.isMarkdown }.take(2)
         vm.toggleBulkSelect(notes[0].id)
         vm.toggleBulkSelect(notes[1].id)
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Clear selection").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Edit fields").assertIsDisplayed()
         vm.clearBulkSelection()
         composeRule.waitForIdle()
 
-        // Switch to a Type scope and toggle Kanban view
-        val typeDef = vm.uiState.value.snapshot!!.typeDefinitions.values.firstOrNull()
-        val scope = CollectionScope.TypeScope(typeDef?.name ?: "Note", typeDef?.label ?: "Notes")
-        vm.selectScope(scope)
+        // Toggle Kanban directly on Inbox
         vm.toggleKanbanOverride(currentlyKanban = false)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Show empty").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Draft").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("In progress").onFirst().assertIsDisplayed()
+        vm.toggleKanbanOverride(currentlyKanban = true)
+
+        // Open Checklists overlay
+        vm.pushOverlay(ActiveOverlay.Checklists)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Checklists").onLast().assertIsDisplayed()
+        vm.popOverlay()
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w1280dp-h800dp-xhdpi")
-    fun tabletLandscapeRendersThreePanesAndTrailingPropertiesSimultaneously() {
+    @Config(sdk = [34], qualifiers = "w1240dp-h820dp-xhdpi")
+    fun tabletLandscapeRendersThreePanesPropertiesTradeoffAndRail() {
         val vm = launchApp()
         val firstNote = vm.uiState.value.snapshot!!.notes.first { it.isMarkdown }
         vm.openNote(firstNote.id)
-        vm.toggleInspector(windowWidthDp = 1280)
         composeRule.waitForIdle()
 
-        // Sidebar ("Tolaria"), List ("Inbox"), Editor, and Trailing Inspector ("Properties") all visible at once
+        // Wide tablet (>=1130dp): Permanent Sidebar + Note List + Editor visible simultaneously
         composeRule.onAllNodesWithText("Tolaria").onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText("Inbox").onFirst().assertIsDisplayed()
-        composeRule.onAllNodesWithText("Properties").onFirst().assertIsDisplayed()
 
-        // Switch to LIST_AND_EDITOR mode and verify Material 3 Adaptive Compact NavigationRail renders
+        // Wide tablet (>=1160dp) Properties trade-off: hides sidebar, keeps Note List + Editor + Properties dock
+        vm.toggleInspector(windowWidthDp = 1240)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Inbox").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Properties").onFirst().assertIsDisplayed()
+        vm.toggleInspector(windowWidthDp = 1240)
+
+        // Collapse sidebar to 80dp Navigation Rail
         vm.setTabletPaneMode(TabletPaneMode.LIST_AND_EDITOR)
         pumpAll()
-        composeRule.onNodeWithContentDescription("Expand sidebar").assertIsDisplayed()
-        composeRule.onNodeWithText("Stars").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Open navigation").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w740dp-h1020dp-xhdpi")
+    fun tabletPortraitRendersNavigationRailAndNoteList() {
+        launchApp()
+        composeRule.onNodeWithContentDescription("Open navigation").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("New note").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Inbox").onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -222,7 +233,6 @@ class TolariaUiParityTest {
         val snap = vm.uiState.value.snapshot!!
         val firstNote = snap.notes.first { it.isMarkdown }
 
-        // Add a custom frontmatter property and verify dynamic discovery in availableDisplayPropertyFields
         vm.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(firstNote.id, "owner_team", PropertyValue.Text("Android")))
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             ShadowLooper.idleMainLooper()
@@ -235,7 +245,6 @@ class TolariaUiParityTest {
         assertTrue("Expected dynamic custom property owner_team in $fields", fields.any { it.first == "owner_team" })
         assertTrue("Expected folder field in $fields", fields.any { it.first == "folder" })
 
-        // Verify offline TipTap 3 WYSIWYG editor bundle is packaged in APK assets
         val wysiwygHtml = app.assets.open("wysiwyg-editor.html").bufferedReader().use { it.readText() }
         assertTrue("Expected TipTap WYSIWYG bundle", wysiwygHtml.contains("tolariaEditor") && wysiwygHtml.contains("ProseMirror"))
     }

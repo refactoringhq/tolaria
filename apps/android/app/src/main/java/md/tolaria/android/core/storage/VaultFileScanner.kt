@@ -22,7 +22,7 @@ import java.nio.file.Files
 class VaultFileScanner(
     private val recoveryJournal: WriteRecoveryJournal? = null,
 ) {
-    private val ignoredDirs = setOf(".git", "node_modules", ".tolaria", ".laputa")
+    private val ignoredDirs = setOf(".git", "node_modules", ".tolaria", ".laputa", TrashStore.TRASH_DIR_NAME)
     private val ignoredFiles = setOf(".DS_Store", ".gitignore")
 
     fun scan(vaultRoot: File, summary: VaultSummary): WorkspaceSnapshot {

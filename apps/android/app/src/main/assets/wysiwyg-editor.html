@@ -5,27 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Tolaria WYSIWYG Editor</title>
 <style>
+  @font-face { font-family: "Inter"; src: url("https://tolaria.local/fonts/inter-regular.ttf") format("truetype"); font-weight: 400; font-style: normal; }
+  @font-face { font-family: "Inter"; src: url("https://tolaria.local/fonts/inter-medium.ttf") format("truetype"); font-weight: 500; font-style: normal; }
+  @font-face { font-family: "Inter"; src: url("https://tolaria.local/fonts/inter-semibold.ttf") format("truetype"); font-weight: 600; font-style: normal; }
+  @font-face { font-family: "Inter"; src: url("https://tolaria.local/fonts/inter-bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
+  @font-face { font-family: "Inter Tight"; src: url("https://tolaria.local/fonts/inter-tight-semibold.ttf") format("truetype"); font-weight: 600; font-style: normal; }
+  @font-face { font-family: "Inter Tight"; src: url("https://tolaria.local/fonts/inter-tight-bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
+
   :root {
     --bg: #ffffff;
-    --text: #32302b;
-    --heading: #22201c;
-    --muted: #6e6b66;
-    --faint: #9a9690;
+    --text: #19191b;
+    --heading: #19191b;
+    --muted: #585960;
+    --faint: #6b6c74;
     --primary: #155dff;
-    --primary-soft: #e8efff;
-    --border: #eae9e6;
-    --well: #f3f2ee;
-    --code-bg: #f3f2ee;
-    --code-fg: #b42318;
-    --mark-bg: #fef08a;
-    --mark-fg: #22201c;
+    --primary-soft: #f0f5ff;
+    --border: #e8e8e6;
+    --well: #efefee;
+    --code-bg: #efefee;
+    --code-fg: #e1002c;
+    --mark-bg: #fcecc5;
+    --mark-fg: #19191b;
     --find-bg: rgba(250, 204, 21, 0.36);
     --find-active-bg: rgba(21, 93, 255, 0.28);
+    --heading-family: "Inter Tight", Inter, system-ui, sans-serif;
     --font-family: Inter, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --font-size: 16px;
-    --line-height: 1.6;
-    --max-width: 720px;
+    --font-size: 17px;
+    --line-height: 1.58;
+    --max-width: 730px;
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -69,21 +77,21 @@
   }
 
   .ProseMirror h1 {
-    font-size: 1.72em;
+    font-family: var(--heading-family);
+    font-size: clamp(29px, 1.94em, 39px);
     font-weight: 700;
-    line-height: 1.24;
-    letter-spacing: -0.02em;
+    line-height: 1.16;
+    letter-spacing: normal;
     color: var(--heading);
-    margin: 6px 0 14px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
+    margin: 4px 0 14px;
   }
 
   .ProseMirror h2 {
-    font-size: 1.32em;
-    font-weight: 650;
-    line-height: 1.3;
-    letter-spacing: -0.015em;
+    font-family: var(--heading-family);
+    font-size: 1.26em;
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: normal;
     color: var(--heading);
     margin: 24px 0 8px;
   }
@@ -189,27 +197,27 @@
   .ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
-    width: 19px;
-    height: 19px;
-    border-radius: 6px;
-    border: 2px solid var(--muted);
+    width: 21px;
+    height: 21px;
+    border-radius: 7px;
+    border: 1.6px solid #a6a6aa;
     background: transparent;
     cursor: pointer;
     position: relative;
-    transition: background-color 140ms ease, border-color 140ms ease, transform 160ms cubic-bezier(.34,1.56,.64,1);
+    transition: background-color 160ms ease, border-color 160ms ease, transform 240ms cubic-bezier(0.22, 1.42, 0.4, 1);
   }
 
   .ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
     background: var(--primary);
     border-color: var(--primary);
-    transform: scale(1.06);
+    transform: scale(1.04);
   }
 
   .ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"]:checked::after {
     content: "";
     position: absolute;
-    left: 5px;
-    top: 1.5px;
+    left: 6px;
+    top: 2px;
     width: 5px;
     height: 10px;
     border: solid #ffffff;
@@ -236,17 +244,18 @@
   .ProseMirror a {
     color: var(--primary);
     text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--primary) 43%, transparent);
     text-underline-offset: 2.5px;
-    font-weight: 500;
+    font-weight: 400;
     cursor: pointer;
   }
 
   .ProseMirror a[href^="tolaria://wikilink/"] {
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
-    background: color-mix(in srgb, var(--primary-soft) 65%, transparent);
-    border-radius: 5px;
-    padding: 1px 5px;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--primary) 43%, transparent);
+    text-underline-offset: 2.5px;
+    background: transparent;
+    padding: 0;
   }
 
   .ProseMirror img {

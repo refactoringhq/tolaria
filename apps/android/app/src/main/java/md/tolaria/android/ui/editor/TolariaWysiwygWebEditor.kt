@@ -417,6 +417,21 @@ fun TolariaWysiwygWebEditor(
                                     )
                                 }.getOrNull()
                             }
+                            path.startsWith("/fonts/") -> {
+                                val fontRes = when (path.removePrefix("/fonts/")) {
+                                    "inter-regular.ttf" -> md.tolaria.android.R.font.inter_regular
+                                    "inter-medium.ttf" -> md.tolaria.android.R.font.inter_medium
+                                    "inter-semibold.ttf" -> md.tolaria.android.R.font.inter_semibold
+                                    "inter-bold.ttf" -> md.tolaria.android.R.font.inter_bold
+                                    "inter-tight-semibold.ttf" -> md.tolaria.android.R.font.inter_tight_semibold
+                                    "inter-tight-bold.ttf" -> md.tolaria.android.R.font.inter_tight_bold
+                                    else -> 0
+                                }
+                                if (fontRes == 0) empty404()
+                                else runCatching {
+                                    WebResourceResponse("font/ttf", null, ctx.resources.openRawResource(fontRes))
+                                }.getOrElse { empty404() }
+                            }
                             path.startsWith("/vault/") -> {
                                 val root = latestVaultRoot ?: return empty404()
                                 val relEncoded = path.removePrefix("/vault/")

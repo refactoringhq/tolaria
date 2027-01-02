@@ -24,9 +24,30 @@ data class AppSettings(
     val uiScale: Double = 1.2,
     val updateChannel: ReleaseChannel = ReleaseChannel.STABLE,
     val showThumbnails: Boolean = true,
-    val previewLines: Int = 2,
+    val previewLines: Int = 1,
     val editorFont: EditorFontChoice = EditorFontChoice.SYSTEM,
     val editorTextSizeSp: Int = 17,
+)
+
+@Serializable
+data class LocalAccountDevice(
+    val id: String,
+    val name: String,
+    val icon: String = "Desktop",
+    val lastActive: String,
+)
+
+@Serializable
+data class LocalAccountState(
+    val authenticated: Boolean = false,
+    val name: String = "Sam Rivera",
+    val email: String = "sam@example.com",
+    val avatarColor: String = "sky",
+    val recoveryKey: String = "RIVER-8LUE",
+    val devices: List<LocalAccountDevice> = listOf(
+        LocalAccountDevice("mac", "Studio Mac", "Desktop", "Yesterday at 5:48 PM"),
+        LocalAccountDevice("ipad", "Travel iPad", "DeviceTablet", "Monday at 11:15 AM"),
+    ),
 )
 
 data class UpdateDiagnostics(

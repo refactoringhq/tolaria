@@ -6,15 +6,11 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import md.tolaria.android.core.library.CollectionScope
 import md.tolaria.android.model.ColorPalettePreset
 import md.tolaria.android.model.ThemeMode
 import md.tolaria.android.state.ActiveOverlay
-import md.tolaria.android.state.EditorViewMode
-import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -30,8 +26,8 @@ import java.io.FileOutputStream
 
 /**
  * Renders real Jetpack Compose UI screenshots using Robolectric Native Graphics (Android Skia)
- * across Phone (412x844dp) and Tablet Landscape (1280x800dp) in normal Tolaria Light & Dark colors
- * for visual QA against the interactive Android prototype in refactoringhq/tolaria-ui (public/prototypes/android.html).
+ * across Phone (412x844dp), Portrait Tablet (740x1020dp), and Landscape Tablet (1240x820dp)
+ * in Tolaria Light & Dark modes for pixel-perfect QA against `refactoringhq/tolaria-ui`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,7 +38,7 @@ class TolariaVisualScreenshotTest {
 
     private lateinit var app: Application
     private val outDir: File by lazy {
-        File("/home/deploy/t3-repos/tolaria/apps/android/build/qa-screenshots").apply { mkdirs() }
+        File("/home/deploy/t3-repos/tolaria-android/apps/android/build/qa-screenshots").apply { mkdirs() }
     }
 
     @Before
@@ -51,28 +47,10 @@ class TolariaVisualScreenshotTest {
         app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
     }
 
-    private fun launchReady(theme: ThemeMode = ThemeMode.LIGHT): TolariaViewModel {
-        val vm = TolariaViewModel(app)
-        composeRule.setContent {
-            TolariaAppRoot(viewModel = vm)
-        }
-        composeRule.waitUntil(timeoutMillis = 15_000L) {
-            ShadowLooper.idleMainLooper()
-            !vm.uiState.value.isLoading
-        }
-        val ready = vm.uiState.value
-        assertTrue("Startup failed: ${ready.startupError}", ready.startupError == null)
-        assertTrue("Expected starter notes", (ready.snapshot?.notes?.size ?: 0) > 0)
-        vm.setThemeMode(theme)
-        vm.setPalette(ColorPalettePreset.TOLARIA)
-        settle()
-        return vm
-    }
-
     private fun settle() {
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(350L)
+        composeRule.mainClock.advanceTimeBy(400L)
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
     }
@@ -88,7 +66,6 @@ class TolariaVisualScreenshotTest {
             val canvas = Canvas(bmp)
             root.draw(canvas)
 
-            // Composite any active Dialog / ModalBottomSheet windows attached to WindowManagerGlobal
             runCatching {
                 val wmgClass = Class.forName("android.view.WindowManagerGlobal")
                 val wmg = wmgClass.getMethod("getInstance").invoke(null)
@@ -118,218 +95,304 @@ class TolariaVisualScreenshotTest {
     }
 
     @Test
-    fun capturePhoneLightAndDarkScreens() {
-        val vm = launchReady(ThemeMode.LIGHT)
+    fun capturePhonePrototypeComparisonSuite() {
+        val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
 
-        // 1. Phone Light — All Notes & Inbox (Normal Tolaria Light colors)
-        vm.selectScope(CollectionScope.AllNotes)
-        savePng("01-phone-light-all-notes.png")
+        // 1. Phone Light Inbox (vs top-phone.png)
+        savePng("proto-01-phone-inbox-light.png")
 
-        vm.selectScope(CollectionScope.Inbox)
-        savePng("01b-phone-light-inbox.png")
-
-        // 2. Phone Dark — All Notes (Normal Tolaria Dark colors)
+        // 2. Phone Dark Inbox (vs darkinbox.png)
         vm.setThemeMode(ThemeMode.DARK)
-        vm.selectScope(CollectionScope.AllNotes)
-        savePng("02-phone-dark-all-notes.png")
-
-        // Back to Light for remaining captures
+        savePng("proto-02-phone-inbox-dark.png")
         vm.setThemeMode(ThemeMode.LIGHT)
 
-        // 3. Phone Light — Navigation Drawer open
-        vm.setDrawerOpen(true)
-        savePng("03-phone-light-drawer.png")
-        vm.setDrawerOpen(false)
-
-        // 4. Phone Light — Note Editor Rich Mode
-        val targetNote = vm.uiState.value.snapshot!!.notes.firstOrNull {
-            it.title.contains("Tolaria", ignoreCase = true) || it.title.contains("Welcome", ignoreCase = true)
-        } ?: vm.uiState.value.snapshot!!.notes.first { it.isMarkdown }
-        vm.openNote(targetNote.id)
-        savePng("04-phone-light-editor-rich.png")
-
-        // 5. Phone Light — Active Rich Editor + Floating Toolbar + Format Tray
-        vm.startEditing()
-        vm.setToolbarTray("format")
-        savePng("05-phone-light-editor-toolbar.png")
-        vm.finishEditing()
-
-        // 6. Phone Light — Raw Markdown Syntax Highlighted Editor
-        vm.setEditorMode(EditorViewMode.RAW)
-        savePng("06-phone-light-editor-raw.png")
-        vm.setEditorMode(EditorViewMode.RICH)
-
-        // 7. Phone Light — Properties Bottom Sheet
-        vm.toggleInspector(windowWidthDp = 412)
-        savePng("07-phone-light-properties.png")
-        vm.toggleInspector(windowWidthDp = 412)
-
-        // 8. Phone Light — Kanban Board
-        vm.closePhoneEditorToList()
-        val typeName = vm.uiState.value.snapshot!!.typeDefinitions.keys.firstOrNull() ?: "Note"
-        vm.selectScope(CollectionScope.TypeScope(typeName, "${typeName}s"))
-        vm.toggleKanbanOverride(currentlyKanban = false)
-        savePng("08-phone-light-kanban.png")
-
-        // 9. Phone Light — Settings Screen (Appearance swatches & segmented controls + scrolled Editor live preview)
-        vm.pushOverlay(ActiveOverlay.Settings)
-        savePng("09-phone-light-settings.png")
-        composeRule.onNodeWithText("LIVE PREVIEW").performScrollTo()
-        savePng("09c-phone-light-settings-editor.png")
-        vm.popOverlay()
-
-        // 10. Phone Light — Command Palette (grouped with icons)
-        vm.pushOverlay(ActiveOverlay.CommandPalette)
-        savePng("09b-phone-light-command-palette.png")
-        vm.popOverlay()
-
-        // 11. Phone Light — Active Search with blue filter chips & live match highlights
-        vm.selectScope(CollectionScope.AllNotes)
+        // 3. Phone Active Search (vs top-active.png)
         vm.startSearch()
-        vm.updateSearchQuery("Tolaria")
-        savePng("18-phone-light-search-highlight.png")
+        savePng("proto-03-phone-search-active.png")
         vm.endSearch()
 
-        // 12. Phone Light — Vault Switcher bottom sheet
-        vm.pushOverlay(ActiveOverlay.VaultSwitcher)
-        savePng("19-phone-light-vault-switcher.png")
-        vm.popOverlay()
+        // 4. Phone Navigation Drawer (vs drawer.png)
+        vm.setDrawerOpen(true)
+        savePng("proto-04-phone-drawer.png")
+        vm.setDrawerOpen(false)
 
-        // 13. Phone Light — Dynamic Customize List bottom sheet
-        vm.pushOverlay(ActiveOverlay.CustomizeList)
-        savePng("21-phone-light-customize-list.png")
-        vm.popOverlay()
-    }
+        // 5. Phone Editor Rich Reading (Launch meeting)
+        vm.openNote("Work/launch-meeting.md")
+        savePng("proto-05-phone-editor-view.png")
 
-    @Test
-    @Config(sdk = [34], qualifiers = "w1280dp-h800dp-mdpi")
-    fun captureTabletLightAndDarkThreePane() {
-        val vm = launchReady(ThemeMode.LIGHT)
-        vm.selectScope(CollectionScope.AllNotes)
-        val targetNote = vm.uiState.value.snapshot!!.notes.firstOrNull {
-            it.title.contains("Tolaria", ignoreCase = true)
-        } ?: vm.uiState.value.snapshot!!.notes.first { it.isMarkdown }
-        vm.openNote(targetNote.id)
-        vm.toggleInspector(windowWidthDp = 1280)
-        savePng("10-tablet-light-3pane.png")
-
-        vm.setThemeMode(ThemeMode.DARK)
-        savePng("11-tablet-dark-3pane.png")
-    }
-
-    @Test
-    fun capturePrototypeComparisonPersonalVaultPhone() {
-        val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
-
-        // Exact prototype journey: Personal -> Inbox -> Launch meeting (Phone Light & Dark)
-        savePng("12-proto-phone-light-inbox.png")
-
-        vm.setThemeMode(ThemeMode.DARK)
-        savePng("13-proto-phone-dark-inbox.png")
-        vm.setThemeMode(ThemeMode.LIGHT)
-
-        // Open Launch meeting in Rich View (top-bar title hidden until scrolled, rich meta pill + tasks + wikilinks)
-        vm.openNote("launch-meeting.md")
-        savePng("14-proto-phone-light-launch-meeting-view.png")
-
-        // Active Rich Editing (live styled H1/H2/bold/blue wikilinks, single solid blue check pill, floating toolbar)
+        // 6. Phone Editor Active Editing (vs edit.png)
         vm.startEditing()
-        vm.setToolbarTray("format")
-        savePng("15-proto-phone-light-launch-meeting-edit.png")
+        savePng("proto-06-phone-editor-edit.png")
+        vm.finishEditing()
+
+        // 7. Phone Properties Bottom Sheet (vs properties.png)
+        vm.toggleInspector(windowWidthDp = 412)
+        savePng("proto-07-phone-properties.png")
+        vm.toggleInspector(windowWidthDp = 412)
+
+        // 8. Phone Note Actions Sheet
+        vm.pushOverlay(ActiveOverlay.NoteActions("Work/launch-meeting.md"))
+        savePng("proto-12-phone-note-actions.png")
+        vm.popOverlay()
+
+        // 9. Phone Kanban with Status Tabs
+        vm.closePhoneEditorToList()
+        vm.toggleKanbanOverride(currentlyKanban = false)
+        savePng("proto-08-phone-kanban.png")
+        vm.toggleKanbanOverride(currentlyKanban = true)
+
+        // 10. Phone Checklists (vs proof-tasks.png)
+        vm.pushOverlay(ActiveOverlay.Checklists)
+        savePng("proto-09-phone-checklists.png")
+        vm.popOverlay()
+
+        // 11. Phone Settings (vs settings.png)
+        vm.pushOverlay(ActiveOverlay.Settings)
+        savePng("proto-10-phone-settings.png")
+        vm.popOverlay()
+
+        // 12. Phone Welcome (vs welcome-home.png)
+        vm.pushOverlay(ActiveOverlay.Welcome)
+        savePng("proto-11-phone-welcome.png")
+        vm.popOverlay()
+
+        // 13. Phone Create from Template
+        vm.pushOverlay(ActiveOverlay.CreateFromTemplate)
+        savePng("proto-13-phone-templates.png")
+        vm.popOverlay()
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w1280dp-h800dp-mdpi")
-    fun capturePrototypeComparisonPersonalVaultTablet() {
+    @Config(sdk = [34], qualifiers = "w1240dp-h820dp-mdpi")
+    fun captureTabletLandscapePrototypeComparisonSuite() {
         val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
-        vm.openNote("launch-meeting.md")
-        vm.toggleInspector(windowWidthDp = 1280)
-        savePng("16-proto-tablet-light-3pane.png")
+        vm.openNote("Work/launch-meeting.md")
 
+        // 14. Tablet Landscape 3-Pane Split (vs top-tab.png)
+        savePng("proto-14-tablet-landscape-split.png")
+
+        // 15. Tablet Landscape Properties Trade-off (vs top-props.png)
+        vm.toggleInspector(windowWidthDp = 1240)
+        savePng("proto-15-tablet-landscape-props.png")
+
+        // 16. Tablet Landscape Dark Properties (vs dark.png)
         vm.setThemeMode(ThemeMode.DARK)
-        savePng("17-proto-tablet-dark-3pane.png")
+        savePng("proto-16-tablet-landscape-props-dark.png")
 
-        // Tablet Compact NavigationRail (LIST_AND_EDITOR mode) in Light mode
+        // 17. Tablet Landscape Full-Width Kanban Board (vs board.png)
         vm.setThemeMode(ThemeMode.LIGHT)
-        vm.toggleInspector(windowWidthDp = 1280)
-        vm.setTabletPaneMode(TabletPaneMode.LIST_AND_EDITOR)
-        savePng("20-tablet-light-nav-rail.png")
+        vm.toggleInspector(windowWidthDp = 1240)
+        vm.toggleKanbanOverride(currentlyKanban = false)
+        savePng("proto-17-tablet-landscape-board.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w740dp-h1020dp-mdpi")
+    fun captureTabletPortraitRailPrototypeComparison() {
+        launchPrototypeSampleVault(ThemeMode.LIGHT)
+        // 18. Tablet Portrait 80dp Navigation Rail (vs top-port.png)
+        savePng("proto-18-tablet-portrait-rail.png")
     }
 
     private fun launchPrototypeSampleVault(theme: ThemeMode): TolariaViewModel {
         val now = System.currentTimeMillis()
         val vaultDir = File(app.filesDir, "Local Vaults/personal").apply { mkdirs() }
-        fun writeNote(filename: String, content: String, ageMs: Long) {
-            val f = File(vaultDir, filename)
+        File(vaultDir, "Work").mkdirs()
+        File(vaultDir, "Writing").mkdirs()
+        File(vaultDir, "views").mkdirs()
+
+        fun writeNote(relPath: String, content: String, ageMs: Long) {
+            val f = File(vaultDir, relPath)
+            f.parentFile?.mkdirs()
             f.writeText(content)
             f.setLastModified(now - ageMs)
         }
+
+        // Types matching prototype palette
+        writeNote("type-meeting.md", "---\ntype: Type\n_icon: calendar\n_color: orange\n_sidebar_label: Meetings\n---\n\n# Meeting\n", 86_400_000L * 20)
+        writeNote("type-place.md", "---\ntype: Type\n_icon: pin\n_color: green\n_sidebar_label: Places\n---\n\n# Place\n", 86_400_000L * 20)
+        writeNote("type-essay.md", "---\ntype: Type\n_icon: feather\n_color: purple\n_sidebar_label: Essays\n---\n\n# Essay\n", 86_400_000L * 20)
+        writeNote("type-idea.md", "---\ntype: Type\n_icon: light\n_color: orange\n_sidebar_label: Ideas\n---\n\n# Idea\n", 86_400_000L * 20)
+        writeNote("type-book.md", "---\ntype: Type\n_icon: book\n_color: red\n_sidebar_label: Books\n---\n\n# Book\n", 86_400_000L * 20)
+        writeNote("type-project.md", "---\ntype: Type\n_icon: project\n_color: blue\n_sidebar_label: Projects\n---\n\n# Project\n", 86_400_000L * 20)
+
+        // Saved Views matching prototype drawer/sidebar
         writeNote(
-            "type-meeting.md",
-            "---\ntype: Type\n_icon: calendar\n_color: orange\n_sidebar_label: Meetings\n---\n\n# Meeting\n",
+            "views/active-projects.yml",
+            "name: Active projects\nicon: project\ncolor: purple\nfilters:\n  matchAll: true\n  nodes:\n    - field: type\n      op: equals\n      value: Project\n",
             86_400_000L * 10,
         )
         writeNote(
-            "type-project.md",
-            "---\ntype: Type\n_icon: rocket\n_color: blue\n_sidebar_label: Projects\n---\n\n# Project\n",
+            "views/reading-list.yml",
+            "name: Reading list\nicon: book\ncolor: orange\nfilters:\n  matchAll: true\n  nodes:\n    - field: type\n      op: equals\n      value: Book\n",
             86_400_000L * 10,
         )
+
+        // 7 Inbox Notes (exact order & content matching top-phone.png / top-tab.png / top-props.png)
         writeNote(
-            "type-essay.md",
-            "---\ntype: Type\n_icon: book-open\n_color: purple\n_sidebar_label: Essays\n---\n\n# Essay\n",
-            86_400_000L * 10,
-        )
-        writeNote(
-            "type-place.md",
-            "---\ntype: Type\n_icon: map-pin\n_color: green\n_sidebar_label: Places\n---\n\n# Place\n",
-            86_400_000L * 10,
-        )
-        writeNote(
-            "launch-meeting.md",
+            "Work/launch-meeting.md",
             """---
 type: Meeting
-status: Active
-tags:
-  - android
-  - launch
-_favorite: true
+status: In progress
+Owner: Mia
+Priority: High
 Belongs to:
-  - "[[Sync engine]]"
-Related to:
-  - "[[Dolomites route]]"
+  - "[[Launch plan]]"
 ---
 
 # Launch meeting
 
-Final review before shipping the **native Android** rewrite with full Material 3 Expressive polish.
+Move the review to Friday. Let's give the team one more day to try the new editor.
 
-## Decisions
+We'll walk through the [[Launch plan|launch plan]] together and decide what ships in the first beta.
 
-- [x] Default to normal Tolaria colors in Light and Dark mode
-- [x] Move tablet New note button into the left navigation rail
-- [ ] Run physical device TalkBack & Gboard verification
+## Next steps
 
-> Files-first Markdown means every note stays portable and readable forever.
+- [x] Confirm the room
+- [ ] Invite the design team
+- [ ] Share the release notes
 
-Next up: align [[Sync engine]] conflict UX and prepare offline testing notes for [[Dolomites route]].
+## Open question
+
+Can a new user capture a thought before setting up sync?
+
+Try it on a fresh install in airplane mode, then reconnect and open the note on a second device.
+
+## Friday's review
+
+Meet in the studio at 10. Mia will bring the two phones. We'll use the same sample notes on both.
 """,
-            2 * 3_600_000L, // 2h ago
+            15 * 60_000L, // Today
         )
         writeNote(
-            "dolomites-route.md",
-            "---\ntype: Place\nstatus: Planned\ntags:\n  - travel\n---\n\n# Dolomites route\n\nThree-day ridge loop starting from Cortina with offline GPX maps and hut reservations.\n",
-            5 * 3_600_000L, // 5h ago
+            "dolomites-in-july.md",
+            """---
+type: Place
+status: Draft
+_favorite: true
+---
+
+# Dolomites in July
+
+Take the early train to Bolzano, then head up to the lake before sunset.
+
+![Dolomites](art:lake)
+
+## Packing list
+
+- [ ] Walking shoes
+- [ ] Film for the Contax
+- [ ] A good book
+""",
+            55 * 60_000L, // Today
         )
         writeNote(
-            "good-writing.md",
-            "---\ntype: Essay\nstatus: Draft\ntags:\n  - craft\n---\n\n# Good writing\n\nClear writing starts with short sentences, concrete nouns, and cutting every throat-clearing opening.\n",
+            "Writing/the-craft-of-editing.md",
+            """---
+type: Essay
+status: Draft
+---
+
+# The craft of editing
+
+Good editing starts with knowing what to leave alone. The shortest route to clarity is removing everything that hesitates.
+""",
+            130 * 60_000L, // Today
+        )
+        writeNote(
+            "an-inbox-for-ideas.md",
+            """---
+type: Idea
+status: Draft
+---
+
+# An inbox for ideas
+
+What if every new thought had a home before it had a category? Capture first, organize when ready.
+""",
+            26 * 3_600_000L, // Yesterday
+        )
+        writeNote(
+            "Writing/the-creative-act.md",
+            """---
+type: Book
+status: In progress
+_favorite: true
+---
+
+# The Creative Act
+
+Rick Rubin on noticing the details we usually filter out. Leave some space for the unexpected.
+""",
             28 * 3_600_000L, // Yesterday
         )
         writeNote(
-            "sync-engine.md",
-            "---\ntype: Project\nstatus: Active\ntags:\n  - git\n---\n\n# Sync engine\n\nJGit fast-forward, two-parent merge, 3x push retry without force-push, and 3-choice conflict resolution.\n",
-            3 * 86_400_000L, // 3 days ago
+            "letters-in-the-city.md",
+            """---
+type: Note
+status: Draft
+---
+
+# Letters in the city
+
+Collecting signs, shop windows and posters from my walks around town.
+
+![Poster](art:poster)
+""",
+            32 * 3_600_000L, // Yesterday
         )
+        writeNote(
+            "Writing/monday-reflections.md",
+            """---
+type: Note
+status: Draft
+---
+
+# Monday reflections
+
+One quiet morning a week for reading without a plan. Start with [[The Creative Act]].
+""",
+            4 * 86_400_000L, // Earlier
+        )
+
+        // Organized Project note (gives Launch meeting its Backlink · 1 and adds Checklists tasks)
+        writeNote(
+            "Work/launch-plan.md",
+            """---
+type: Project
+status: In progress
+_organized: true
+_favorite: true
+---
+
+# Launch plan
+
+Shipping Tolaria native Android across phones and tablets. Review notes from [[Launch meeting]].
+
+## Tasks
+
+- [x] Finalize typography scale
+- [ ] Review the capture flow
+- [ ] Send ten invitations
+""",
+            5 * 86_400_000L,
+        )
+        writeNote(
+            "Work/studio-notes.md",
+            "---\ntype: Note\nstatus: Done\n_organized: true\n---\n\n# Studio notes\n\nHardware testing checklist for phone and tablet.\n",
+            6 * 86_400_000L,
+        )
+        writeNote(
+            "Writing/design-as-art.md",
+            "---\ntype: Book\nstatus: Done\n_organized: true\n---\n\n# Design as Art\n\nBruno Munari on clarity, everyday objects, and visual rhythm.\n",
+            7 * 86_400_000L,
+        )
+        writeNote(
+            "old-draft.md",
+            "---\ntype: Note\n_archived: true\n---\n\n# Old draft\n\nArchived scratchpad.\n",
+            12 * 86_400_000L,
+        )
+
         val catalogStore = md.tolaria.android.core.storage.VaultCatalogStore(app.filesDir)
         catalogStore.registerLocalVault(
             md.tolaria.android.model.ManagedLocalVault(

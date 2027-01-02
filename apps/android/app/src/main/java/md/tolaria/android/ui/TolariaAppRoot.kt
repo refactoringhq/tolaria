@@ -23,6 +23,17 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,34 +44,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -75,12 +73,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -90,11 +93,18 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import md.tolaria.android.core.library.CollectionScope
+import md.tolaria.android.core.library.KanbanEngine
 import md.tolaria.android.core.storage.AttachmentManager
 import md.tolaria.android.model.Note
 import md.tolaria.android.state.ActiveOverlay
@@ -102,6 +112,9 @@ import md.tolaria.android.state.EditorViewMode
 import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
+import md.tolaria.android.ui.components.SyncStatusIconButton
+import md.tolaria.android.ui.components.VaultAvatarBadge
+import md.tolaria.android.ui.components.expressivePressScale
 import md.tolaria.android.ui.drawer.NavigationDrawerContent
 import md.tolaria.android.ui.editor.NoteEditorPane
 import md.tolaria.android.ui.list.NoteListPane
@@ -109,14 +122,17 @@ import md.tolaria.android.ui.overlays.WorkspaceOverlayHost
 import md.tolaria.android.ui.properties.PropertiesBottomSheet
 import md.tolaria.android.ui.properties.PropertiesInspectorContent
 import md.tolaria.android.ui.theme.LocalTolariaColors
+import md.tolaria.android.ui.theme.PhosphorIcons
 import md.tolaria.android.ui.theme.TolariaTheme
 import java.io.File
 
 /**
- * Adaptive root shell for Tolaria Android supporting Phone (<600dp), Medium (600–839dp),
- * and Tablet Expanded (>=840dp / 1120dp / 1250dp / 1510dp) with M3 Shared Axis transitions,
- * Android 14–16 Predictive Back live gesture tracking, and Adaptive NavigationRail
- * (L04–L13, L30, E07).
+ * Adaptive 4-tier responsive shell matching `design.css` & `workspace.js` pixel-for-pixel:
+ * - Compact (<600dp or h<480dp): Modal Drawer + Single Pane + Phone FAB + Draggable Properties Dock
+ * - Medium (600–839dp): 80dp Navigation Rail + Single Pane + 310dp Right Properties Dock
+ * - Expanded Narrow (840–1129dp): 80dp Rail + Resizable List + Editor (Properties hides Rail/List)
+ * - Expanded Wide (>=1130dp): 242dp Sidebar + Resizable List + Draggable Pill Divider + Editor + Focus Mode
+ *   (and >=1160dp Properties trade-off: hides Sidebar, keeps Companion List with Hamburger + Editor + 310dp Dock)
  */
 @Composable
 fun TolariaAppRoot(
@@ -141,6 +157,14 @@ fun TolariaAppRoot(
         if (uri != null) viewModel.importAttachmentUri(context, uri)
     }
 
+    val markdownImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            viewModel.prepareMarkdownImportFromUris(context, uris)
+        }
+    }
+
     LaunchedEffect(state.snackbar?.id) {
         val fb = state.snackbar ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
@@ -155,6 +179,7 @@ fun TolariaAppRoot(
     val shouldInterceptBack = state.overlay != ActiveOverlay.None ||
         state.drawerOpen ||
         state.inspectorOpen ||
+        state.focusMode ||
         state.isBulkSelecting ||
         state.editor.findBarOpen ||
         state.editor.activeToolbarTray != null ||
@@ -163,7 +188,6 @@ fun TolariaAppRoot(
         state.isSearching ||
         state.activeScope != CollectionScope.Inbox
 
-    // Android 14-16 Predictive Back Handler with live progress feedback & safe cancellation (L08, L09, L15)
     PredictiveBackHandler(enabled = shouldInterceptBack) { progressFlow ->
         try {
             progressFlow.collect { backEvent ->
@@ -171,7 +195,11 @@ fun TolariaAppRoot(
                 predictiveBackEdge = backEvent.swipeEdge
             }
             predictiveBackProgress = 0f
-            viewModel.handleAndroidBack()
+            if (state.focusMode && state.overlay == ActiveOverlay.None) {
+                viewModel.toggleFocusMode()
+            } else {
+                viewModel.handleAndroidBack()
+            }
         } catch (_: CancellationException) {
             predictiveBackProgress = 0f
         }
@@ -185,7 +213,7 @@ fun TolariaAppRoot(
 
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = ext.paper,
+            color = ext.tile,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Box(
@@ -195,7 +223,7 @@ fun TolariaAppRoot(
             ) {
                 when {
                     state.isLoading && state.snapshot == null -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxSize().background(ext.paper), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator()
                                 Spacer(Modifier.height(12.dp))
@@ -205,7 +233,7 @@ fun TolariaAppRoot(
                     }
 
                     state.startupError != null && state.snapshot == null -> {
-                        Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxSize().background(ext.paper).padding(28.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Vault recovery needed", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
                                 Spacer(Modifier.height(8.dp))
@@ -219,49 +247,64 @@ fun TolariaAppRoot(
                     else -> {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val widthDp = maxWidth.value.toInt()
-                            val isTablet = widthDp >= 840
-                            val isMedium = widthDp in 600 until 840
+                            val heightDp = maxHeight.value.toInt()
+                            val isCompact = widthDp < 600 || heightDp < 480
+                            val isMedium = !isCompact && widthDp < 840
+                            val isExpanded = !isCompact && widthDp >= 840
 
-                            if (isTablet) {
-                                TabletAdaptiveShell(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    widthDp = widthDp,
-                                    onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
-                                    onExportPdf = { note -> exportNoteToPdf(context, note) },
-                                    onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
-                                    onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
-                                )
-                            } else {
-                                PhoneAndMediumShell(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    widthDp = widthDp,
-                                    isMedium = isMedium,
-                                    predictiveBackProgress = if (state.overlay == ActiveOverlay.None) predictiveBackProgress else 0f,
-                                    predictiveBackEdge = predictiveBackEdge,
-                                    onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
-                                    onExportPdf = { note -> exportNoteToPdf(context, note) },
-                                    onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
-                                    onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
-                                )
+                            when {
+                                isCompact -> {
+                                    CompactPhoneShell(
+                                        state = state,
+                                        viewModel = viewModel,
+                                        widthDp = widthDp,
+                                        predictiveBackProgress = if (state.overlay == ActiveOverlay.None) predictiveBackProgress else 0f,
+                                        predictiveBackEdge = predictiveBackEdge,
+                                        onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
+                                        onExportPdf = { note -> exportNoteToPdf(context, note) },
+                                        onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
+                                        onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
+                                    )
+                                }
+                                isMedium -> {
+                                    MediumPortraitTabletShell(
+                                        state = state,
+                                        viewModel = viewModel,
+                                        widthDp = widthDp,
+                                        onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
+                                        onExportPdf = { note -> exportNoteToPdf(context, note) },
+                                        onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
+                                        onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
+                                    )
+                                }
+                                isExpanded -> {
+                                    ExpandedTabletShell(
+                                        state = state,
+                                        viewModel = viewModel,
+                                        widthDp = widthDp,
+                                        onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
+                                        onExportPdf = { note -> exportNoteToPdf(context, note) },
+                                        onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
+                                        onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Modals, Sheets & Full-Screen Overlays with live predictive back shrink
+                // Modals, Sheets & Full-Screen Overlays
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
                             if (state.overlay != ActiveOverlay.None && predictiveBackProgress > 0f) {
-                                val scale = 1f - 0.06f * predictiveBackProgress
+                                val scale = 1f - 0.05f * predictiveBackProgress
                                 Modifier
                                     .graphicsLayer {
                                         scaleX = scale
                                         scaleY = scale
-                                        translationX = (if (predictiveBackEdge == 0) 1f else -1f) * 28f * predictiveBackProgress
+                                        translationX = (if (predictiveBackEdge == 0) 1f else -1f) * 24f * predictiveBackProgress
                                     }
                                     .clip(RoundedCornerShape((24f * predictiveBackProgress).dp))
                             } else Modifier,
@@ -272,6 +315,16 @@ fun TolariaAppRoot(
                         viewModel = viewModel,
                         onPickSafFolder = { safFolderLauncher.launch(null) },
                         onOpenBrowserUrl = { url -> openExternalCustomTab(context, url) },
+                        onPickMarkdownFiles = {
+                            markdownImportLauncher.launch(arrayOf("text/markdown", "text/plain", "*/*"))
+                        },
+                        onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
+                        onExportPdf = { note -> exportNoteToPdf(context, note) },
+                        onExportVaultZip = {
+                            viewModel.exportActiveVaultZip(context) { zipFile ->
+                                shareGenericFile(context, zipFile, "application/zip", "Export vault")
+                            }
+                        },
                     )
                 }
 
@@ -289,11 +342,10 @@ fun TolariaAppRoot(
 }
 
 @Composable
-private fun PhoneAndMediumShell(
+private fun CompactPhoneShell(
     state: WorkspaceUiState,
     viewModel: TolariaViewModel,
     widthDp: Int,
-    isMedium: Boolean,
     predictiveBackProgress: Float,
     predictiveBackEdge: Int,
     onAttachFile: () -> Unit,
@@ -302,6 +354,7 @@ private fun PhoneAndMediumShell(
     onOpenExternalUrl: (String) -> Unit,
 ) {
     val drawerState = rememberDrawerState(if (state.drawerOpen) DrawerValue.Open else DrawerValue.Closed)
+    val drawerWidth = (widthDp * 0.88f).coerceAtMost(327f).dp
 
     LaunchedEffect(state.drawerOpen) {
         if (state.drawerOpen && drawerState.isClosed) drawerState.open()
@@ -317,9 +370,9 @@ private fun PhoneAndMediumShell(
         gesturesEnabled = !state.phoneEditorOpen && !state.isBulkSelecting,
         drawerContent = {
             ModalDrawerSheet(
-                modifier = Modifier.width(316.dp),
+                modifier = Modifier.width(drawerWidth),
                 drawerContainerColor = LocalTolariaColors.current.panel,
-                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                drawerShape = RoundedCornerShape(topEnd = 29.dp, bottomEnd = 29.dp),
             ) {
                 NavigationDrawerContent(
                     state = state,
@@ -329,76 +382,51 @@ private fun PhoneAndMediumShell(
             }
         },
     ) {
-        if (isMedium && state.phoneEditorOpen) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                NoteListPane(
-                    state = state,
-                    viewModel = viewModel,
-                    showDrawerButton = true,
-                    isTabletWidth = false,
-                    modifier = Modifier.width(292.dp).fillMaxHeight(),
-                )
-                VerticalDivider(color = LocalTolariaColors.current.line)
+        AnimatedContent(
+            targetState = state.phoneEditorOpen,
+            transitionSpec = {
+                if (targetState) {
+                    (slideInHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(180)))
+                        .togetherWith(slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { -it / 6 } + fadeOut(tween(150)))
+                } else {
+                    (slideInHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(180)))
+                        .togetherWith(slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(150)))
+                }
+            },
+            label = "phoneListEditorTransition",
+        ) { editorOpen ->
+            if (editorOpen) {
+                val backModifier = if (predictiveBackProgress > 0f) {
+                    val scale = 1f - 0.06f * predictiveBackProgress
+                    Modifier
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = (if (predictiveBackEdge == 0) 1f else -1f) * 32f * predictiveBackProgress
+                        }
+                        .clip(RoundedCornerShape((28f * predictiveBackProgress).dp))
+                } else Modifier
+
                 NoteEditorPane(
                     state = state,
                     viewModel = viewModel,
-                    showBackButton = false,
+                    showBackButton = true,
                     isTablet = false,
                     windowWidthDp = widthDp,
                     onAttachFile = onAttachFile,
                     onExportPdf = onExportPdf,
                     onShareNote = onShareNote,
                     onOpenExternalUrl = onOpenExternalUrl,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = backModifier,
                 )
-            }
-        } else {
-            // Material 3 Shared Axis X transition between List and Editor + Predictive Back live transform
-            AnimatedContent(
-                targetState = state.phoneEditorOpen,
-                transitionSpec = {
-                    if (targetState) {
-                        (slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(200)))
-                            .togetherWith(slideOutHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeOut(tween(160)))
-                    } else {
-                        (slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)))
-                            .togetherWith(slideOutHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(160)))
-                    }
-                },
-                label = "phoneListEditorTransition",
-            ) { editorOpen ->
-                if (editorOpen) {
-                    val backModifier = if (predictiveBackProgress > 0f) {
-                        val scale = 1f - 0.06f * predictiveBackProgress
-                        Modifier
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = (if (predictiveBackEdge == 0) 1f else -1f) * 32f * predictiveBackProgress
-                            }
-                            .clip(RoundedCornerShape((28f * predictiveBackProgress).dp))
-                    } else Modifier
-
-                    NoteEditorPane(
-                        state = state,
-                        viewModel = viewModel,
-                        showBackButton = true,
-                        isTablet = false,
-                        windowWidthDp = widthDp,
-                        onAttachFile = onAttachFile,
-                        onExportPdf = onExportPdf,
-                        onShareNote = onShareNote,
-                        onOpenExternalUrl = onOpenExternalUrl,
-                        modifier = backModifier,
-                    )
-                } else {
-                    NoteListPane(
-                        state = state,
-                        viewModel = viewModel,
-                        showDrawerButton = true,
-                        isTabletWidth = false,
-                    )
-                }
+            } else {
+                NoteListPane(
+                    state = state,
+                    viewModel = viewModel,
+                    showDrawerButton = true,
+                    isTabletWidth = false,
+                    isSplitCompanion = false,
+                )
             }
         }
     }
@@ -413,7 +441,7 @@ private fun PhoneAndMediumShell(
 }
 
 @Composable
-private fun TabletAdaptiveShell(
+private fun MediumPortraitTabletShell(
     state: WorkspaceUiState,
     viewModel: TolariaViewModel,
     widthDp: Int,
@@ -423,180 +451,477 @@ private fun TabletAdaptiveShell(
     onOpenExternalUrl: (String) -> Unit,
 ) {
     val ext = LocalTolariaColors.current
-    val showFullSidebar = state.tabletPaneMode == TabletPaneMode.ALL_PANES
-    val showCompactRail = state.tabletPaneMode == TabletPaneMode.LIST_AND_EDITOR
-    val showList = state.tabletPaneMode != TabletPaneMode.EDITOR_ONLY
-    val listWidth = if (widthDp >= 1250) 356.dp else 312.dp
-    val sidebarWidth = if (widthDp >= 1510) 290.dp else 264.dp
+    val drawerState = rememberDrawerState(if (state.drawerOpen) DrawerValue.Open else DrawerValue.Closed)
+    LaunchedEffect(state.drawerOpen) {
+        if (state.drawerOpen && drawerState.isClosed) drawerState.open()
+        else if (!state.drawerOpen && drawerState.isOpen) drawerState.close()
+    }
+    LaunchedEffect(drawerState.currentValue) {
+        val isOpen = drawerState.currentValue == DrawerValue.Open
+        if (isOpen != state.drawerOpen) viewModel.setDrawerOpen(isOpen)
+    }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        // Full Sidebar (ALL_PANES)
-        AnimatedVisibility(
-            visible = showFullSidebar,
-            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
-        ) {
-            Row(modifier = Modifier.fillMaxHeight()) {
+    val overlayProperties = widthDp <= 698
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = !state.phoneEditorOpen && !state.isBulkSelecting,
+        drawerContent = {
+            ModalDrawerSheet(
+                modifier = Modifier.width(304.dp),
+                drawerContainerColor = ext.panel,
+                drawerShape = RoundedCornerShape(topEnd = 29.dp, bottomEnd = 29.dp),
+            ) {
                 NavigationDrawerContent(
                     state = state,
                     viewModel = viewModel,
-                    isModalDrawer = false,
-                    modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
+                    isModalDrawer = true,
                 )
-                VerticalDivider(color = ext.line)
             }
-        }
+        },
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                val showRail = !(state.inspectorOpen && !overlayProperties)
+                AnimatedVisibility(
+                    visible = showRail,
+                    enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+                    exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+                ) {
+                    PrototypeNavigationRail(
+                        state = state,
+                        viewModel = viewModel,
+                        onOpenMenu = { viewModel.setDrawerOpen(true) },
+                    )
+                }
 
-        // Material 3 Adaptive Compact NavigationRail when Sidebar is collapsed (LIST_AND_EDITOR)
-        AnimatedVisibility(
-            visible = showCompactRail,
-            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
-        ) {
-            Row(modifier = Modifier.fillMaxHeight()) {
-                TabletCompactNavigationRail(state = state, viewModel = viewModel)
-                VerticalDivider(color = ext.line)
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    if (state.phoneEditorOpen) {
+                        NoteEditorPane(
+                            state = state,
+                            viewModel = viewModel,
+                            showBackButton = true,
+                            isTablet = true,
+                            windowWidthDp = widthDp,
+                            onAttachFile = onAttachFile,
+                            onExportPdf = onExportPdf,
+                            onShareNote = onShareNote,
+                            onOpenExternalUrl = onOpenExternalUrl,
+                        )
+                    } else {
+                        NoteListPane(
+                            state = state,
+                            viewModel = viewModel,
+                            showDrawerButton = false,
+                            isTabletWidth = true,
+                            isSplitCompanion = false,
+                        )
+                    }
+                }
+
+                if (state.inspectorOpen && !overlayProperties) {
+                    Row(modifier = Modifier.fillMaxHeight()) {
+                        VerticalDivider(color = ext.line)
+                        PropertiesInspectorContent(
+                            state = state,
+                            viewModel = viewModel,
+                            onClose = { viewModel.toggleInspector(widthDp) },
+                            modifier = Modifier.width(310.dp).fillMaxHeight(),
+                        )
+                    }
+                }
             }
-        }
 
-        // Note List Pane
-        AnimatedVisibility(
-            visible = showList,
-            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
-        ) {
-            Row(modifier = Modifier.fillMaxHeight()) {
-                NoteListPane(
-                    state = state,
-                    viewModel = viewModel,
-                    showDrawerButton = false,
-                    isTabletWidth = true,
-                    modifier = Modifier.width(listWidth).fillMaxHeight(),
-                )
-                VerticalDivider(color = ext.line)
-            }
-        }
-
-        // Single Live Editor Pane
-        NoteEditorPane(
-            state = state,
-            viewModel = viewModel,
-            showBackButton = false,
-            isTablet = true,
-            windowWidthDp = widthDp,
-            onAttachFile = onAttachFile,
-            onExportPdf = onExportPdf,
-            onShareNote = onShareNote,
-            onOpenExternalUrl = onOpenExternalUrl,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
-
-        // Trailing Properties Inspector Pane
-        AnimatedVisibility(
-            visible = state.inspectorOpen,
-            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
-        ) {
-            Row(modifier = Modifier.fillMaxHeight()) {
-                VerticalDivider(color = ext.line)
-                PropertiesInspectorContent(
-                    state = state,
-                    viewModel = viewModel,
-                    onClose = { viewModel.toggleInspector(widthDp) },
-                    modifier = Modifier.width(320.dp).fillMaxHeight(),
-                )
+            if (state.inspectorOpen && overlayProperties) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(310.dp)
+                        .fillMaxHeight()
+                        .shadow(18.dp),
+                    color = ext.paper,
+                ) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        VerticalDivider(color = ext.line)
+                        PropertiesInspectorContent(
+                            state = state,
+                            viewModel = viewModel,
+                            onClose = { viewModel.toggleInspector(widthDp) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TabletCompactNavigationRail(
+private fun ExpandedTabletShell(
     state: WorkspaceUiState,
     viewModel: TolariaViewModel,
+    widthDp: Int,
+    onAttachFile: () -> Unit,
+    onExportPdf: (Note) -> Unit,
+    onShareNote: (Note) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
 ) {
     val ext = LocalTolariaColors.current
-    val itemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-        unselectedIconColor = ext.textSecondary,
-        unselectedTextColor = ext.textSecondary,
-    )
+    val density = LocalDensity.current
+    val drawerState = rememberDrawerState(if (state.drawerOpen) DrawerValue.Open else DrawerValue.Closed)
+    LaunchedEffect(state.drawerOpen) {
+        if (state.drawerOpen && drawerState.isClosed) drawerState.open()
+        else if (!state.drawerOpen && drawerState.isOpen) drawerState.close()
+    }
+    LaunchedEffect(drawerState.currentValue) {
+        val isOpen = drawerState.currentValue == DrawerValue.Open
+        if (isOpen != state.drawerOpen) viewModel.setDrawerOpen(isOpen)
+    }
 
-    NavigationRail(
-        containerColor = ext.panel,
-        modifier = Modifier
-            .width(80.dp)
-            .fillMaxHeight()
-            .statusBarsPadding(),
-        header = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(
-                    onClick = { viewModel.setTabletPaneMode(TabletPaneMode.ALL_PANES) },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(Icons.Outlined.Menu, contentDescription = "Expand sidebar", tint = MaterialTheme.colorScheme.onSurface)
-                }
-                Spacer(Modifier.height(6.dp))
-                FloatingActionButton(
-                    onClick = { viewModel.createNewNote() },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = CircleShape,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
-                    modifier = Modifier.size(52.dp),
-                ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "New note")
-                }
-                Spacer(Modifier.height(8.dp))
+    val kanbanPresentation = remember(state.snapshot, state.activeScope) {
+        state.snapshot?.let { KanbanEngine.presentationForScope(it, state.activeScope) }
+    }
+    val isBoardActive = state.activeScope != CollectionScope.Trash &&
+        state.activeScope !is CollectionScope.NeighborhoodScope &&
+        !state.isSearching &&
+        (state.forceKanban ?: (kanbanPresentation != null))
+
+    val isWideExpanded = widthDp >= 1130
+    val keepListWithInspector = widthDp >= 1160
+
+    val showSidebar = !state.focusMode &&
+        isWideExpanded &&
+        state.tabletPaneMode == TabletPaneMode.ALL_PANES &&
+        !state.inspectorOpen
+
+    val showRail = !state.focusMode &&
+        !showSidebar &&
+        !(state.inspectorOpen && !keepListWithInspector) &&
+        !(state.inspectorOpen && keepListWithInspector)
+
+    val showList = !state.focusMode &&
+        state.tabletPaneMode != TabletPaneMode.EDITOR_ONLY &&
+        (!state.inspectorOpen || keepListWithInspector)
+
+    val showMenuInListSearch = state.inspectorOpen && keepListWithInspector
+    val defaultListWidth = (widthDp * 0.305f).coerceIn(314f, 366f)
+    val effectiveListWidth = (state.tabletListWidthDp ?: defaultListWidth).coerceIn(314f, 490f)
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = !showSidebar,
+        drawerContent = {
+            ModalDrawerSheet(
+                modifier = Modifier.width(304.dp),
+                drawerContainerColor = ext.panel,
+                drawerShape = RoundedCornerShape(topEnd = 29.dp, bottomEnd = 29.dp),
+            ) {
+                NavigationDrawerContent(
+                    state = state,
+                    viewModel = viewModel,
+                    isModalDrawer = true,
+                )
             }
         },
     ) {
-        NavigationRailItem(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // 242dp Permanent Sidebar on Wide Expanded (>=1130dp)
+                AnimatedVisibility(
+                    visible = showSidebar,
+                    enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+                    exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+                ) {
+                    NavigationDrawerContent(
+                        state = state,
+                        viewModel = viewModel,
+                        isModalDrawer = false,
+                        modifier = Modifier.width(242.dp).fillMaxHeight(),
+                    )
+                }
+
+                // 80dp Navigation Rail when collapsed or Narrow Expanded (840-1129dp)
+                AnimatedVisibility(
+                    visible = showRail,
+                    enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+                    exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+                ) {
+                    PrototypeNavigationRail(
+                        state = state,
+                        viewModel = viewModel,
+                        onOpenMenu = {
+                            if (isWideExpanded) {
+                                viewModel.setTabletPaneMode(TabletPaneMode.ALL_PANES)
+                            } else {
+                                viewModel.setDrawerOpen(true)
+                            }
+                        },
+                    )
+                }
+
+                if (isBoardActive && !state.focusMode) {
+                    // Kanban board takes full remaining width matching `board.png`
+                    NoteListPane(
+                        state = state,
+                        viewModel = viewModel,
+                        showDrawerButton = showMenuInListSearch,
+                        isTabletWidth = true,
+                        isSplitCompanion = false,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                } else {
+                    // Companion Resizable Note List Pane
+                    AnimatedVisibility(
+                        visible = showList,
+                        enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+                        exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+                    ) {
+                        Row(modifier = Modifier.fillMaxHeight()) {
+                            NoteListPane(
+                                state = state,
+                                viewModel = viewModel,
+                                showDrawerButton = showMenuInListSearch,
+                                isTabletWidth = true,
+                                isSplitCompanion = true,
+                                modifier = Modifier.width(effectiveListWidth.dp).fillMaxHeight(),
+                            )
+                            VerticalDivider(color = ext.line)
+                        }
+                    }
+
+                    // Live Editor Pane
+                    NoteEditorPane(
+                        state = state,
+                        viewModel = viewModel,
+                        showBackButton = state.selectedNote != null,
+                        isTablet = true,
+                        windowWidthDp = widthDp,
+                        onAttachFile = onAttachFile,
+                        onExportPdf = onExportPdf,
+                        onShareNote = onShareNote,
+                        onOpenExternalUrl = onOpenExternalUrl,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+
+                    // Trailing 310dp Properties Dock
+                    AnimatedVisibility(
+                        visible = state.inspectorOpen,
+                        enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+                        exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+                    ) {
+                        Row(modifier = Modifier.fillMaxHeight()) {
+                            VerticalDivider(color = ext.line)
+                            PropertiesInspectorContent(
+                                state = state,
+                                viewModel = viewModel,
+                                onClose = { viewModel.toggleInspector(widthDp) },
+                                modifier = Modifier.width(310.dp).fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Draggable 4×42dp vertical pill divider between Note List & Editor (matching `top-tab.png` & `.list-divider`)
+            val showResizeHandle = showList && !isBoardActive && !state.inspectorOpen && !state.focusMode
+            if (showResizeHandle) {
+                val leftPaneWidthDp = when {
+                    showSidebar -> 242f
+                    showRail -> 80f
+                    else -> 0f
+                }
+                val edgeXDp = leftPaneWidthDp + effectiveListWidth
+                var isDragging by remember { mutableStateOf(false) }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = (edgeXDp - 16f).dp)
+                        .size(width = 32.dp, height = 76.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = { viewModel.setTabletListWidthDp(null) })
+                        }
+                        .draggable(
+                            orientation = Orientation.Horizontal,
+                            state = rememberDraggableState { deltaPx ->
+                                val deltaDp = with(density) { deltaPx.toDp().value }
+                                viewModel.setTabletListWidthDp((effectiveListWidth + deltaDp).coerceIn(314f, 490f))
+                            },
+                            onDragStarted = { isDragging = true },
+                            onDragStopped = { isDragging = false },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = if (isDragging) 6.dp else 4.dp, height = 42.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDragging) MaterialTheme.colorScheme.primary
+                                else ext.outline.copy(alpha = 0.64f),
+                            ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Pixel-perfect 80dp Navigation Rail matching `top-port.png` and `.library.rail` in `design.css`.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PrototypeNavigationRail(
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+    onOpenMenu: () -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val haptics = LocalHapticFeedback.current
+    val activeVault = state.catalog.activeSummary()
+    val vaultIndex = state.catalog.allEntries().indexOfFirst { it.isActive }.coerceAtLeast(0)
+    val fabInteraction = remember { MutableInteractionSource() }
+
+    Column(
+        modifier = Modifier
+            .width(80.dp)
+            .fillMaxHeight()
+            .background(ext.paper)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        IconButton(onClick = onOpenMenu, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = PhosphorIcons.Menu,
+                contentDescription = "Open navigation",
+                tint = ext.textSecondary,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+
+        // Circular 56dp Blue Compose FAB (tap = new note, long-press = templates)
+        Surface(
+            modifier = Modifier
+                .padding(top = 2.dp, bottom = 10.dp)
+                .size(56.dp)
+                .expressivePressScale(fabInteraction, pressedScale = 0.91f)
+                .shadow(6.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                .clip(CircleShape)
+                .combinedClickable(
+                    interactionSource = fabInteraction,
+                    indication = LocalIndication.current,
+                    onClick = { viewModel.createNewNote() },
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.pushOverlay(ActiveOverlay.CreateFromTemplate)
+                    },
+                ),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = PhosphorIcons.NotePencil,
+                    contentDescription = "New note",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+
+        RailPillButton(
+            icon = PhosphorIcons.Tray,
+            label = "Inbox",
             selected = state.activeScope == CollectionScope.Inbox,
             onClick = { viewModel.selectScope(CollectionScope.Inbox) },
-            icon = { Icon(Icons.Outlined.Inbox, contentDescription = "Inbox") },
-            label = { Text("Inbox") },
-            colors = itemColors,
         )
-        NavigationRailItem(
+        RailPillButton(
+            icon = PhosphorIcons.Stack,
+            label = "All Notes",
             selected = state.activeScope == CollectionScope.AllNotes,
             onClick = { viewModel.selectScope(CollectionScope.AllNotes) },
-            icon = { Icon(Icons.Outlined.Layers, contentDescription = "All Notes") },
-            label = { Text("All") },
-            colors = itemColors,
         )
-        NavigationRailItem(
+        RailPillButton(
+            icon = PhosphorIcons.Star,
+            label = "Favorites",
             selected = state.activeScope == CollectionScope.Favorites,
             onClick = { viewModel.selectScope(CollectionScope.Favorites) },
-            icon = { Icon(Icons.Outlined.StarOutline, contentDescription = "Favorites") },
-            label = { Text("Stars") },
-            colors = itemColors,
         )
-        NavigationRailItem(
+        RailPillButton(
+            icon = PhosphorIcons.Archive,
+            label = "Archive",
             selected = state.activeScope == CollectionScope.Archive,
             onClick = { viewModel.selectScope(CollectionScope.Archive) },
-            icon = { Icon(Icons.Outlined.Archive, contentDescription = "Archive") },
-            label = { Text("Archive") },
-            colors = itemColors,
         )
+
         Spacer(Modifier.weight(1f))
-        NavigationRailItem(
-            selected = false,
+
+        IconButton(
             onClick = { viewModel.pushOverlay(ActiveOverlay.CommandPalette) },
-            icon = { Icon(Icons.Outlined.Terminal, contentDescription = "Command palette") },
-            label = { Text("Cmd") },
-            colors = itemColors,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(PhosphorIcons.Command, contentDescription = "Command palette", tint = ext.textSecondary, modifier = Modifier.size(20.dp))
+        }
+        SyncStatusIconButton(
+            isGit = activeVault?.isGit == true,
+            isSyncing = state.isSyncing,
+            record = state.syncRecord,
+            onClick = { viewModel.pushOverlay(ActiveOverlay.SyncStatus) },
         )
-        NavigationRailItem(
-            selected = false,
+        IconButton(
             onClick = { viewModel.pushOverlay(ActiveOverlay.Settings) },
-            icon = { Icon(Icons.Outlined.Settings, contentDescription = "Settings") },
-            label = { Text("Settings") },
-            colors = itemColors,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(PhosphorIcons.Gear, contentDescription = "Settings", tint = ext.textSecondary, modifier = Modifier.size(21.dp))
+        }
+        IconButton(
+            onClick = { viewModel.pushOverlay(ActiveOverlay.VaultSwitcher) },
+            modifier = Modifier
+                .size(44.dp)
+                .semantics { contentDescription = "Switch vault" },
+        ) {
+            VaultAvatarBadge(
+                vaultName = activeVault?.label ?: "Tolaria",
+                index = vaultIndex,
+                size = 33.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailPillButton(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else ext.textSecondary
+
+    Box(
+        modifier = Modifier
+            .size(width = 58.dp, height = 48.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(bg)
+            .semantics {
+                this.selected = selected
+                contentDescription = label
+            }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(22.dp),
         )
-        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -622,11 +947,11 @@ private fun handleHardwareShortcut(
                 return true
             }
             Key.F -> {
-                viewModel.setFindBarOpen(true, replaceExpanded = false)
+                viewModel.pushOverlay(ActiveOverlay.FindReplace)
                 return true
             }
             Key.H -> {
-                viewModel.setFindBarOpen(true, replaceExpanded = true)
+                viewModel.pushOverlay(ActiveOverlay.FindReplace)
                 return true
             }
             Key.Backslash -> {
@@ -704,5 +1029,17 @@ private fun shareNoteFile(context: Context, vaultRoot: File?, note: Note) {
     }
     runCatching {
         context.startActivity(Intent.createChooser(fallback, "Share ${note.title}"))
+    }
+}
+
+private fun shareGenericFile(context: Context, file: File, mimeType: String, chooserTitle: String) {
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
 }

@@ -1,8 +1,11 @@
 package md.tolaria.android.ui.overlays
 
+import android.os.StatFs
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,46 +36,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.OpenInBrowser
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -85,8 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
@@ -109,7 +87,6 @@ import md.tolaria.android.core.library.NoteLibraryEngine
 import md.tolaria.android.core.markdown.MarkdownSourceBlocks
 import md.tolaria.android.core.markdown.MarkdownTables
 import md.tolaria.android.core.markdown.TableAlignment
-import md.tolaria.android.core.markdown.TableOfContentsBuilder
 import md.tolaria.android.core.markdown.TldrawWhiteboards
 import md.tolaria.android.model.ColorPalettePreset
 import md.tolaria.android.model.ConflictChoice
@@ -119,6 +96,7 @@ import md.tolaria.android.model.FilterGroup
 import md.tolaria.android.model.FilterOp
 import md.tolaria.android.model.GitConflictReview
 import md.tolaria.android.model.KanbanPresentation
+import md.tolaria.android.model.Note
 import md.tolaria.android.model.NoteWidth
 import md.tolaria.android.model.PrimaryListTarget
 import md.tolaria.android.model.ReleaseChannel
@@ -133,14 +111,26 @@ import md.tolaria.android.state.ActiveOverlay
 import md.tolaria.android.state.EditorViewMode
 import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
+import md.tolaria.android.ui.components.EmptyCollectionView
 import md.tolaria.android.ui.components.GroupedCardContainer
+import md.tolaria.android.ui.components.GroupedCardDivider
+import md.tolaria.android.ui.components.PrototypeChoiceRow
+import md.tolaria.android.ui.components.PrototypeChromeBar
+import md.tolaria.android.ui.components.PrototypeModalHost
+import md.tolaria.android.ui.components.PrototypeSegmentRow
+import md.tolaria.android.ui.components.PrototypeToggleSwitch
 import md.tolaria.android.ui.components.SectionHeadingLabel
 import md.tolaria.android.ui.components.TolariaSegmentedSelector
-import md.tolaria.android.ui.components.TypeGlyphBadge
 import md.tolaria.android.ui.components.VaultAvatarBadge
 import md.tolaria.android.ui.components.expressivePressScale
 import md.tolaria.android.ui.components.tolariaFilterChipColors
+import md.tolaria.android.ui.theme.InterFontFamily
+import md.tolaria.android.ui.theme.InterTightFontFamily
 import md.tolaria.android.ui.theme.LocalTolariaColors
+import md.tolaria.android.ui.theme.PhosphorIcons
+import md.tolaria.android.ui.theme.TolariaIcons
+import md.tolaria.android.ui.theme.TolariaPalette
+import md.tolaria.android.ui.theme.VaultStartupMarkArt
 
 @Composable
 fun WorkspaceOverlayHost(
@@ -148,32 +138,905 @@ fun WorkspaceOverlayHost(
     viewModel: TolariaViewModel,
     onPickSafFolder: () -> Unit,
     onOpenBrowserUrl: (String) -> Unit,
+    onPickMarkdownFiles: () -> Unit = {},
+    onShareNote: (Note) -> Unit = {},
+    onExportPdf: (Note) -> Unit = {},
+    onExportVaultZip: () -> Unit = {},
 ) {
     when (val overlay = state.overlay) {
         ActiveOverlay.None -> Unit
         ActiveOverlay.CommandPalette -> CommandPaletteModal(state, viewModel)
+
+        // Onboarding & Tour
+        ActiveOverlay.Welcome -> WelcomeScreen(viewModel)
+        is ActiveOverlay.Tour -> TourScreen(overlay.step, viewModel)
+        ActiveOverlay.SetupVault -> SetupVaultScreen(viewModel, onPickSafFolder)
+
+        // Vaults, GitHub, Sync & Storage Recovery
         ActiveOverlay.VaultSwitcher -> VaultSwitcherSheet(state, viewModel)
         ActiveOverlay.VaultManager -> VaultManagerScreen(state, viewModel)
         ActiveOverlay.AddVault -> AddVaultSheet(viewModel, onPickSafFolder)
         ActiveOverlay.GitHubSignIn -> GitHubSignInScreen(state, viewModel, onOpenBrowserUrl)
+        ActiveOverlay.GitHubAccessConfig -> GitHubAccessConfigSheet(viewModel, onOpenBrowserUrl)
         ActiveOverlay.GitHubRepos -> GitHubReposScreen(state, viewModel, onOpenBrowserUrl)
+        is ActiveOverlay.CloneByUrl -> CloneByUrlSheet(overlay.initialUrl, overlay.initialName, state, viewModel)
         ActiveOverlay.SyncStatus -> SyncStatusSheet(state, viewModel)
         ActiveOverlay.CommitAndSync -> CommitAndSyncSheet(state, viewModel)
         is ActiveOverlay.ConflictReview -> ConflictReviewScreen(overlay.review, viewModel)
         is ActiveOverlay.RemoveVaultConfirm -> RemoveVaultConfirmDialog(overlay.impact, viewModel)
         is ActiveOverlay.RenameVault -> RenameVaultDialog(overlay.vaultId, state, viewModel)
+        ActiveOverlay.SyncAndStorageHelp -> SyncAndStorageHelpSheet(viewModel)
+        ActiveOverlay.OfflineChanges -> OfflineChangesSheet(state, viewModel)
+        ActiveOverlay.ExportVault -> ExportVaultSheet(state, viewModel, onExportVaultZip)
+        is ActiveOverlay.FolderRecovery -> FolderRecoverySheet(overlay.missing, viewModel, onPickSafFolder)
+        ActiveOverlay.StorageFull -> StorageFullSheet(viewModel)
+        ActiveOverlay.VaultReadError -> VaultReadErrorSheet(viewModel)
+        ActiveOverlay.VaultOpening -> VaultOpeningSheet(state, viewModel)
+
+        // Settings, Account, Privacy & Help
         ActiveOverlay.Settings -> SettingsFullScreen(state, viewModel)
-        ActiveOverlay.Outline -> OutlineSheet(state, viewModel)
+        ActiveOverlay.WritingAndListSettings -> WritingAndListSettingsSheet(state, viewModel)
+        ActiveOverlay.PrivacySettings -> PrivacySettingsSheet(state, viewModel)
+        ActiveOverlay.DataAndUpdatesSettings -> DataAndUpdatesSettingsSheet(state, viewModel)
+        ActiveOverlay.KeyboardShortcuts -> KeyboardShortcutsSheet(viewModel)
+        ActiveOverlay.HelpAndFeedback -> HelpAndFeedbackSheet(viewModel)
+        ActiveOverlay.FeedbackDraft -> FeedbackDraftSheet(state, viewModel)
+        ActiveOverlay.AboutTolaria -> AboutTolariaSheet(viewModel)
+        ActiveOverlay.Account -> AccountScreen(state, viewModel)
+        is ActiveOverlay.AccountAuth -> AccountAuthScreen(overlay.isSignUp, viewModel)
+        is ActiveOverlay.AccountVerify -> AccountVerifyScreen(overlay, viewModel)
+        is ActiveOverlay.AccountExpired -> AccountExpiredScreen(overlay, viewModel)
+        ActiveOverlay.AccountRecovery -> AccountRecoveryScreen(viewModel)
+        ActiveOverlay.AccountRecoveryKey -> AccountRecoveryKeyScreen(state, viewModel)
+        is ActiveOverlay.AccountReady -> AccountReadyScreen(state, viewModel)
+        ActiveOverlay.AccountProfile -> AccountProfileScreen(state, viewModel)
+        ActiveOverlay.AccountDevices -> AccountDevicesScreen(state, viewModel)
+        is ActiveOverlay.AccountSignOutDevice -> AccountSignOutDeviceSheet(overlay.deviceId, state, viewModel)
+        ActiveOverlay.AccountSignOut -> AccountSignOutSheet(viewModel)
+        ActiveOverlay.AccountDelete -> AccountDeleteSheet(viewModel)
+
+        // Organize, Views, Types, Trash & Checklists
+        ActiveOverlay.Checklists -> ChecklistsSheet(state, viewModel)
         ActiveOverlay.CustomizeList -> CustomizeListSheet(state, viewModel)
-        is ActiveOverlay.ViewEditor -> SavedViewEditorScreen(overlay.editingViewId, state, viewModel)
-        is ActiveOverlay.TypeEditor -> TypeDefinitionEditorScreen(overlay.editingTypeName, state, viewModel)
-        is ActiveOverlay.FolderCreate -> FolderCreateDialog(overlay.parentPath, viewModel)
+        is ActiveOverlay.ViewEditor -> SavedViewEditorScreen(overlay, state, viewModel)
+        ActiveOverlay.ManageTypes -> ManageTypesSheet(state, viewModel)
+        is ActiveOverlay.TypeEditor -> TypeDefinitionEditorSheet(overlay.editingTypeName, state, viewModel)
+        is ActiveOverlay.RemoveTypeConfirm -> RemoveTypeConfirmSheet(overlay.typeName, state, viewModel)
+        is ActiveOverlay.BulkEditFields -> BulkEditFieldsSheet(overlay.selectedField, state, viewModel)
+        is ActiveOverlay.TrashInspect -> TrashInspectSheet(overlay.trashedId, state, viewModel)
+        is ActiveOverlay.TrashPurgeConfirm -> TrashPurgeConfirmSheet(overlay.trashedId, state, viewModel)
+
+        // Files & Attachments
+        ActiveOverlay.FilesBrowser -> FilesBrowserSheet(state, viewModel, onPickMarkdownFiles)
+        is ActiveOverlay.FolderContents -> FolderContentsSheet(overlay.folderPath, state, viewModel)
+        is ActiveOverlay.FilePreview -> FilePreviewSheet(overlay.relativePath, state, viewModel)
+        is ActiveOverlay.FileDetails -> FileDetailsSheet(overlay.noteId, state, viewModel)
+        ActiveOverlay.ImportMarkdown -> ImportMarkdownSheet(viewModel, onPickMarkdownFiles)
+        ActiveOverlay.ImportPaused -> ImportPausedSheet(viewModel)
+        ActiveOverlay.ImportReview -> ImportReviewSheet(state, viewModel)
+        is ActiveOverlay.FolderCreate -> FolderCreateDialog(overlay.parentPath, overlay.moveCurrentNoteAfter, state, viewModel)
         is ActiveOverlay.FolderRename -> FolderRenameDialog(overlay.folderPath, viewModel)
+
+        // Note Tools, Editor Sheets, Templates, Capture, History & Sharing
+        is ActiveOverlay.NoteActions -> NoteActionsSheet(overlay.noteId, state, viewModel, onShareNote, onExportPdf)
+        ActiveOverlay.CreateFromTemplate -> CreateFromTemplateSheet(viewModel)
+        is ActiveOverlay.UseTemplate -> UseTemplateSheet(overlay.templateId, state, viewModel)
+        is ActiveOverlay.IncomingCapture -> IncomingCaptureSheet(overlay, state, viewModel)
+        is ActiveOverlay.InsertBlock -> InsertBlockSheet(overlay.prefix, viewModel)
+        is ActiveOverlay.LinkNotePicker -> LinkNotePickerSheet(overlay.forRelationKey, state, viewModel)
+        ActiveOverlay.Outline -> NoteOutlineSheet(state, viewModel)
+        ActiveOverlay.AddSectionHeading -> AddSectionHeadingSheet(viewModel)
+        ActiveOverlay.FindReplace -> FindReplaceSheet(state, viewModel)
+        is ActiveOverlay.CustomProperties -> CustomPropertiesSheet(overlay.noteId, state, viewModel)
+        is ActiveOverlay.EditCustomProperty -> EditCustomPropertySheet(overlay.noteId, overlay.propKey, state, viewModel)
+        is ActiveOverlay.Neighborhood -> NeighborhoodSheet(overlay.noteId, state, viewModel)
+        is ActiveOverlay.AddLinkTarget -> AddLinkTargetSheet(overlay.noteId, state, viewModel)
+        is ActiveOverlay.CreateLinkedNote -> CreateLinkedNoteSheet(overlay.noteId, overlay.initialTitle, viewModel)
+        is ActiveOverlay.VersionHistory -> VersionHistorySheet(overlay.noteId, state, viewModel)
+        is ActiveOverlay.CompareVersion -> CompareVersionSheet(overlay.noteId, overlay.revisionIndex, state, viewModel)
+        is ActiveOverlay.ShareCopy -> ShareCopySheet(overlay.noteId, state, viewModel, onShareNote, onExportPdf)
+        is ActiveOverlay.PublishLink -> PublishLinkSheet(overlay.noteId, state, viewModel)
+        is ActiveOverlay.ReaderPreview -> ReaderPreviewSheet(overlay.noteId, state, viewModel)
+        is ActiveOverlay.RevokeLinkConfirm -> RevokeLinkConfirmSheet(overlay.noteId, viewModel)
+
+        // Shared With Me
+        ActiveOverlay.SharedWithMe -> SharedWithMeSheet(state, viewModel)
+        ActiveOverlay.SharedInvitation -> SharedInvitationSheet(viewModel)
+        ActiveOverlay.SharedGuestNote -> SharedGuestNoteSheet(viewModel)
+        ActiveOverlay.SharedAccessRemoved -> SharedAccessRemovedSheet(viewModel)
+        ActiveOverlay.SharedAskAccess -> SharedAskAccessSheet(viewModel)
+        ActiveOverlay.SharedLeaveConfirm -> SharedLeaveConfirmSheet(viewModel)
+
+        // Direct Note & Block Modals
         is ActiveOverlay.RenameNote -> RenameNoteDialog(overlay.noteId, state, viewModel)
         is ActiveOverlay.MoveNote -> MoveNoteDialog(overlay.noteId, state, viewModel)
         is ActiveOverlay.SourceBlockEditor -> SourceBlockEditorModal(overlay.blockKey, state, viewModel)
         is ActiveOverlay.TableEditor -> TableEditorModal(overlay.tableKey, state, viewModel)
         is ActiveOverlay.WhiteboardEditor -> WhiteboardEditorModal(overlay.boardKey, state, viewModel)
+    }
+}
+
+/**
+ * Pixel-perfect Settings screen matching `settings.png`!
+ */
+@Composable
+private fun SettingsFullScreen(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    val activeVault = state.catalog.activeSummary()
+    val syncSummary = when {
+        activeVault?.isGit != true -> "On device"
+        state.isSyncing -> "Syncing…"
+        state.syncRecord.status == VaultSyncState.DIVERGED -> "Conflict"
+        state.syncRecord.status == VaultSyncState.FAILED -> "Sync issue"
+        state.syncRecord.pendingPaths.isNotEmpty() -> "${state.syncRecord.pendingPaths.size} pending"
+        else -> "Up to date"
+    }
+
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Settings", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            // Account Card (top standalone card in `settings.png`)
+            GroupedCardContainer {
+                PrototypeChoiceRow(
+                    title = "Account",
+                    value = if (state.account.authenticated) state.account.name else "Sign in",
+                    icon = PhosphorIcons.UserCircle,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.Account) },
+                )
+            }
+
+            // Vaults section
+            SectionHeadingLabel(text = "Vaults")
+            GroupedCardContainer {
+                PrototypeChoiceRow(
+                    title = "Active vault",
+                    value = activeVault?.label ?: "None",
+                    icon = PhosphorIcons.Stack,
+                    iconTint = ext.textSecondary,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.VaultSwitcher) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(
+                    title = "Sync",
+                    value = syncSummary,
+                    icon = PhosphorIcons.CloudCheck,
+                    iconTint = ext.textSecondary,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.SyncStatus) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 54.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "AutoGit",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = ext.textHeading,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PrototypeToggleSwitch(
+                        checked = state.settings.autoGit,
+                        onCheckedChange = { viewModel.setAutoGit(it) },
+                    )
+                }
+            }
+            Text(
+                text = "Automatically commit and sync changes in ${activeVault?.label ?: "this vault"}.",
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                color = ext.textSecondary,
+                modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+            )
+
+            // Appearance section (exact `Theme` segmented row + `Color` 4-tile swatch row + `Show thumbnails` toggle)
+            SectionHeadingLabel(text = "Appearance")
+            GroupedCardContainer {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "Theme",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = ext.textHeading,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PrototypeSegmentRow(
+                        options = listOf(
+                            ThemeMode.SYSTEM to "System",
+                            ThemeMode.LIGHT to "Light",
+                            ThemeMode.DARK to "Dark",
+                        ),
+                        selected = state.settings.theme,
+                        onSelect = { viewModel.setThemeMode(it) },
+                    )
+                }
+
+                GroupedCardDivider(startIndent = 16.dp)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Color",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = ext.textHeading,
+                    )
+                    PaletteSwatchRow(
+                        selected = state.settings.palette,
+                        isDark = ext.dark,
+                        onSelect = { viewModel.setPalette(it) },
+                    )
+                }
+
+                GroupedCardDivider(startIndent = 16.dp)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 54.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Show thumbnails",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = ext.textHeading,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PrototypeToggleSwitch(
+                        checked = state.settings.showThumbnails,
+                        onCheckedChange = { viewModel.setShowThumbnails(it) },
+                    )
+                }
+            }
+
+            // Preferences section
+            SectionHeadingLabel(text = "Preferences")
+            GroupedCardContainer {
+                PrototypeChoiceRow(
+                    title = "Writing & note list",
+                    icon = PhosphorIcons.TextAa,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.WritingAndListSettings) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(
+                    title = "Privacy",
+                    icon = PhosphorIcons.ShieldCheck,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.PrivacySettings) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(
+                    title = "Data & updates",
+                    icon = PhosphorIcons.SlidersHorizontal,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.DataAndUpdatesSettings) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(
+                    title = "Keyboard shortcuts",
+                    icon = PhosphorIcons.Keyboard,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.KeyboardShortcuts) },
+                )
+            }
+
+            // Support section
+            SectionHeadingLabel(text = "Support")
+            GroupedCardContainer {
+                PrototypeChoiceRow(
+                    title = "Help & feedback",
+                    icon = PhosphorIcons.Question,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.HelpAndFeedback) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(
+                    title = "Welcome & tour",
+                    icon = PhosphorIcons.Compass,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.Welcome) },
+                )
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(
+                    title = "About Tolaria",
+                    icon = PhosphorIcons.Info,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.AboutTolaria) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WritingAndListSettingsSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    val previewFont = if (state.settings.editorFont == EditorFontChoice.SERIF) FontFamily.Serif else InterFontFamily
+
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Writing & note list", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Live writing preview card matching `.writing-sample`
+            GroupedCardContainer {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "The craft of editing",
+                        fontFamily = InterTightFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = (state.settings.editorTextSizeSp * 1.32f).sp,
+                        color = ext.textHeading,
+                    )
+                    Text(
+                        text = "Good editing starts with knowing what to leave alone. Keep one clear thought per paragraph and let plain Markdown stay effortless to read.",
+                        fontFamily = previewFont,
+                        fontSize = state.settings.editorTextSizeSp.sp,
+                        lineHeight = (state.settings.editorTextSizeSp * 1.54f).sp,
+                        color = ext.textSecondary,
+                    )
+                }
+            }
+
+            SectionHeadingLabel(text = "Writing")
+            GroupedCardContainer {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Typeface", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    PrototypeSegmentRow(
+                        options = listOf(EditorFontChoice.SYSTEM to "System", EditorFontChoice.SERIF to "Serif"),
+                        selected = state.settings.editorFont,
+                        onSelect = { viewModel.setEditorFont(it) },
+                    )
+                }
+                GroupedCardDivider(startIndent = 16.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Text size", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = { viewModel.setEditorTextSize(state.settings.editorTextSizeSp - 1) },
+                        enabled = state.settings.editorTextSizeSp > 14,
+                    ) { Icon(PhosphorIcons.Minus, contentDescription = "Decrease text size", modifier = Modifier.size(18.dp)) }
+                    Text("${state.settings.editorTextSizeSp} sp", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+                    IconButton(
+                        onClick = { viewModel.setEditorTextSize(state.settings.editorTextSizeSp + 1) },
+                        enabled = state.settings.editorTextSizeSp < 23,
+                    ) { Icon(PhosphorIcons.Plus, contentDescription = "Increase text size", modifier = Modifier.size(18.dp)) }
+                }
+            }
+
+            SectionHeadingLabel(text = "Note list")
+            GroupedCardContainer {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Preview lines", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    PrototypeSegmentRow(
+                        options = listOf(1 to "1", 2 to "2", 3 to "3"),
+                        selected = state.settings.previewLines,
+                        onSelect = { viewModel.setPreviewLines(it) },
+                    )
+                }
+                GroupedCardDivider(startIndent = 16.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Show thumbnails", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    PrototypeToggleSwitch(checked = state.settings.showThumbnails, onCheckedChange = { viewModel.setShowThumbnails(it) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacySettingsSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Privacy", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Tolaria is local-first. Your note content, titles, filenames, and vault paths are never sent to analytics or crash reporting.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ext.textSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            GroupedCardContainer {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Anonymous usage analytics", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading)
+                        Text("Helps us understand which features are useful", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
+                    }
+                    PrototypeToggleSwitch(checked = state.settings.analytics, onCheckedChange = { viewModel.setAnalyticsConsent(it) })
+                }
+                GroupedCardDivider(startIndent = 16.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Crash diagnostics", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading)
+                        Text("Sends anonymized crash traces on opt-in", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
+                    }
+                    PrototypeToggleSwitch(checked = state.settings.crashReporting, onCheckedChange = { viewModel.setCrashReportingConsent(it) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataAndUpdatesSettingsSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    val context = LocalContext.current
+
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Data & updates", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionHeadingLabel(text = "Release channel")
+            GroupedCardContainer {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Channel", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    PrototypeSegmentRow(
+                        options = listOf(ReleaseChannel.STABLE to "Stable", ReleaseChannel.ALPHA to "Alpha"),
+                        selected = state.settings.updateChannel,
+                        onSelect = { viewModel.setReleaseChannel(it) },
+                    )
+                }
+            }
+
+            SectionHeadingLabel(text = "Vault data & recovery")
+            GroupedCardContainer {
+                PrototypeChoiceRow(
+                    title = "Manage vaults",
+                    icon = PhosphorIcons.Stack,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.VaultManager) },
+                )
+                GroupedCardDivider(startIndent = 50.dp)
+                PrototypeChoiceRow(
+                    title = "Export vault (.zip)",
+                    icon = PhosphorIcons.Export,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.ExportVault) },
+                )
+                GroupedCardDivider(startIndent = 50.dp)
+                PrototypeChoiceRow(
+                    title = "Storage & cache",
+                    icon = PhosphorIcons.HardDrive,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.StorageFull) },
+                )
+                GroupedCardDivider(startIndent = 50.dp)
+                PrototypeChoiceRow(
+                    title = "Sync & storage guide",
+                    icon = PhosphorIcons.CloudCheck,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.SyncAndStorageHelp) },
+                )
+                GroupedCardDivider(startIndent = 50.dp)
+                PrototypeChoiceRow(
+                    title = "Clear cached previews",
+                    icon = PhosphorIcons.Trash,
+                    onClick = { viewModel.clearCachedPreviews(context) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyboardShortcutsSheet(viewModel: TolariaViewModel) {
+    val shortcuts = listOf(
+        "Command palette" to "Ctrl / ⌘ + K",
+        "New note" to "Ctrl / ⌘ + N",
+        "Save now" to "Ctrl / ⌘ + S",
+        "Find & replace" to "Ctrl / ⌘ + F",
+        "Toggle properties" to "Ctrl / ⌘ + \\",
+        "Toggle raw Markdown" to "Ctrl / ⌘ + Shift + M",
+        "Undo / Redo" to "Ctrl / ⌘ + Z / Shift + Z",
+        "Back / Forward note" to "Alt + ← / →",
+    )
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Keyboard shortcuts", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        ) {
+            GroupedCardContainer {
+                shortcuts.forEachIndexed { idx, (label, keys) ->
+                    if (idx > 0) GroupedCardDivider(startIndent = 16.dp)
+                    PrototypeChoiceRow(title = label, value = keys)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpAndFeedbackSheet(viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    val faqs = listOf(
+        "Where are my notes stored?" to "Notes are stored as plain .md files inside your selected vault folder on device. You can export or sync them anytime.",
+        "How does GitHub sync work?" to "Tolaria uses standard Git commits via your own private GitHub repository. AutoGit can sync automatically when enabled.",
+        "Can I work completely offline?" to "Yes. Reading, editing, searching, checklists, Kanban boards, and attachments all run locally without internet access.",
+        "What happens when I delete a note?" to "Deleted notes move into Recently deleted inside the vault so you can restore or permanently purge them later.",
+        "How do wikilinks work?" to "Type [[ in any note or tap the link button to connect notes. Backlinks update automatically across the vault.",
+    )
+    var openFaq by remember { mutableStateOf<Int?>(0) }
+
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Help & feedback", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionHeadingLabel(text = "Common questions")
+            GroupedCardContainer {
+                faqs.forEachIndexed { idx, (q, a) ->
+                    if (idx > 0) GroupedCardDivider(startIndent = 16.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { openFaq = if (openFaq == idx) null else idx }
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(q, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp), color = ext.textHeading, modifier = Modifier.weight(1f))
+                            Icon(PhosphorIcons.CaretDown, contentDescription = null, tint = ext.textFaint, modifier = Modifier.size(15.dp))
+                        }
+                        AnimatedVisibility(visible = openFaq == idx) {
+                            Text(a, style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = { viewModel.pushOverlay(ActiveOverlay.FeedbackDraft) },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Send feedback") }
+        }
+    }
+}
+
+@Composable
+private fun FeedbackDraftSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    var draft by remember(state.feedbackDraft) { mutableStateOf(state.feedbackDraft) }
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Send feedback", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                label = { Text("What can we improve?") },
+                minLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    viewModel.saveFeedbackDraft(draft)
+                    viewModel.popOverlay()
+                },
+                enabled = draft.isNotBlank(),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Save feedback note") }
+        }
+    }
+}
+
+@Composable
+private fun AboutTolariaSheet(viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "About Tolaria", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(PhosphorIcons.TolariaDrop, contentDescription = "Tolaria", tint = Color.Unspecified, modifier = Modifier.size(44.dp))
+            Text("Tolaria for Android", fontFamily = InterTightFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = ext.textHeading)
+            Text("Plain-Markdown knowledge workspace for phones & tablets.", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+            Spacer(Modifier.height(6.dp))
+            GroupedCardContainer {
+                PrototypeChoiceRow(title = "Typography", value = "Inter & Inter Tight (OFL)")
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(title = "Icons", value = "Phosphor Icons (MIT)")
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(title = "Editor", value = "TipTap / ProseMirror")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncAndStorageHelpSheet(viewModel: TolariaViewModel) {
+    val ext = LocalTolariaColors.current
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Sync & storage", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GroupedCardContainer {
+                PrototypeChoiceRow(title = "Local vaults", subtitle = "Stored privately in app storage or your chosen Android folder.")
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(title = "GitHub sync", subtitle = "Standard Git push & pull with automatic 3-way conflict review.")
+                GroupedCardDivider(startIndent = 16.dp)
+                PrototypeChoiceRow(title = "Atomic writes", subtitle = "Crash-safe write journal ensures notes are never half-written.")
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineChangesSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    val paths = state.syncRecord.pendingPaths.keys.toList()
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Pending changes", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (paths.isEmpty()) {
+                Text("Everything is synced and up to date.", style = MaterialTheme.typography.bodyMedium, color = LocalTolariaColors.current.textSecondary)
+            } else {
+                GroupedCardContainer {
+                    paths.forEachIndexed { idx, p ->
+                        if (idx > 0) GroupedCardDivider(startIndent = 16.dp)
+                        PrototypeChoiceRow(title = p, icon = PhosphorIcons.FileMd)
+                    }
+                }
+                Button(
+                    onClick = { viewModel.popOverlay(); viewModel.triggerManualSync() },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Sync now") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportVaultSheet(
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+    onExportVaultZip: () -> Unit,
+) {
+    val active = state.catalog.activeSummary()
+    val count = state.snapshot?.notes?.size ?: 0
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Export vault", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Create a standard .zip archive of \"${active?.label ?: "Tolaria"}\" ($count files) including all Markdown notes, folders, and attachments.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalTolariaColors.current.textSecondary,
+            )
+            Button(
+                onClick = {
+                    viewModel.popOverlay()
+                    onExportVaultZip()
+                },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Export .zip archive") }
+        }
+    }
+}
+
+@Composable
+private fun FolderRecoverySheet(
+    missing: Boolean,
+    viewModel: TolariaViewModel,
+    onPickSafFolder: () -> Unit,
+) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = if (missing) "Folder missing" else "Reconnect folder", onClose = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            VaultStartupMarkArt(failed = true)
+            Text(
+                text = if (missing) "Android could not find this folder. Re-select it to restore access to your notes."
+                else "Folder permission expired. Grant access again to continue syncing.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalTolariaColors.current.textSecondary,
+            )
+            Button(onClick = onPickSafFolder, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text("Choose folder")
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorageFullSheet(viewModel: TolariaViewModel) {
+    val context = LocalContext.current
+    val availableMb = remember {
+        runCatching {
+            val stat = StatFs(context.filesDir.absolutePath)
+            (stat.availableBytes / (1024L * 1024L))
+        }.getOrDefault(0L)
+    }
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Device storage", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GroupedCardContainer {
+                PrototypeChoiceRow(title = "Available device space", value = "$availableMb MB", icon = PhosphorIcons.HardDrive)
+            }
+            Button(
+                onClick = { viewModel.clearCachedPreviews(context) },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Clear cached previews") }
+        }
+    }
+}
+
+@Composable
+private fun VaultReadErrorSheet(viewModel: TolariaViewModel) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Could not open vault", onClose = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            VaultStartupMarkArt(failed = true)
+            Text("Check storage permissions or switch to another vault.", style = MaterialTheme.typography.bodyMedium, color = LocalTolariaColors.current.textSecondary)
+            Button(onClick = { viewModel.popOverlay(); viewModel.reloadVaultFromDisk() }, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) { Text("Retry") }
+        }
+    }
+}
+
+@Composable
+private fun VaultOpeningSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            VaultStartupMarkArt(failed = false)
+            Text("Opening ${state.catalog.activeSummary()?.label ?: "vault"}…", style = MaterialTheme.typography.titleLarge)
+            CircularProgressIndicator()
+        }
+    }
+}
+
+@Composable
+private fun CloneByUrlSheet(
+    initialUrl: String,
+    initialName: String,
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+) {
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var name by remember(initialName) { mutableStateOf(initialName) }
+
+    PrototypeModalHost(onDismiss = { viewModel.clearCloneError(); viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Clone by Git URL", onBack = { viewModel.clearCloneError(); viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = url,
+                onValueChange = { url = it; if (state.cloneError != null) viewModel.clearCloneError() },
+                label = { Text("Repository URL") },
+                placeholder = { Text("https://github.com/owner/repo") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Vault name (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.cloneError != null) {
+                Text(state.cloneError, style = MaterialTheme.typography.bodyMedium, color = LocalTolariaColors.current.errorText)
+            }
+            Button(
+                onClick = { viewModel.cloneGitHubRepository(url, name) },
+                enabled = url.isNotBlank() && state.cloneProgress == null,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Clone vault") }
+        }
+    }
+}
+
+@Composable
+private fun GitHubAccessConfigSheet(viewModel: TolariaViewModel, onOpenBrowserUrl: (String) -> Unit) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "GitHub repository access", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Tolaria only sees the specific repositories you authorize in GitHub App settings.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalTolariaColors.current.textSecondary,
+            )
+            Button(
+                onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Open GitHub settings") }
+        }
     }
 }
 
@@ -198,6 +1061,10 @@ private fun CommandPaletteModal(state: WorkspaceUiState, viewModel: TolariaViewM
         )
     }
     val matches = remember(allCommands, query) { CommandPaletteEngine.filterAndRank(allCommands, query) }
+    val noteMatches = remember(state.snapshot?.notes, query) {
+        val pool = state.snapshot?.notes.orEmpty().filter { it.isMarkdown && !it.archived }
+        if (query.isBlank()) pool.take(4) else NoteLibraryEngine.quickOpen(pool, query, maxResults = 5)
+    }
 
     Box(
         modifier = Modifier
@@ -211,101 +1078,79 @@ private fun CommandPaletteModal(state: WorkspaceUiState, viewModel: TolariaViewM
     ) {
         Surface(
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = 510.dp)
                 .fillMaxWidth()
                 .clickable(enabled = false) {},
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(27.dp),
             color = ext.panel,
-            tonalElevation = 8.dp,
-            shadowElevation = 10.dp,
+            shadowElevation = 14.dp,
         ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Command palette", style = MaterialTheme.typography.titleLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
                     IconButton(onClick = { viewModel.popOverlay() }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close command palette")
+                        Icon(PhosphorIcons.X, contentDescription = "Close command palette", modifier = Modifier.size(20.dp))
                     }
                 }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Type a command…") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    placeholder = { Text("Jump to a note or run a command…") },
+                    leadingIcon = { Icon(PhosphorIcons.MagnifyingGlass, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 390.dp)
+                        .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    if (matches.isEmpty()) {
-                        Text(
-                            text = "No matching commands",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ext.textFaint,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
-                        )
-                    } else {
-                        val grouped = remember(matches) {
-                            CommandGroup.entries.mapNotNull { grp ->
-                                val groupCmds = matches.filter { it.group == grp }
-                                if (groupCmds.isEmpty()) null else grp to groupCmds
+                    if (noteMatches.isNotEmpty()) {
+                        SectionHeadingLabel(text = "Notes", modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 4.dp))
+                        noteMatches.forEach { n ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        viewModel.popOverlay()
+                                        viewModel.openNote(n.id)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(TolariaIcons.forIconOrType(n.icon, n.type), contentDescription = null, tint = ext.toneInk(n.typeTone), modifier = Modifier.size(18.dp))
+                                Text(n.title, style = MaterialTheme.typography.bodyMedium, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(n.type, style = MaterialTheme.typography.labelMedium, color = ext.textFaint)
                             }
                         }
-                        grouped.forEachIndexed { grpIdx, (group, groupCmds) ->
-                            if (grpIdx > 0) {
-                                Spacer(Modifier.height(6.dp))
-                            }
-                            Text(
-                                text = group.label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.primary,
+                    }
+
+                    val grouped = remember(matches) {
+                        CommandGroup.entries.mapNotNull { grp ->
+                            val groupCmds = matches.filter { it.group == grp }
+                            if (groupCmds.isEmpty()) null else grp to groupCmds
+                        }
+                    }
+                    grouped.forEach { (group, groupCmds) ->
+                        SectionHeadingLabel(text = group.label, modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 4.dp))
+                        groupCmds.forEach { cmd ->
+                            Row(
                                 modifier = Modifier
-                                    .semantics { heading() }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                            )
-                            val groupIcon = when (group) {
-                                CommandGroup.NAVIGATION -> Icons.Outlined.Explore
-                                CommandGroup.NOTE -> Icons.Outlined.EditNote
-                                CommandGroup.VIEW -> Icons.AutoMirrored.Outlined.ViewQuilt
-                                CommandGroup.SETTINGS -> Icons.Outlined.Tune
-                            }
-                            groupCmds.forEach { cmd ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable { viewModel.executeCommand(cmd.id) }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = groupIcon,
-                                        contentDescription = null,
-                                        tint = ext.textSecondary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = cmd.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = ext.textHeading,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (cmd.shortcutHint != null) {
-                                        Surface(shape = RoundedCornerShape(8.dp), color = ext.well) {
-                                            Text(
-                                                text = cmd.shortcutHint,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = ext.textSecondary,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            )
-                                        }
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { viewModel.executeCommand(cmd.id) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(cmd.label, style = MaterialTheme.typography.bodyMedium, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (cmd.shortcutHint != null) {
+                                    Surface(shape = RoundedCornerShape(8.dp), color = ext.well) {
+                                        Text(cmd.shortcutHint, style = MaterialTheme.typography.labelMedium, color = ext.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                                     }
                                 }
                             }
@@ -317,88 +1162,61 @@ private fun CommandPaletteModal(state: WorkspaceUiState, viewModel: TolariaViewM
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VaultSwitcherSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
     val ext = LocalTolariaColors.current
     val vaults = state.catalog.allEntries()
 
-    ModalBottomSheet(
-        onDismissRequest = { viewModel.popOverlay() },
-        containerColor = ext.panel,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Vaults", style = MaterialTheme.typography.titleLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
-                TextButton(onClick = { viewModel.pushOverlay(ActiveOverlay.VaultManager) }) { Text("Manage") }
-            }
-
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Vaults", onClose = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             GroupedCardContainer {
                 vaults.forEachIndexed { idx, vault ->
+                    if (idx > 0) GroupedCardDivider(startIndent = 60.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ext.tile)
-                            .clickable { viewModel.switchVault(vault.id) }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .defaultMinSize(minHeight = 60.dp)
+                            .clickable {
+                                if (!vault.isActive) viewModel.switchVault(vault.id)
+                                else viewModel.popOverlay()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        VaultAvatarBadge(vaultName = vault.label, index = idx)
+                        VaultAvatarBadge(vaultName = vault.label, index = idx, size = 36.dp)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(vault.label, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+                            Text(vault.label, style = MaterialTheme.typography.titleMedium, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                text = if (vault.isGit) "GitHub · ${vault.location.substringAfter("github.com/")}" else "Local on device",
+                                text = if (vault.isGit) "GitHub repository" else "On this device",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ext.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         if (vault.isActive) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Check,
-                                        contentDescription = "Active vault",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = "Active",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                            }
-                        } else {
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ext.textFaint)
+                            Icon(PhosphorIcons.Check, contentDescription = "Active vault", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
                         }
                     }
                 }
             }
-
-            val addVaultInteraction = remember { MutableInteractionSource() }
-            Button(
-                onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) },
-                interactionSource = addVaultInteraction,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .expressivePressScale(addVaultInteraction),
-                shape = RoundedCornerShape(24.dp),
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Add vault")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.VaultManager) },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.weight(1f).height(46.dp),
+                ) { Text("Manage") }
+                Button(
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.weight(1f).height(46.dp),
+                ) { Text("Add vault") }
             }
         }
     }
@@ -409,42 +1227,45 @@ private fun VaultManagerScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
     val ext = LocalTolariaColors.current
     val vaults = state.catalog.allEntries()
 
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = "Manage vaults", onBack = { viewModel.popOverlay() }) {
-                TextButton(onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) }) { Text("Add") }
-            }
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(vaults, key = { it.id }) { vault ->
-                    Surface(shape = RoundedCornerShape(20.dp), color = ext.tile) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            VaultAvatarBadge(vaultName = vault.label, index = vaults.indexOf(vault))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(vault.label, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-                                Text(
-                                    text = buildString {
-                                        append(if (vault.isGit) "GitHub" else "Local")
-                                        if (!vault.alias.isNullOrBlank()) append(" · @${vault.alias}")
-                                        if (vault.isActive) append(" · Active")
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ext.textSecondary,
-                                )
-                            }
-                            IconButton(onClick = { viewModel.pushOverlay(ActiveOverlay.RenameVault(vault.id)) }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Rename ${vault.label}")
-                            }
-                            IconButton(onClick = { viewModel.requestRemoveVault(vault) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove ${vault.label}", tint = MaterialTheme.colorScheme.error)
-                            }
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(
+            title = "Manage vaults",
+            onBack = { viewModel.popOverlay() },
+            trailing = {
+                TextButton(onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) }) { Text("+ Add") }
+            },
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            vaults.forEachIndexed { idx, vault ->
+                GroupedCardContainer {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        VaultAvatarBadge(vaultName = vault.label, index = idx, size = 38.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(vault.label, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+                            Text(
+                                text = if (vault.isGit) vault.location else "Local device storage",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ext.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.pushOverlay(ActiveOverlay.RenameVault(vault.id)) }) {
+                            Icon(PhosphorIcons.PencilSimple, contentDescription = "Rename vault", tint = ext.textSecondary, modifier = Modifier.size(19.dp))
+                        }
+                        IconButton(onClick = { viewModel.requestRemoveVault(vault) }) {
+                            Icon(PhosphorIcons.Trash, contentDescription = "Remove vault", tint = ext.errorText, modifier = Modifier.size(19.dp))
                         }
                     }
                 }
@@ -453,45 +1274,61 @@ private fun VaultManagerScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddVaultSheet(viewModel: TolariaViewModel, onPickSafFolder: () -> Unit) {
-    val ext = LocalTolariaColors.current
-    var showCreateLocal by remember { mutableStateOf(false) }
-    var newVaultName by remember { mutableStateOf("") }
+    var localName by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
-        onDismissRequest = { viewModel.popOverlay() },
-        containerColor = ext.panel,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Add a vault", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Add a vault", onClose = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             GroupedCardContainer {
-                ActionListRow(
-                    icon = Icons.Outlined.CloudSync,
-                    title = "Connect GitHub repository",
-                    subtitle = "Clone and sync a Markdown vault via Git",
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = localName,
+                        onValueChange = { localName = it },
+                        label = { Text("Create new local vault") },
+                        placeholder = { Text("e.g. Work or Journal") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { viewModel.createNewLocalVault(localName.ifBlank { "My Vault" }) },
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                    ) { Text("Create local vault") }
+                }
+            }
+            GroupedCardContainer {
+                PrototypeChoiceRow(
+                    title = "Connect with GitHub",
+                    subtitle = "Clone and sync private or public repositories",
+                    icon = PhosphorIcons.GithubLogo,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    showChevron = true,
                     onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubSignIn) },
                 )
-                ActionListRow(
-                    icon = Icons.Outlined.FolderOpen,
-                    title = "Import folder from device",
-                    subtitle = "Copy an existing Markdown folder into app storage (SAF)",
+                GroupedCardDivider(startIndent = 50.dp)
+                PrototypeChoiceRow(
+                    title = "Clone by Git URL",
+                    subtitle = "Enter an HTTPS repository address",
+                    icon = PhosphorIcons.GitBranch,
+                    showChevron = true,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.CloneByUrl()) },
+                )
+                GroupedCardDivider(startIndent = 50.dp)
+                PrototypeChoiceRow(
+                    title = "Open folder on device",
+                    subtitle = "Import an existing Android folder",
+                    icon = PhosphorIcons.FolderOpen,
+                    showChevron = true,
                     onClick = onPickSafFolder,
                 )
-                ActionListRow(
-                    icon = Icons.Outlined.Folder,
-                    title = "Create local vault",
-                    subtitle = "Start a new offline-only vault on this Android device",
-                    onClick = { showCreateLocal = !showCreateLocal },
-                )
-            }
-            if (showCreateLocal) {
-                OutlinedTextField(value = newVaultName, onValueChange = { newVaultName = it }, label = { Text("Vault name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { viewModel.createNewLocalVault(newVaultName) }, enabled = newVaultName.trim().isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                    Text("Create local vault")
-                }
             }
         }
     }
@@ -502,83 +1339,84 @@ private fun GitHubSignInScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
     val ext = LocalTolariaColors.current
     val clipboard = LocalClipboardManager.current
 
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = "Connect GitHub", onBack = { viewModel.cancelGitHubSignIn(); viewModel.popOverlay() })
-            Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (state.githubSession != null) {
-                    Surface(shape = RoundedCornerShape(20.dp), color = ext.tile) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Signed in as @${state.githubSession.login}", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-                            Text("Your GitHub token is encrypted in Android Keystore.", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+    PrototypeModalHost(onDismiss = { viewModel.cancelGitHubSignIn(); viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Connect GitHub", onBack = { viewModel.cancelGitHubSignIn(); viewModel.popOverlay() })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (state.githubSession != null) {
+                GroupedCardContainer {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Signed in as @${state.githubSession.login}", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+                        Text("Your GitHub token is encrypted in Android Keystore.", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubRepos) }, shape = RoundedCornerShape(24.dp)) { Text("Choose repository") }
+                            OutlinedButton(onClick = { viewModel.signOutGitHub() }, shape = RoundedCornerShape(24.dp)) { Text("Sign out") }
+                        }
+                        if (state.githubSession.provider == "github-app") {
+                            OutlinedButton(
+                                onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Configure repositories on GitHub") }
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    "Sign in with GitHub Device Flow to clone private or public Markdown vaults, or clone a public HTTPS repository directly.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ext.textSecondary,
+                )
+                if (state.githubDeviceCode != null) {
+                    val code = state.githubDeviceCode
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text("Enter this code on GitHub", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = code.userCode,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace, letterSpacing = 3.sp),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubRepos) }) { Text("Choose repository") }
-                                OutlinedButton(onClick = { viewModel.signOutGitHub() }) { Text("Sign out") }
+                                OutlinedButton(onClick = {
+                                    clipboard.setText(AnnotatedString(code.userCode))
+                                    viewModel.showSnackbar("Copied code ${code.userCode}")
+                                }) { Text("Copy code") }
+                                Button(onClick = { onOpenBrowserUrl(code.verificationUri) }) { Text("Open GitHub") }
                             }
-                            if (state.githubSession.provider == "github-app") {
-                                OutlinedButton(
-                                    onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Configure repositories on GitHub")
-                                }
-                            }
+                            Text("Waiting for GitHub authorization…", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
                         }
                     }
                 } else {
-                    Text(
-                        "Sign in with GitHub Device Flow to clone private or public Markdown vaults, or clone a public HTTPS repository directly.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ext.textSecondary,
-                    )
-                    if (state.githubDeviceCode != null) {
-                        val code = state.githubDeviceCode
-                        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text("Enter this code on GitHub", style = MaterialTheme.typography.labelLarge)
-                                Text(
-                                    text = code.userCode,
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace, letterSpacing = 3.sp),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    OutlinedButton(onClick = {
-                                        clipboard.setText(AnnotatedString(code.userCode))
-                                        viewModel.showSnackbar("Copied code ${code.userCode}")
-                                    }) {
-                                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Copy code")
-                                    }
-                                    Button(onClick = { onOpenBrowserUrl(code.verificationUri) }) {
-                                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Open GitHub")
-                                    }
-                                }
-                                Text("Waiting for GitHub authorization…", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
-                            }
-                        }
-                    } else {
-                        Button(onClick = { viewModel.startGitHubDeviceSignIn() }, enabled = !state.githubLoading, modifier = Modifier.fillMaxWidth()) {
-                            if (state.githubLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Text("Sign in with GitHub")
-                        }
-                    }
-                    if (state.githubError != null) {
-                        Text(state.githubError, style = MaterialTheme.typography.bodyMedium, color = ext.errorText)
-                    }
-                    HorizontalDivider(color = ext.line)
-                    OutlinedButton(onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubRepos) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Clone public GitHub URL without sign-in")
+                    Button(
+                        onClick = { viewModel.startGitHubDeviceSignIn() },
+                        enabled = !state.githubLoading,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) {
+                        if (state.githubLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text("Sign in with GitHub")
                     }
                 }
+                if (state.githubError != null) {
+                    Text(state.githubError, style = MaterialTheme.typography.bodyMedium, color = ext.errorText)
+                }
+                HorizontalDivider(color = ext.line)
+                OutlinedButton(
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubRepos) },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Clone public GitHub URL without sign-in") }
             }
         }
     }
@@ -601,7 +1439,6 @@ private fun GitHubReposScreen(
         if (state.githubSession != null) viewModel.loadGitHubRepositories()
     }
 
-    // Automatically refresh repositories when returning from GitHub installation settings
     DisposableEffect(lifecycleOwner, state.githubSession?.login) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && state.githubSession != null && state.githubRepos.isEmpty()) {
@@ -616,218 +1453,117 @@ private fun GitHubReposScreen(
         if (search.isBlank()) state.githubRepos else state.githubRepos.filter { it.fullName.contains(search, true) }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = "Clone GitHub vault", onBack = { viewModel.clearCloneError(); viewModel.popOverlay() }) {
+    PrototypeModalHost(onDismiss = { viewModel.clearCloneError(); viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(
+            title = "Clone GitHub vault",
+            onBack = { viewModel.clearCloneError(); viewModel.popOverlay() },
+            trailing = {
                 if (state.githubSession != null) {
                     IconButton(onClick = { viewModel.loadGitHubRepositories() }, enabled = !state.githubLoading) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh repositories")
+                        Icon(PhosphorIcons.ArrowsClockwise, contentDescription = "Refresh repositories", modifier = Modifier.size(20.dp))
                     }
                 }
-            }
+            },
+        )
 
-            if (state.cloneProgress != null) {
-                val p = state.cloneProgress
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(14.dp), shape = RoundedCornerShape(16.dp)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (p.total > 0) "${p.phase} (${p.completed}/${p.total})" else p.phase,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        if (p.total > 0) {
-                            LinearProgressIndicator(
-                                progress = { (p.completed.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                        TextButton(onClick = { viewModel.cancelClone() }) { Text("Cancel clone") }
+        if (state.cloneProgress != null) {
+            val p = state.cloneProgress
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(14.dp), shape = RoundedCornerShape(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (p.total > 0) "${p.phase} (${p.completed}/${p.total})" else p.phase,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    if (p.total > 0) {
+                        LinearProgressIndicator(progress = { (p.completed.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    TextButton(onClick = { viewModel.cancelClone() }) { Text("Cancel clone") }
+                }
+            }
+        }
+
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = directUrl,
+                onValueChange = { directUrl = it; if (state.cloneError != null) viewModel.clearCloneError() },
+                label = { Text("https://github.com/owner/repo or owner/repo") },
+                singleLine = true,
+                isError = state.cloneError != null,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    viewModel.cloneGitHubRepository(directUrl, "")
+                },
+                enabled = directUrl.isNotBlank() && state.cloneProgress == null,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+            ) { Text("Clone repository URL") }
+            if (state.cloneError != null) {
+                Surface(shape = RoundedCornerShape(12.dp), color = ext.errorBg, modifier = Modifier.fillMaxWidth()) {
+                    Text(state.cloneError, style = MaterialTheme.typography.bodyMedium, color = ext.errorText, modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+
+        if (state.githubSession != null) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Filter your repositories…") },
+                leadingIcon = { Icon(PhosphorIcons.MagnifyingGlass, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+
+            when {
+                state.githubLoading && state.githubRepos.isEmpty() -> {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
                 }
-            }
-
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = directUrl,
-                    onValueChange = {
-                        directUrl = it
-                        if (state.cloneError != null) viewModel.clearCloneError()
-                    },
-                    label = { Text("https://github.com/owner/repo or owner/repo") },
-                    singleLine = true,
-                    isError = state.cloneError != null,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                        viewModel.cloneGitHubRepository(directUrl, "")
-                    },
-                    enabled = directUrl.isNotBlank() && state.cloneProgress == null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Clone repository URL")
+                state.githubError != null && state.githubRepos.isEmpty() -> {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(state.githubError, style = MaterialTheme.typography.bodyMedium, color = ext.errorText)
+                        Button(onClick = { viewModel.loadGitHubRepositories() }) { Text("Retry") }
+                    }
                 }
-                if (state.cloneError != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = ext.errorBg,
-                        modifier = Modifier.fillMaxWidth(),
+                state.githubRepos.isEmpty() && state.githubReposLoaded -> {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("No accessible repositories yet. Grant repository access in GitHub settings, then return here.", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                        Button(onClick = { onOpenBrowserUrl("https://github.com/settings/installations") }, modifier = Modifier.fillMaxWidth()) { Text("Configure repositories on GitHub") }
+                        OutlinedButton(onClick = { viewModel.loadGitHubRepositories() }, modifier = Modifier.fillMaxWidth()) { Text("Refresh list") }
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = state.cloneError,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ext.errorText,
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    }
-                }
-            }
-
-            if (state.githubSession != null) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = { Text("Filter your repositories…") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-
-                when {
-                    state.githubLoading && state.githubRepos.isEmpty() -> {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CircularProgressIndicator()
-                                Text("Loading your GitHub repositories…", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
-                            }
-                        }
-                    }
-
-                    state.githubError != null && state.githubRepos.isEmpty() -> {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.TopCenter) {
-                            Surface(shape = RoundedCornerShape(20.dp), color = ext.tile, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("Couldn't load repositories", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-                                    Text(state.githubError, style = MaterialTheme.typography.bodyMedium, color = ext.errorText)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Button(onClick = { viewModel.loadGitHubRepositories() }) { Text("Retry") }
-                                        OutlinedButton(onClick = { viewModel.signOutGitHub(); viewModel.popOverlay() }) { Text("Sign in again") }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    state.githubRepos.isEmpty() && state.githubReposLoaded -> {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.TopCenter) {
-                            Surface(shape = RoundedCornerShape(20.dp), color = ext.tile, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text(
-                                        text = "No accessible repositories yet",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = ext.textHeading,
-                                    )
-                                    Text(
-                                        text = "Tolaria connects as a GitHub App so you control exactly which repositories it can access. Install or grant repository access in GitHub settings, then return here.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = ext.textSecondary,
-                                    )
-                                    Button(
-                                        onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Configure repositories on GitHub")
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.loadGitHubRepositories() },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Refresh list")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    filtered.isEmpty() && search.isNotBlank() -> {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.TopCenter) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("No repositories match \"$search\"", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
-                                TextButton(onClick = { search = "" }) { Text("Clear filter") }
-                            }
-                        }
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(filtered, key = { it.id }) { repo ->
-                                val owner = repo.fullName.substringBefore('/', "")
-                                val repoName = repo.fullName.substringAfter('/', repo.fullName)
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = ext.tile,
-                                    modifier = Modifier.fillMaxWidth().clickable(enabled = state.cloneProgress == null) {
-                                        focusManager.clearFocus()
-                                        keyboard?.hide()
-                                        viewModel.cloneGitHubRepository(repo.cloneUrl, repoName)
+                        items(filtered, key = { it.id }) { repo ->
+                            val owner = repo.fullName.substringBefore('/', "")
+                            val repoName = repo.fullName.substringAfter('/', repo.fullName)
+                            GroupedCardContainer {
+                                PrototypeChoiceRow(
+                                    title = repoName,
+                                    subtitle = "$owner · ${if (repo.isPrivate) "Private" else "Public"}",
+                                    icon = if (repo.isPrivate) PhosphorIcons.Lock else PhosphorIcons.Globe,
+                                    iconTint = MaterialTheme.colorScheme.primary,
+                                    showChevron = true,
+                                    onClick = {
+                                        if (state.cloneProgress == null) {
+                                            focusManager.clearFocus()
+                                            keyboard?.hide()
+                                            viewModel.cloneGitHubRepository(repo.cloneUrl, repoName)
+                                        }
                                     },
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = if (repo.isPrivate) Icons.Outlined.Lock else Icons.Outlined.Public,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(repoName, style = MaterialTheme.typography.titleMedium, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(
-                                                text = "$owner · ${if (repo.isPrivate) "Private" else "Public"}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = ext.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ext.textFaint)
-                                    }
-                                }
-                            }
-                            if (state.githubSession.provider == "github-app") {
-                                item(key = "configure-installations-footer") {
-                                    OutlinedButton(
-                                        onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
-                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                    ) {
-                                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Missing a repo? Configure access on GitHub")
-                                    }
-                                }
+                                )
                             }
                         }
                     }
@@ -837,22 +1573,20 @@ private fun GitHubReposScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SyncStatusSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
     val ext = LocalTolariaColors.current
     val active = state.catalog.activeSummary()
     val rec = state.syncRecord
 
-    ModalBottomSheet(
-        onDismissRequest = { viewModel.popOverlay() },
-        containerColor = ext.panel,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(active?.label ?: "Sync status", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
-            Surface(shape = RoundedCornerShape(18.dp), color = ext.tile) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = active?.label ?: "Sync status", onClose = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GroupedCardContainer {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = when {
                             active?.isGit != true -> "Local device vault — all edits are saved immediately on device."
@@ -875,46 +1609,57 @@ private fun SyncStatusSheet(state: WorkspaceUiState, viewModel: TolariaViewModel
                 if (state.pendingConflictReview != null) {
                     Button(
                         onClick = { viewModel.pushOverlay(ActiveOverlay.ConflictReview(state.pendingConflictReview)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ext.errorText, contentColor = Color.White),
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Review & resolve conflicts") }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { viewModel.pushOverlay(ActiveOverlay.CommitAndSync) }, modifier = Modifier.weight(1f)) { Text("Commit") }
+                        OutlinedButton(onClick = { viewModel.pushOverlay(ActiveOverlay.CommitAndSync) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f).height(48.dp)) { Text("Commit") }
                         Button(
                             onClick = { viewModel.popOverlay(); viewModel.triggerManualSync() },
                             enabled = !state.isSyncing,
-                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.weight(1f).height(48.dp),
                         ) { Text("Sync now") }
+                    }
+                    if (rec.pendingPaths.isNotEmpty()) {
+                        TextButton(
+                            onClick = { viewModel.pushOverlay(ActiveOverlay.OfflineChanges) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("View ${rec.pendingPaths.size} pending changes") }
                     }
                 }
             } else {
-                OutlinedButton(onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Connect a GitHub vault")
-                }
+                OutlinedButton(
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Connect a GitHub vault") }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommitAndSyncSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
-    val ext = LocalTolariaColors.current
     var message by remember { mutableStateOf("Update notes from Android") }
 
-    ModalBottomSheet(onDismissRequest = { viewModel.popOverlay() }, containerColor = ext.panel, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Commit changes", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Commit changes", onBack = { viewModel.popOverlay() })
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
                 "${state.syncRecord.pendingPaths.size.coerceAtLeast(1)} pending change(s) ready to commit before syncing with GitHub.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = ext.textSecondary,
+                color = LocalTolariaColors.current.textSecondary,
             )
             OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Commit message") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { viewModel.commitLocalAndOptionalSync(message, syncAfter = false) }, enabled = message.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Commit locally") }
-                Button(onClick = { viewModel.commitLocalAndOptionalSync(message, syncAfter = true) }, enabled = message.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Commit & Sync") }
+                OutlinedButton(onClick = { viewModel.commitLocalAndOptionalSync(message, syncAfter = false) }, enabled = message.isNotBlank(), shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f)) { Text("Commit locally") }
+                Button(onClick = { viewModel.commitLocalAndOptionalSync(message, syncAfter = true) }, enabled = message.isNotBlank(), shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f)) { Text("Commit & Sync") }
             }
         }
     }
@@ -925,32 +1670,32 @@ private fun ConflictReviewScreen(review: GitConflictReview, viewModel: TolariaVi
     val ext = LocalTolariaColors.current
     var choices by remember(review) { mutableStateOf(review.files.associate { it.path to ConflictChoice.BOTH }) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = "Resolve sync conflicts", onBack = { viewModel.popOverlay() })
-            LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(review.files, key = { it.path }) { cf ->
-                    val currentChoice = choices[cf.path] ?: ConflictChoice.BOTH
-                    Surface(shape = RoundedCornerShape(18.dp), color = ext.tile) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(cf.path, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-                            TolariaSegmentedSelector(
-                                options = listOf(
-                                    ConflictChoice.LOCAL to "Keep local",
-                                    ConflictChoice.REMOTE to "Keep remote",
-                                    ConflictChoice.BOTH to "Keep both",
-                                ),
-                                selected = currentChoice,
-                                onSelect = { choices = choices + (cf.path to it) },
-                            )
-                        }
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(title = "Resolve sync conflicts", onBack = { viewModel.popOverlay() })
+        LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(review.files, key = { it.path }) { cf ->
+                val currentChoice = choices[cf.path] ?: ConflictChoice.BOTH
+                GroupedCardContainer {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(cf.path, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+                        PrototypeSegmentRow(
+                            options = listOf(
+                                ConflictChoice.LOCAL to "Keep local",
+                                ConflictChoice.REMOTE to "Keep remote",
+                                ConflictChoice.BOTH to "Keep both",
+                            ),
+                            selected = currentChoice,
+                            onSelect = { choices = choices + (cf.path to it) },
+                        )
                     }
                 }
             }
-            Button(onClick = { viewModel.resolveGitConflicts(review, choices) }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Apply resolutions & sync")
-            }
         }
+        Button(
+            onClick = { viewModel.resolveGitConflicts(review, choices) },
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp).height(50.dp),
+        ) { Text("Apply resolutions & sync") }
     }
 }
 
@@ -959,244 +1704,49 @@ private fun RemoveVaultConfirmDialog(impact: VaultRemovalImpact, viewModel: Tola
     var deleteLocalCopy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { viewModel.popOverlay() },
-        icon = { Icon(Icons.Outlined.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text("Remove \"${impact.vault.label}\"?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    when {
-                        impact.statusUncertain -> "Unable to confirm Git status. Removing may lose uncommitted changes if you delete the local copy."
-                        impact.uncommittedCount > 0 -> "This vault has ${impact.uncommittedCount} uncommitted file(s)."
-                        impact.vault.isGit -> "Remove this Git vault from Tolaria. Your GitHub remote repository is never deleted."
-                        else -> "Remove this local vault from your list."
-                    },
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { deleteLocalCopy = !deleteLocalCopy }) {
-                    Checkbox(checked = deleteLocalCopy, onCheckedChange = { deleteLocalCopy = it })
-                    Text("Also delete local copy on device")
+                Text("This removes the vault from Tolaria's vault list.")
+                if (impact.ownsCopyOnDisk) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { deleteLocalCopy = !deleteLocalCopy }) {
+                        Checkbox(checked = deleteLocalCopy, onCheckedChange = { deleteLocalCopy = it })
+                        Text("Also delete local files on this device")
+                    }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { viewModel.confirmRemoveVault(impact.vault.id, deleteLocalCopy) }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = {
+            TextButton(onClick = { viewModel.confirmRemoveVault(impact.vault.id, deleteLocalCopy) }) {
+                Text("Remove", color = MaterialTheme.colorScheme.error)
+            }
+        },
         dismissButton = { TextButton(onClick = { viewModel.popOverlay() }) { Text("Cancel") } },
     )
 }
 
 @Composable
 private fun RenameVaultDialog(vaultId: String, state: WorkspaceUiState, viewModel: TolariaViewModel) {
-    val vault = state.catalog.allEntries().firstOrNull { it.id == vaultId } ?: return
-    var label by remember(vaultId) { mutableStateOf(vault.label) }
-    var alias by remember(vaultId) { mutableStateOf(vault.alias.orEmpty()) }
+    val existing = state.catalog.allEntries().firstOrNull { it.id == vaultId } ?: return
+    var label by remember(vaultId) { mutableStateOf(existing.label) }
+    var alias by remember(vaultId) { mutableStateOf(existing.alias.orEmpty()) }
     AlertDialog(
         onDismissRequest = { viewModel.popOverlay() },
-        title = { Text("Edit vault") },
+        title = { Text("Rename vault") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Vault name") }, singleLine = true)
-                OutlinedTextField(value = alias, onValueChange = { alias = it }, label = { Text("Deep-link alias") }, singleLine = true)
+                OutlinedTextField(value = alias, onValueChange = { alias = it }, label = { Text("Link alias (optional)") }, singleLine = true)
             }
         },
-        confirmButton = { TextButton(onClick = { viewModel.renameVault(vaultId, label, alias.ifBlank { null }) }) { Text("Save") } },
+        confirmButton = {
+            TextButton(onClick = { viewModel.renameVault(vaultId, label, alias.ifBlank { null }) }, enabled = label.isNotBlank()) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = { viewModel.popOverlay() }) { Text("Cancel") } },
     )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SettingsFullScreen(state: WorkspaceUiState, viewModel: TolariaViewModel) {
-    val ext = LocalTolariaColors.current
-    val settings = state.settings
-    val diag = state.updateDiagnostics
-
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = "Settings", onBack = { viewModel.popOverlay() })
-            Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SectionHeadingLabel(text = "Sync & Vaults")
-                GroupedCardContainer {
-                    ActionListRow(
-                        icon = Icons.Outlined.Folder,
-                        title = "Manage vaults",
-                        subtitle = state.catalog.activeSummary()?.label ?: "No active vault",
-                        onClick = { viewModel.pushOverlay(ActiveOverlay.VaultManager) },
-                    )
-                    ActionListRow(
-                        icon = Icons.Outlined.CloudSync,
-                        title = "GitHub account",
-                        subtitle = state.githubSession?.let { "Signed in as @${it.login}" } ?: "Not connected",
-                        onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubSignIn) },
-                    )
-                    SettingsToggleRow(
-                        title = "AutoGit sync",
-                        subtitle = "Automatically checkpoint and sync Git vaults after 30 s idle",
-                        checked = settings.autoGit,
-                        onCheckedChange = { viewModel.setAutoGit(it) },
-                    )
-                }
-
-                SectionHeadingLabel(text = "Appearance")
-                GroupedCardContainer {
-                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Theme", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        TolariaSegmentedSelector(
-                            options = listOf(
-                                ThemeMode.SYSTEM to "System",
-                                ThemeMode.LIGHT to "Light",
-                                ThemeMode.DARK to "Dark",
-                            ),
-                            selected = settings.theme,
-                            onSelect = { viewModel.setThemeMode(it) },
-                        )
-                        Text("Color palette (Tolaria default)", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        PaletteSwatchRow(
-                            selected = settings.palette,
-                            isDark = ext.dark,
-                            onSelect = { viewModel.setPalette(it) },
-                        )
-                        Text("List preview lines (${settings.previewLines})", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        TolariaSegmentedSelector(
-                            options = listOf(1 to "1 line", 2 to "2 lines", 3 to "3 lines"),
-                            selected = settings.previewLines,
-                            onSelect = { viewModel.setPreviewLines(it) },
-                        )
-                    }
-                    SettingsToggleRow(
-                        title = "Show note thumbnails",
-                        subtitle = "Display first local image on note cards",
-                        checked = settings.showThumbnails,
-                        onCheckedChange = { viewModel.setShowThumbnails(it) },
-                    )
-                }
-
-                SectionHeadingLabel(text = "Editor")
-                GroupedCardContainer {
-                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Typography", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        TolariaSegmentedSelector(
-                            options = listOf(
-                                EditorFontChoice.SYSTEM to "System Sans",
-                                EditorFontChoice.SERIF to "Editorial Serif",
-                            ),
-                            selected = settings.editorFont,
-                            onSelect = { viewModel.setEditorFont(it) },
-                        )
-                        Text("Text size (${settings.editorTextSizeSp} sp)", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        Slider(value = settings.editorTextSizeSp.toFloat(), onValueChange = { viewModel.setEditorTextSize(it.toInt()) }, valueRange = 14f..24f, steps = 9)
-                        // Live Editor Typography Preview Card
-                        val previewFamily = if (settings.editorFont == EditorFontChoice.SERIF) FontFamily.Serif else FontFamily.SansSerif
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = ext.paper,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "LIVE PREVIEW",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = "Quiet craft",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = previewFamily,
-                                        fontSize = (settings.editorTextSizeSp + 3).sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = ext.textHeading,
-                                )
-                                Text(
-                                    text = "Plain Markdown notes stay fast, portable, and readable forever.",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = previewFamily,
-                                        fontSize = settings.editorTextSizeSp.sp,
-                                        lineHeight = (settings.editorTextSizeSp * 1.45f).sp,
-                                    ),
-                                    color = ext.textSecondary,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                SectionHeadingLabel(text = "Privacy & Telemetry (Opt-in)")
-                GroupedCardContainer {
-                    SettingsToggleRow(
-                        title = "Product analytics",
-                        subtitle = "Anonymous usage counts only; never note content or paths. Off by default.",
-                        checked = settings.analytics,
-                        onCheckedChange = { viewModel.setAnalyticsConsent(it) },
-                    )
-                    SettingsToggleRow(
-                        title = "Crash reports",
-                        subtitle = "Sanitized crash stack traces without breadcrumbs or note data. Off by default.",
-                        checked = settings.crashReporting,
-                        onCheckedChange = { viewModel.setCrashReportingConsent(it) },
-                    )
-                }
-
-                SectionHeadingLabel(text = "Updates & Build Info")
-                GroupedCardContainer {
-                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Release channel", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        TolariaSegmentedSelector(
-                            options = listOf(
-                                ReleaseChannel.STABLE to "Stable",
-                                ReleaseChannel.ALPHA to "Alpha (opt-in)",
-                            ),
-                            selected = settings.updateChannel,
-                            onSelect = { viewModel.setReleaseChannel(it) },
-                        )
-                        if (diag != null) {
-                            Text(
-                                text = "Version ${diag.versionName} (${diag.versionCode}) · Running ${diag.runningChannel.name.lowercase()} · ${diag.distribution}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ext.textSecondary,
-                            )
-                            Text(text = diag.statusMessage, style = MaterialTheme.typography.labelMedium, color = ext.textFaint)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun OutlineSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
-    val ext = LocalTolariaColors.current
-    val noteTitle = state.selectedNote?.title ?: "Outline"
-    val entries = remember(noteTitle, state.editor.draftText) {
-        TableOfContentsBuilder.flatten(TableOfContentsBuilder.build(noteTitle, state.editor.draftText))
-    }
-
-    ModalBottomSheet(onDismissRequest = { viewModel.popOverlay() }, containerColor = ext.panel) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Outline", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
-            if (entries.isEmpty()) {
-                Text("No headings in this note yet.", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
-            } else {
-                entries.forEach { entry ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { viewModel.popOverlay() }
-                            .padding(start = ((entry.level - 1) * 14).dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
-                    ) {
-                        Text(entry.title, style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
     val ext = LocalTolariaColors.current
@@ -1206,11 +1756,11 @@ private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
 
     val currentFields: List<String> = remember(snapshot, scope) {
         when (scope) {
-            CollectionScope.Inbox -> snapshot.vaultConfig.inbox?.noteListProperties ?: listOf("type", "status", "tags")
-            CollectionScope.AllNotes -> snapshot.vaultConfig.allNotes?.noteListProperties ?: listOf("type", "status", "tags")
-            is CollectionScope.TypeScope -> snapshot.typeDefinitions[scope.typeName]?.listPropertiesDisplay.orEmpty().ifEmpty { listOf("status", "tags") }
-            is CollectionScope.SavedViewScope -> snapshot.views.firstOrNull { it.id == scope.viewId }?.definition?.listPropertiesDisplay.orEmpty().ifEmpty { listOf("type", "status", "tags") }
-            else -> snapshot.vaultConfig.inbox?.noteListProperties ?: listOf("type", "status", "tags")
+            CollectionScope.Inbox -> snapshot.vaultConfig.inbox?.noteListProperties ?: emptyList()
+            CollectionScope.AllNotes -> snapshot.vaultConfig.allNotes?.noteListProperties ?: emptyList()
+            is CollectionScope.TypeScope -> snapshot.typeDefinitions[scope.typeName]?.listPropertiesDisplay.orEmpty()
+            is CollectionScope.SavedViewScope -> snapshot.views.firstOrNull { it.id == scope.viewId }?.definition?.listPropertiesDisplay.orEmpty()
+            else -> emptyList()
         }
     }
     val availableFields: List<Pair<String, String>> = remember(snapshot, scope, currentFields) {
@@ -1242,33 +1792,46 @@ private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
         }
     }
 
-    ModalBottomSheet(onDismissRequest = { viewModel.popOverlay() }, containerColor = ext.panel) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(
+            title = "Customize list",
+            onClose = { viewModel.popOverlay() },
+            trailing = {
+                TextButton(onClick = { persistFields(emptyList()); viewModel.setPreviewLines(1); viewModel.setShowThumbnails(true) }) {
+                    Text("Reset")
+                }
+            },
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 28.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Customize list", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
-                    Text(
-                        text = "Properties found in ${scope.displayTitle} & vault (${availableFields.size})",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ext.textSecondary,
+            GroupedCardContainer {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Preview lines", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    PrototypeSegmentRow(
+                        options = listOf(1 to "1", 2 to "2", 3 to "3"),
+                        selected = state.settings.previewLines,
+                        onSelect = { viewModel.setPreviewLines(it) },
                     )
                 }
-                TextButton(
-                    onClick = {
-                        val defaults = if (scope is CollectionScope.TypeScope) listOf("status", "tags") else listOf("type", "status", "tags")
-                        persistFields(defaults)
-                    },
-                ) { Text("Reset") }
+                GroupedCardDivider(startIndent = 16.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Show thumbnails", style = MaterialTheme.typography.bodyLarge, color = ext.textHeading, modifier = Modifier.weight(1f))
+                    PrototypeToggleSwitch(checked = state.settings.showThumbnails, onCheckedChange = { viewModel.setShowThumbnails(it) })
+                }
             }
 
-            Text("Displayed chips", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
+            SectionHeadingLabel(text = "Show properties on rows")
             val chipColors = tolariaFilterChipColors()
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1279,11 +1842,7 @@ private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
                     FilterChip(
                         selected = isSelected,
                         onClick = {
-                            val next = if (isSelected) {
-                                selected.filterNot { it.equals(key, ignoreCase = true) }
-                            } else {
-                                selected + key
-                            }
+                            val next = if (isSelected) selected.filterNot { it.equals(key, ignoreCase = true) } else selected + key
                             persistFields(next)
                         },
                         colors = chipColors,
@@ -1291,53 +1850,64 @@ private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
                     )
                 }
             }
+
             if (state.activeScope == CollectionScope.AllNotes) {
-                HorizontalDivider(color = ext.line)
-                Text("All Notes file visibility", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                SettingsToggleRow(
-                    title = "Show images",
-                    subtitle = "PNG, JPG, WebP, SVG files in vault",
-                    checked = vis.images,
-                    onCheckedChange = {
-                        viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, selected, vis.copy(images = it)))
-                    },
-                )
-                SettingsToggleRow(
-                    title = "Show PDFs",
-                    subtitle = "PDF documents in vault",
-                    checked = vis.pdfs,
-                    onCheckedChange = {
-                        viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, selected, vis.copy(pdfs = it)))
-                    },
-                )
-                SettingsToggleRow(
-                    title = "Show other & text files",
-                    subtitle = ".txt, .json, .csv, code, and binary files",
-                    checked = vis.unsupported,
-                    onCheckedChange = {
-                        viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, selected, vis.copy(unsupported = it)))
-                    },
-                )
+                SectionHeadingLabel(text = "Files in All Notes")
+                GroupedCardContainer {
+                    SettingsToggleRow(
+                        title = "Show images",
+                        subtitle = "PNG, JPG, WebP, SVG files in vault",
+                        checked = vis.images,
+                        onCheckedChange = {
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, selected, vis.copy(images = it)))
+                        },
+                    )
+                    GroupedCardDivider(startIndent = 16.dp)
+                    SettingsToggleRow(
+                        title = "Show PDFs",
+                        subtitle = "PDF documents in vault",
+                        checked = vis.pdfs,
+                        onCheckedChange = {
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, selected, vis.copy(pdfs = it)))
+                        },
+                    )
+                    GroupedCardDivider(startIndent = 16.dp)
+                    SettingsToggleRow(
+                        title = "Show other & text files",
+                        subtitle = ".txt, .json, .csv, and binary files",
+                        checked = vis.unsupported,
+                        onCheckedChange = {
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, selected, vis.copy(unsupported = it)))
+                        },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SavedViewEditorScreen(editingViewId: String?, state: WorkspaceUiState, viewModel: TolariaViewModel) {
+private fun SavedViewEditorScreen(
+    overlay: ActiveOverlay.ViewEditor,
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+) {
     val ext = LocalTolariaColors.current
-    val existing = editingViewId?.let { id -> state.snapshot?.views?.firstOrNull { it.id == id } }
+    val existing = overlay.editingViewId?.let { id -> state.snapshot?.views?.firstOrNull { it.id == id } }
     val firstCond = existing?.definition?.filters?.nodes?.filterIsInstance<FilterCondition>()?.firstOrNull()
-    var name by remember(editingViewId) { mutableStateOf(existing?.definition?.name.orEmpty()) }
-    var isKanban by remember(editingViewId) { mutableStateOf(existing?.definition?.kanban != null) }
-    var groupBy by remember(editingViewId) { mutableStateOf(existing?.definition?.kanban?.groupBy ?: "status") }
-    var filterField by remember(editingViewId) { mutableStateOf(firstCond?.field ?: "type") }
-    var filterOp by remember(editingViewId) { mutableStateOf(firstCond?.op ?: FilterOp.EQUALS) }
-    var filterValue by remember(editingViewId) { mutableStateOf(firstCond?.value?.toString().orEmpty()) }
+    val initTypeChip = overlay.initialFilterChips.firstOrNull { it.startsWith("type:") }?.removePrefix("type:")
+    var name by remember(overlay) { mutableStateOf(existing?.definition?.name ?: overlay.initialQuery.ifBlank { initTypeChip.orEmpty() }) }
+    var isKanban by remember(overlay) { mutableStateOf(existing?.definition?.kanban != null) }
+    var groupBy by remember(overlay) { mutableStateOf(existing?.definition?.kanban?.groupBy ?: "status") }
+    var filterField by remember(overlay) { mutableStateOf(firstCond?.field ?: if (initTypeChip != null) "type" else "type") }
+    var filterOp by remember(overlay) { mutableStateOf(firstCond?.op ?: FilterOp.EQUALS) }
+    var filterValue by remember(overlay) { mutableStateOf(firstCond?.value?.toString() ?: initTypeChip.orEmpty()) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = if (existing == null) "New Saved View" else "Edit Saved View", onBack = { viewModel.popOverlay() }) {
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = true) {
+        PrototypeChromeBar(
+            title = if (existing == null) "Save view" else "Edit view",
+            onBack = { viewModel.popOverlay() },
+            trailing = {
                 TextButton(
                     enabled = name.trim().isNotEmpty(),
                     onClick = {
@@ -1355,126 +1925,47 @@ private fun SavedViewEditorScreen(editingViewId: String?, state: WorkspaceUiStat
                         viewModel.popOverlay()
                     },
                 ) { Text("Save") }
+            },
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("View name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SectionHeadingLabel(text = "Layout", modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            PrototypeSegmentRow(
+                options = listOf(false to "List", true to "Board"),
+                selected = isKanban,
+                onSelect = { isKanban = it },
+            )
+            if (isKanban) {
+                OutlinedTextField(value = groupBy, onValueChange = { groupBy = it }, label = { Text("Group by field") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-            Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("View name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Layout", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                TolariaSegmentedSelector(
-                    options = listOf(false to "List", true to "Kanban board"),
-                    selected = isKanban,
-                    onSelect = { isKanban = it },
-                )
-                if (isKanban) {
-                    OutlinedTextField(value = groupBy, onValueChange = { groupBy = it }, label = { Text("Group by field") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                }
-                Text("Filter rule", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                OutlinedTextField(value = filterField, onValueChange = { filterField = it }, label = { Text("Field (type, status, tags, folder…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                val opChipColors = tolariaFilterChipColors()
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(FilterOp.EQUALS, FilterOp.CONTAINS, FilterOp.NOT_EQUALS, FilterOp.IS_NOT_EMPTY).forEach { op ->
-                        FilterChip(selected = filterOp == op, onClick = { filterOp = op }, colors = opChipColors, label = { Text(op.label) })
-                    }
-                }
-                if (filterOp.needsValue) {
-                    OutlinedTextField(value = filterValue, onValueChange = { filterValue = it }, label = { Text("Value") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SectionHeadingLabel(text = "Filter rule", modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            OutlinedTextField(value = filterField, onValueChange = { filterField = it }, label = { Text("Field (type, status, tags, folder…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            val opChipColors = tolariaFilterChipColors()
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(FilterOp.EQUALS, FilterOp.CONTAINS, FilterOp.NOT_EQUALS, FilterOp.IS_NOT_EMPTY).forEach { op ->
+                    FilterChip(selected = filterOp == op, onClick = { filterOp = op }, colors = opChipColors, label = { Text(op.label) })
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TypeDefinitionEditorScreen(editingTypeName: String?, state: WorkspaceUiState, viewModel: TolariaViewModel) {
-    val ext = LocalTolariaColors.current
-    val existing = editingTypeName?.let { state.snapshot?.typeDefinitions?.get(it) }
-    var name by remember(editingTypeName) { mutableStateOf(existing?.name.orEmpty()) }
-    var label by remember(editingTypeName) { mutableStateOf(existing?.label.orEmpty()) }
-    var selectedTone by remember(editingTypeName) { mutableStateOf(existing?.tone ?: Tone.BLUE) }
-    var icon by remember(editingTypeName) { mutableStateOf(existing?.icon ?: "file-text") }
-
-    Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = if (existing == null) "New Type" else "Edit Type ${existing.name}", onBack = { viewModel.popOverlay() }) {
-                TextButton(
-                    enabled = name.trim().isNotEmpty(),
-                    onClick = {
-                        val cleanName = name.trim()
-                        val patch = TypeDefinitionPatch(
-                            label = label.trim().ifEmpty { null },
-                            icon = icon.trim().ifEmpty { null },
-                            color = selectedTone.name.lowercase(),
-                            visible = true,
-                        )
-                        if (existing == null) {
-                            viewModel.applyWorkspaceEdit(
-                                WorkspaceEdit.BulkEdit(
-                                    listOf(
-                                        WorkspaceEdit.CreateTypeDefinition(cleanName),
-                                        WorkspaceEdit.UpdateTypeDefinition(cleanName, patch),
-                                    ),
-                                ),
-                                "Created Type $cleanName",
-                            )
-                        } else {
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateTypeDefinition(existing.name, patch), "Saved Type $cleanName")
-                        }
-                        viewModel.popOverlay()
-                    },
-                ) { Text("Save") }
-            }
-            Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Live Type Glyph preview header
-                Surface(shape = RoundedCornerShape(18.dp), color = ext.tile, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TypeGlyphBadge(
-                            typeName = name.ifBlank { "Note" },
-                            tone = selectedTone,
-                            customIcon = icon.ifBlank { null },
-                        )
-                        Column {
-                            Text(
-                                text = label.ifBlank { name.ifBlank { "New Type" } },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = ext.textHeading,
-                            )
-                            Text(
-                                text = "Preview in note list & drawer",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ext.textSecondary,
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(value = name, onValueChange = { name = it }, enabled = existing == null, label = { Text("Type name (singular)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Plural sidebar label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = icon, onValueChange = { icon = it }, label = { Text("Icon name or emoji") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Accent tone", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                val toneChipColors = tolariaFilterChipColors()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Tone.entries.forEach { tone ->
-                        FilterChip(
-                            selected = selectedTone == tone,
-                            onClick = { selectedTone = tone },
-                            colors = toneChipColors,
-                            leadingIcon = {
-                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(ext.toneInk(tone)))
-                            },
-                            label = { Text(tone.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                        )
-                    }
-                }
+            if (filterOp.needsValue) {
+                OutlinedTextField(value = filterValue, onValueChange = { filterValue = it }, label = { Text("Value") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         }
     }
 }
 
 @Composable
-private fun FolderCreateDialog(parentPath: String?, viewModel: TolariaViewModel) {
+private fun FolderCreateDialog(
+    parentPath: String?,
+    moveCurrentNoteAfter: Boolean,
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { viewModel.popOverlay() },
@@ -1482,8 +1973,23 @@ private fun FolderCreateDialog(parentPath: String?, viewModel: TolariaViewModel)
         text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Folder name") }, singleLine = true) },
         confirmButton = {
             TextButton(onClick = {
-                if (name.trim().isNotEmpty()) {
-                    viewModel.applyWorkspaceEdit(WorkspaceEdit.CreateFolder(name.trim(), parentPath), "Created folder ${name.trim()}")
+                val clean = name.trim()
+                if (clean.isNotEmpty()) {
+                    val fullPath = if (parentPath.isNullOrBlank()) clean else "$parentPath/$clean"
+                    val currentId = state.selectedNote?.id
+                    if (moveCurrentNoteAfter && currentId != null) {
+                        viewModel.applyWorkspaceEdit(
+                            WorkspaceEdit.BulkEdit(
+                                listOf(
+                                    WorkspaceEdit.CreateFolder(clean, parentPath),
+                                    WorkspaceEdit.MoveNoteToFolder(currentId, fullPath),
+                                ),
+                            ),
+                            "Created & moved to $clean",
+                        )
+                    } else {
+                        viewModel.applyWorkspaceEdit(WorkspaceEdit.CreateFolder(clean, parentPath), "Created folder $clean")
+                    }
                     viewModel.popOverlay()
                 }
             }) { Text("Create") }
@@ -1534,24 +2040,24 @@ private fun RenameNoteDialog(noteId: String, state: WorkspaceUiState, viewModel:
 @Composable
 private fun MoveNoteDialog(noteId: String, state: WorkspaceUiState, viewModel: TolariaViewModel) {
     val folders = listOf("") + state.snapshot?.folderPaths.orEmpty()
-    AlertDialog(
-        onDismissRequest = { viewModel.popOverlay() },
-        title = { Text("Move to folder") },
-        text = {
-            Column {
-                folders.forEach { f ->
-                    TextButton(
+    PrototypeModalHost(onDismiss = { viewModel.popOverlay() }, fullHeight = false) {
+        PrototypeChromeBar(title = "Move to folder", onClose = { viewModel.popOverlay() })
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            GroupedCardContainer {
+                folders.distinct().forEachIndexed { idx, f ->
+                    if (idx > 0) GroupedCardDivider(startIndent = 48.dp)
+                    PrototypeChoiceRow(
+                        title = if (f.isEmpty()) "Inbox (Vault root)" else f,
+                        icon = if (f.isEmpty()) PhosphorIcons.Tray else PhosphorIcons.Folder,
                         onClick = {
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveNoteToFolder(noteId, f), if (f.isEmpty()) "Moved to root" else "Moved to $f")
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveNoteToFolder(noteId, f), if (f.isEmpty()) "Moved to Inbox" else "Moved to $f")
                             viewModel.popOverlay()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (f.isEmpty()) "Vault root" else f, modifier = Modifier.fillMaxWidth()) }
+                    )
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { viewModel.popOverlay() }) { Text("Cancel") } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1640,18 +2146,9 @@ private fun WhiteboardEditorModal(boardKey: String, state: WorkspaceUiState, vie
     )
 }
 
-@Composable
-private fun OverlayTopBar(title: String, onBack: () -> Unit, actions: (@Composable () -> Unit)? = null) {
-    val ext = LocalTolariaColors.current
-    Row(modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-        }
-        Text(title, style = MaterialTheme.typography.titleLarge, color = ext.textHeading, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        actions?.invoke()
-    }
-}
-
+/**
+ * Exact 4-tile Color swatch row matching `settings.png`: Tolaria | Jade | Iris | Clay.
+ */
 @Composable
 private fun PaletteSwatchRow(
     selected: ColorPalettePreset,
@@ -1659,109 +2156,70 @@ private fun PaletteSwatchRow(
     onSelect: (ColorPalettePreset) -> Unit,
 ) {
     val ext = LocalTolariaColors.current
-    val items = listOf(
-        Triple(ColorPalettePreset.TOLARIA, "Tolaria", if (isDark) Color(0xFF191713) to Color(0xFF7EA9FF) else Color(0xFFF3F2EE) to Color(0xFF155DFF)),
-        Triple(ColorPalettePreset.DYNAMIC, "Dynamic", if (isDark) Color(0xFF181C24) to Color(0xFF8AB4F8) else Color(0xFFEEF3FA) to Color(0xFF2D6CDF)),
-        Triple(ColorPalettePreset.JADE, "Jade", if (isDark) Color(0xFF131B16) to Color(0xFF7AD4A6) else Color(0xFFEEF3EF) to Color(0xFF1F7A52)),
-        Triple(ColorPalettePreset.IRIS, "Iris", if (isDark) Color(0xFF181620) to Color(0xFFB7A6FF) else Color(0xFFF1EFF7) to Color(0xFF5F4BB6)),
-        Triple(ColorPalettePreset.CLAY, "Clay", if (isDark) Color(0xFF1E1815) to Color(0xFFF2A582) else Color(0xFFF5EFEA) to Color(0xFFB85A34)),
+    val presets = listOf(
+        Triple(ColorPalettePreset.TOLARIA, "Tolaria", if (isDark) Color(0xFF8AB2FF) else TolariaPalette.Blue500),
+        Triple(ColorPalettePreset.JADE, "Jade", if (isDark) Color(0xFF7ED9C6) else Color(0xFF006A5D)),
+        Triple(ColorPalettePreset.IRIS, "Iris", if (isDark) Color(0xFFCFBDFF) else Color(0xFF6448AB)),
+        Triple(ColorPalettePreset.CLAY, "Clay", if (isDark) Color(0xFFFFB591) else Color(0xFF944622)),
     )
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items.forEach { (preset, label, colors) ->
-            val isSelected = selected == preset
+        presets.forEach { (preset, label, dotColor) ->
+            val isSelected = selected == preset || (preset == ColorPalettePreset.TOLARIA && selected == ColorPalettePreset.DYNAMIC)
+            val corner by animateDpAsState(
+                targetValue = if (isSelected) 24.dp else 10.dp,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "paletteTileCorner",
+            )
             val interaction = remember { MutableInteractionSource() }
-            val shape = RoundedCornerShape(16.dp)
-            Column(
+            Surface(
                 modifier = Modifier
                     .weight(1f)
+                    .height(62.dp)
                     .expressivePressScale(interaction, pressedScale = 0.94f)
-                    .clip(shape)
-                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else ext.paper)
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else ext.line,
-                        shape = shape,
-                    )
+                    .clip(RoundedCornerShape(corner))
                     .semantics { this.selected = isSelected }
                     .clickable(
                         interactionSource = interaction,
                         indication = LocalIndication.current,
                         onClick = { onSelect(preset) },
-                    )
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ),
+                shape = RoundedCornerShape(corner),
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else ext.well,
             ) {
-                val dotSize by animateDpAsState(
-                    targetValue = if (isSelected) 19.dp else 14.dp,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                    label = "paletteDotSize",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(colors.first)
-                        .border(1.dp, ext.line, CircleShape),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(dotSize)
+                            .size(22.dp)
                             .clip(CircleShape)
-                            .background(colors.second),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = if (isDark) Color(0xFF101318) else Color.White,
-                                modifier = Modifier.size(12.dp),
+                            .border(
+                                width = if (isSelected) 2.dp else 0.dp,
+                                color = if (isSelected) dotColor else Color.Transparent,
+                                shape = CircleShape,
                             )
-                        }
-                    }
+                            .padding(3.dp)
+                            .clip(CircleShape)
+                            .background(dotColor),
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else ext.textHeading,
+                        maxLines = 1,
+                    )
                 }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else ext.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
-    }
-}
-
-@Composable
-private fun ActionListRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    val ext = LocalTolariaColors.current
-    Row(
-        modifier = Modifier.fillMaxWidth().background(ext.tile).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
-        }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ext.textFaint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1769,14 +2227,17 @@ private fun ActionListRow(icon: ImageVector, title: String, subtitle: String, on
 private fun SettingsToggleRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val ext = LocalTolariaColors.current
     Row(
-        modifier = Modifier.fillMaxWidth().background(ext.tile).clickable { onCheckedChange(!checked) }.padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = ext.textHeading)
             Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        PrototypeToggleSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

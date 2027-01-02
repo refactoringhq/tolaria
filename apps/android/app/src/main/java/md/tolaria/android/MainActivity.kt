@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleDeepLinkIntent(intent)
+        handleIncomingIntent(intent)
         setContent {
             TolariaAppRoot(viewModel = viewModel)
         }
@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleDeepLinkIntent(intent)
+        handleIncomingIntent(intent)
     }
 
     override fun onStop() {
@@ -32,8 +32,15 @@ class MainActivity : ComponentActivity() {
         viewModel.onAppBackgrounded(applicationContext)
     }
 
-    private fun handleDeepLinkIntent(intent: Intent?) {
-        val data = intent?.dataString ?: return
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+            viewModel.handleIncomingShareIntent(subject, text)
+            return
+        }
+        val data = intent.dataString ?: return
         if (data.startsWith("tolaria://", ignoreCase = true)) {
             viewModel.handleIncomingDeepLink(data)
         }

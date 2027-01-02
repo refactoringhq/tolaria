@@ -1,79 +1,72 @@
 package md.tolaria.android.ui.theme
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.EmojiObjects
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.RocketLaunch
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * Maps Phosphor/desktop icon identifiers and Type names to crisp Material 3 vector glyphs,
- * while preserving custom emoji note icons directly.
+ * Maps Phosphor/desktop icon identifiers and Type names directly to the exact
+ * Phosphor 2.1.10 & Tolaria Android prototype vector glyphs, while preserving
+ * custom emoji note icons directly.
  */
 object TolariaIcons {
-    private val phosphorMap: Map<String, ImageVector> = mapOf(
-        "note" to Icons.Outlined.Description,
-        "file-text" to Icons.Outlined.Description,
-        "rocket" to Icons.Outlined.RocketLaunch,
-        "project" to Icons.Outlined.RocketLaunch,
-        "user" to Icons.Outlined.Person,
-        "person" to Icons.Outlined.Person,
-        "calendar" to Icons.Outlined.CalendarToday,
-        "event" to Icons.Outlined.Event,
-        "meeting" to Icons.Outlined.CalendarToday,
-        "book" to Icons.AutoMirrored.Outlined.MenuBook,
-        "book-open" to Icons.AutoMirrored.Outlined.MenuBook,
-        "feather" to Icons.Outlined.EditNote,
-        "essay" to Icons.Outlined.EditNote,
-        "lightbulb" to Icons.Outlined.EmojiObjects,
-        "idea" to Icons.Outlined.EmojiObjects,
-        "map-pin" to Icons.Outlined.LocationOn,
-        "place" to Icons.Outlined.LocationOn,
-        "tag" to Icons.Outlined.Tag,
-        "topic" to Icons.AutoMirrored.Outlined.Label,
-        "kanban" to Icons.Outlined.Dashboard,
-        "layers" to Icons.Outlined.Layers,
-        "folder" to Icons.Outlined.Folder,
-        "target" to Icons.Outlined.Flag,
-        "check-square" to Icons.Outlined.Checklist,
-        "task" to Icons.Outlined.TaskAlt,
-        "code" to Icons.Outlined.Code,
-        "flask" to Icons.Outlined.Science,
-        "briefcase" to Icons.Outlined.WorkOutline,
-        "star" to Icons.Outlined.StarOutline,
-        "bookmark" to Icons.Outlined.BookmarkBorder,
-        "archive" to Icons.Outlined.Inventory2,
-        "sparkles" to Icons.Outlined.AutoAwesome,
-        "article" to Icons.AutoMirrored.Outlined.Article,
+    private val phosphorMap: Map<String, () -> ImageVector> = mapOf(
+        "note" to { PhosphorIcons.Note },
+        "file-text" to { PhosphorIcons.FileText },
+        "rocket" to { PhosphorIcons.RocketLaunch },
+        "project" to { PhosphorIcons.ProjectCube },
+        "user" to { PhosphorIcons.User },
+        "person" to { PhosphorIcons.User },
+        "calendar" to { PhosphorIcons.Calendar },
+        "event" to { PhosphorIcons.Calendar },
+        "meeting" to { PhosphorIcons.Calendar },
+        "book" to { PhosphorIcons.BookOpen },
+        "book-open" to { PhosphorIcons.BookOpen },
+        "feather" to { PhosphorIcons.Feather },
+        "essay" to { PhosphorIcons.Feather },
+        "lightbulb" to { PhosphorIcons.Lightbulb },
+        "light" to { PhosphorIcons.Lightbulb },
+        "idea" to { PhosphorIcons.Lightbulb },
+        "map-pin" to { PhosphorIcons.MapPin },
+        "pin" to { PhosphorIcons.MapPin },
+        "place" to { PhosphorIcons.MapPin },
+        "tag" to { PhosphorIcons.Tag },
+        "tags" to { PhosphorIcons.Tag },
+        "topic" to { PhosphorIcons.Tag },
+        "kanban" to { PhosphorIcons.Columns },
+        "cards" to { PhosphorIcons.Cards },
+        "layers" to { PhosphorIcons.Stack },
+        "stack" to { PhosphorIcons.Stack },
+        "folder" to { PhosphorIcons.Folder },
+        "target" to { PhosphorIcons.Compass },
+        "check-square" to { PhosphorIcons.ListChecks },
+        "todo" to { PhosphorIcons.ListChecks },
+        "task" to { PhosphorIcons.CheckCircle },
+        "code" to { PhosphorIcons.Code },
+        "cloud" to { PhosphorIcons.Cloud },
+        "star" to { PhosphorIcons.Star },
+        "bookmark" to { PhosphorIcons.Bookmark },
+        "archive" to { PhosphorIcons.Archive },
+        "sparkles" to { PhosphorIcons.Sparkle },
+        "article" to { PhosphorIcons.regular("Article") },
+        "package" to { PhosphorIcons.Package },
     )
 
-    val availableIconNames: List<String> = listOf(
-        "note", "rocket", "user", "calendar", "book", "feather", "lightbulb",
-        "map-pin", "tag", "kanban", "target", "check-square", "code", "flask",
-        "briefcase", "star", "bookmark", "folder", "sparkles", "article",
+    // Matches types.js `icons` 12-glyph grid (2 rows of 6)
+    val prototypeTypeIcons: List<Pair<String, String>> = listOf(
+        "note" to "Note",
+        "calendar" to "Calendar",
+        "pin" to "Place",
+        "book" to "Book",
+        "project" to "Project",
+        "light" to "Idea",
+        "feather" to "Feather",
+        "todo" to "Checklist",
+        "tags" to "Tag",
+        "stack" to "Stack",
+        "cloud" to "Cloud",
+        "star" to "Star",
     )
+
+    val availableIconNames: List<String> = prototypeTypeIcons.map { it.first }
 
     fun isEmojiIcon(value: String?): Boolean {
         val trimmed = value?.trim() ?: return false
@@ -87,22 +80,22 @@ object TolariaIcons {
     fun forIconOrType(iconName: String?, typeName: String? = null): ImageVector {
         val normalizedIcon = iconName?.trim()?.lowercase()
         if (normalizedIcon != null && phosphorMap.containsKey(normalizedIcon)) {
-            return phosphorMap.getValue(normalizedIcon)
+            return phosphorMap.getValue(normalizedIcon)()
         }
         val normalizedType = typeName?.trim()?.lowercase()
         return when (normalizedType) {
-            "meeting", "event" -> Icons.Outlined.CalendarToday
-            "place" -> Icons.Outlined.LocationOn
-            "essay" -> Icons.Outlined.EditNote
-            "idea" -> Icons.Outlined.EmojiObjects
-            "book" -> Icons.AutoMirrored.Outlined.MenuBook
-            "project" -> Icons.Outlined.RocketLaunch
-            "person" -> Icons.Outlined.Person
-            "topic" -> Icons.Outlined.Tag
-            "area", "responsibility" -> Icons.Outlined.Layers
-            "procedure" -> Icons.Outlined.Checklist
-            "measure" -> Icons.Outlined.Flag
-            else -> Icons.Outlined.Description
+            "meeting", "event" -> PhosphorIcons.Calendar
+            "place" -> PhosphorIcons.MapPin
+            "essay" -> PhosphorIcons.Feather
+            "idea" -> PhosphorIcons.Lightbulb
+            "book" -> PhosphorIcons.BookOpen
+            "project" -> PhosphorIcons.ProjectCube
+            "person" -> PhosphorIcons.User
+            "topic" -> PhosphorIcons.Tag
+            "area", "responsibility" -> PhosphorIcons.Stack
+            "procedure" -> PhosphorIcons.ListChecks
+            "measure" -> PhosphorIcons.Compass
+            else -> PhosphorIcons.Note
         }
     }
 }

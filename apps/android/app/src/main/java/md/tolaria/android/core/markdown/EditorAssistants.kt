@@ -4,12 +4,46 @@ import md.tolaria.android.core.library.NoteLibraryEngine
 import md.tolaria.android.core.library.SavedViewsEngine
 import md.tolaria.android.model.Note
 
+data class ExtractedTaskItem(
+    val bodyLineIndex: Int,
+    val text: String,
+    val completed: Boolean,
+)
+
 /**
- * Exact task checkbox toggle preserving CRLF, YAML offsets, and unrelated bytes (E09).
+ * Exact task checkbox toggle preserving CRLF, YAML offsets, and unrelated bytes (E09),
+ * plus cross-note task extraction & progress ring counting.
  */
 object TaskCheckboxEditor {
     private val lineSplitRegex = Regex("(?<=\\r\\n|\\n|\\r)|(?=\\r\\n|\\n|\\r)")
     private val taskRegex = Regex("^(\\s*[-*]\\s+\\[)([ xX])(\\]\\s+.*)$")
+    private val taskExtractRegex = Regex("^\\s*[-*]\\s+\\[([ xX])\\]\\s*(.*)$")
+
+    fun extractTasks(content: String): List<ExtractedTaskItem> {
+        val body = FrontmatterParser.parse(content).body
+        val out = mutableListOf<ExtractedTaskItem>()
+        var inFence = false
+        body.lines().forEachIndexed { idx, line ->
+            val trimmed = line.trim()
+            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                inFence = !inFence
+                return@forEachIndexed
+            }
+            if (inFence) return@forEachIndexed
+            val m = taskExtractRegex.matchEntire(line) ?: return@forEachIndexed
+            val done = m.groupValues[1].equals("x", ignoreCase = true)
+            val label = NoteDeriver.stripInlineMarkdown(m.groupValues[2]).trim()
+            out.add(ExtractedTaskItem(bodyLineIndex = idx, text = label.ifEmpty { "Untitled task" }, completed = done))
+        }
+        return out
+    }
+
+    fun progressFor(content: String?): Pair<Int, Int> {
+        if (content.isNullOrBlank()) return 0 to 0
+        val tasks = extractTasks(content)
+        if (tasks.isEmpty()) return 0 to 0
+        return tasks.count { it.completed } to tasks.size
+    }
 
     fun toggleAtBodyLine(content: String, bodyLineIndex: Int): String? {
         if (bodyLineIndex < 0) return null
@@ -178,7 +212,7 @@ data class OutlineItem(
  * Builds nested Table of Contents skipping a duplicate title H1 and tracking source line anchors (E11).
  */
 object TableOfContentsBuilder {
-    private val headingRegex = Regex("^(#{1,3})\\s+(.+?)\\s*#*\\s*$")
+    private val headingRegex = Regex("^(#{1,6})\\s+(.+?)\\s*#*\\s*$")
 
     fun build(noteTitle: String, rawContent: String): OutlineItem {
         val body = FrontmatterParser.parse(rawContent).body
