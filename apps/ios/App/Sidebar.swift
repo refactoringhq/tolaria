@@ -96,9 +96,9 @@ struct Sidebar: View {
                     }
                 }
             } header: {
-                SidebarCreationHeader(content: .folders, expanded: $folders) {
+                SidebarCreationHeader(content: .folders, expanded: $folders, create: {
                     model.fileAction = .createFolder(nil)
-                }
+                })
             }
             .listRowInsets(rowInsets)
             .listRowBackground(inSplitView ? Color.clear : nil)

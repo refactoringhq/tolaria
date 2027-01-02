@@ -74,6 +74,43 @@ final class LocalVersionFlowTests: XCTestCase {
         expect(after, in: editor)
     }
 
+    func testRestoreInPlaceCanBeCancelledAndKeepsCurrentTextInHistory() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        tap("library.compose")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.typeText("Trip\n\nBlue sky")
+        tap("note.done")
+        let earlier = try XCTUnwrap(editor.value as? String)
+        history()
+        tap("versions.close")
+        editor.tap()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("Trip\n\nRed sky")
+        tap("note.done")
+        let current = try XCTUnwrap(editor.value as? String)
+        history()
+        tap("versions.row.1")
+        tap("versions.restoreHere")
+        capture("Confirm replacing the open note")
+        tap("Cancel")
+        tap("versions.close")
+        expect(current, in: editor)
+        history()
+        tap("versions.row.1")
+        tap("versions.restoreHere")
+        tap("Restore")
+        expect(earlier, in: editor)
+        history()
+        tap("versions.row.1")
+        let displaced = app.staticTexts["versions.source"].firstMatch
+        XCTAssertTrue(displaced.waitForExistence(timeout: 5))
+        XCTAssertTrue(displaced.label.contains("Red sky"))
+        capture("Displaced text remains available")
+    }
+
     private func expect(_ text: String, in editor: XCUIElement) {
         let value = NSPredicate(format: "value == %@", text)
         let match = XCTNSPredicateExpectation(predicate: value, object: editor)

@@ -202,8 +202,9 @@ extension NoteTextView.Coordinator {
     func textView(
         _ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
     ) -> UIMenu? {
-        guard !sourceMode, textView.isEditable, textView.markedTextRange == nil else { return nil }
+        guard textView.isEditable, textView.markedTextRange == nil else { return nil }
         let links = linkActions(for: range)
+        if sourceMode { return links.isEmpty ? nil : UIMenu(children: links + suggestedActions) }
         let blocks = MarkdownBlocks(textView.text)
         let offset = range.location
         let element: UIMenuElement

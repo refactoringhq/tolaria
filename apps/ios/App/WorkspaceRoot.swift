@@ -216,7 +216,7 @@ struct Panel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(tr("common.done"), phosphor: "x") { model.presented = nil }
                         .labelStyle(.iconOnly)
-                        .disabled(page == .welcomeGitHub && model.cloning)
+                        .disabled(page == .welcomeSetup && model.cloning)
                         .keyboardShortcut(.cancelAction)
                 }
             }
@@ -243,7 +243,7 @@ struct Panel: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .welcomeSetup: WelcomeSetup()
-        case .welcomeGitHub: GitHubPanel()
+        case .welcomeAccount: HostedAccountSettings()
         case .settings: SettingsPanel()
         case .vaults: VaultManager()
         case .search: QuickOpen()
@@ -291,6 +291,8 @@ private struct WorkspaceDetail: View {
         } else if model.readRequest != nil {
             // NoteReadProgress already presents a cancellable notice for slow reads.
             Color.clear
+        } else if level == nil && model.scope == .inbox && model.library.awaitingFirstNote {
+            FirstNoteWelcome()
         } else {
             TolariaEmptyState(tr("inspector.empty.noNoteSelected"), phosphor: "file-text") {
                 Button(tr("command.note.newNote"), phosphor: "note-pencil") { model.create() }

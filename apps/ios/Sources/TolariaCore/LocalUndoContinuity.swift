@@ -18,6 +18,8 @@ struct LocalUndoContinuity: Codable {
     }
 
     private var links: [Link] = []
+    // Temporary context for a single replay. Only links use the legacy encoded array.
+    var replacements: ReplacementContinuity?
 
     init() {}
 
@@ -78,6 +80,7 @@ struct LocalUndoContinuity: Codable {
     mutating func record(_ proof: LocalVersionProof, path: String, target: LocalVersionIdentity, batch: Bool = false) {
         let key = textRecoveryDigest(Data(path.utf8))
         let previous = current(target, at: path)
+        replacements?.observe(target: target, at: path, after: proof.after)
         // A new edit following Undo may use a replacement as its own starting point.
         // Keep both references connected without building an unbounded chain.
         let matching = links.filter { $0.pathKey == key && $0.current == previous }

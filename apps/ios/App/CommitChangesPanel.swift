@@ -3,6 +3,8 @@ import TolariaGit
 
 struct CommitChangesButton: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var size
     @State private var presented = false
     let vault: Vault
 
@@ -15,13 +17,17 @@ struct CommitChangesButton: View {
                         .navigationTitle(tr("mobile.git.commitChanges"))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(tr("common.cancel")) { presented = false }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button { presented = false } label: { PhosphorMark("x", size: 17) }
+                                    .accessibilityLabel(tr("common.cancel"))
+                                    .keyboardShortcut(.cancelAction)
                             }
                         }
                 }
-                .commitPanelSize()
-                .presentationDragIndicator(.visible)
+                .tint(Phosphor.color(scheme == .dark ? "#78A4FF" : "#155DFF"))
+                .presentationBackground(Color(uiColor: .systemBackground))
+                .commitPanelSize(expanded: size > .large)
+                .presentationDragIndicator(UIDevice.current.userInterfaceIdiom == .pad ? .automatic : .visible)
                 .presentationContentInteraction(.scrolls)
                 .defersVaultChange(while: true)
             }
@@ -32,12 +38,27 @@ struct CommitChangesButton: View {
 }
 
 private extension View {
-    @ViewBuilder func commitPanelSize() -> some View {
-        if #available(iOS 18, *) {
-            presentationSizing(.page).presentationDetents([.fraction(0.69), .large])
+    @ViewBuilder func commitPanelSize(expanded: Bool) -> some View {
+        let stops: Set<PresentationDetent> = expanded ? [.large] : [.height(590), .large]
+        if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .pad {
+            presentationSizing(CommitSheetSize(expanded: expanded))
+        } else if #available(iOS 18, *) {
+            presentationSizing(.page).presentationDetents(stops)
         } else {
-            presentationDetents([.fraction(0.69), .large])
+            presentationDetents(stops)
         }
+    }
+}
+
+@available(iOS 18, *)
+private struct CommitSheetSize: PresentationSizing {
+    let expanded: Bool
+
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        let page = PagePresentationSizing.page.proposedSize(for: root, context: context)
+        let width = min(page.width ?? 748, 748)
+        let height: CGFloat = width >= 660 ? 406 : 628
+        return ProposedViewSize(width: width, height: expanded ? page.height : min(height, page.height ?? height))
     }
 }
 
@@ -86,6 +107,7 @@ private struct CommitChangesPanel: View {
 private struct CommitChoices: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @State private var selected: Set<Data>
     let vault: Vault
     let review: GitCommitReview
@@ -119,16 +141,23 @@ private struct CommitChoices: View {
             let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: wide ? 16 : 9) {
                     label
                     layout {
                         candidates.frame(maxWidth: .infinity)
-                        message.frame(maxWidth: .infinity)
+                        message
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, wide ? 12 : 0)
                     }
+                    Text(tr(complete ? "mobile.git.onlySelected" : "mobile.git.partialLocal"))
+                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: wide ? 696 : 500)
-                .padding(.horizontal, wide ? 26 : 20)
-                .padding(.vertical, 16)
+                .padding(.horizontal, wide ? 26 : 16)
+                .padding(.top, wide ? 8 : 6)
+                .padding(.bottom, 16)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -155,7 +184,7 @@ private struct CommitChoices: View {
             Text(verbatim: vault.label).fontWeight(.semibold)
             Text(verbatim: review.branch).foregroundStyle(.secondary)
         }
-        .font(.subheadline)
+        .font(.footnote)
         .accessibilityElement(children: .combine)
     }
 
@@ -164,7 +193,7 @@ private struct CommitChoices: View {
             HStack {
                 Text(verbatim: count).foregroundStyle(.secondary)
                 Spacer()
-                Button(tr(complete ? "noteList.bulk.clear" : "mobile.native.selectAll")) {
+                Button(tr(complete ? "mobile.native.clearChecks" : "mobile.native.selectAll")) {
                     selected = complete ? [] : Set(review.files.map(\.id))
                 }
                 .accessibilityIdentifier("git.commit.toggleAll")
@@ -184,27 +213,33 @@ private struct CommitChoices: View {
         }
     }
 
+    private var secondaryFill: Color {
+        if scheme == .dark { return Phosphor.color("#78A4FF") }
+        return Phosphor.color(UIDevice.current.userInterfaceIdiom == .pad ? "#A1C2FF" : "#637695")
+    }
+
     private var buttons: some View {
         VStack(spacing: 10) {
             Button { publish(sync: true) } label: {
-                Text(tr("mobile.git.commitAndSync")).frame(maxWidth: .infinity)
+                Text(tr("mobile.git.commitAndSync"))
+                    .font(.custom("InterVariable-TextSemiBold", size: 15, relativeTo: .body))
+                    .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.borderedProminent)
             .disabled(!complete)
             .accessibilityIdentifier("git.commit.sync")
             Button { publish(sync: false) } label: {
-                Text(tr("mobile.git.commitLocal")).frame(maxWidth: .infinity)
+                Text(tr("mobile.git.commitLocal"))
+                    .foregroundStyle(Phosphor.color(scheme == .dark ? "#78A4FF" : "#155DFF"))
+                    .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.bordered)
+            .tint(secondaryFill)
             .accessibilityIdentifier("git.commit.local")
-            Text(tr(complete ? "mobile.git.onlySelected" : "mobile.git.partialLocal"))
-                .foregroundStyle(.secondary)
-                .font(.footnote)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!ready)
         .buttonBorderShape(.roundedRectangle(radius: 13))
-        .controlSize(.large)
+        .font(.custom("InterVariable-TextMedium", size: 15, relativeTo: .body))
     }
 
     private func publish(sync: Bool) {

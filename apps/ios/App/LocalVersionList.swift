@@ -5,9 +5,9 @@ struct LocalVersionList: View {
     @Environment(\.dismiss) private var dismiss
     @State private var failed = false
     @State private var attempt = 0
-    @State private var revision: Note?
-    @State private var partial = false
-    @State private var earlier: [LocalNoteVersion] = []
+    @State private var snapshot: LocalVersionSnapshot?
+    private var revision: Note? { snapshot?.current }
+    private var earlier: [LocalNoteVersion] { snapshot?.history.versions ?? [] }
     let editor: EditorSession
 
     var body: some View {
@@ -62,7 +62,7 @@ struct LocalVersionList: View {
     }
 
     private var footer: String {
-        if partial { return "mobile.versions.partial" }
+        if snapshot?.history.partial == true { return "mobile.versions.partial" }
         return earlier.isEmpty ? "mobile.versions.empty" : "mobile.versions.help"
     }
 
@@ -74,6 +74,8 @@ struct LocalVersionList: View {
         return NavigationLink {
             LocalVersionPreview(title: title, path: note.path, source: source,
                                 current: version == nil ? nil : note.source, close: { dismiss() },
+                                allowsRestore: LocalVersionSnapshot.allows(note),
+                                restoreHere: { if let version { restoreInPlace(version) } },
                                 restore: { if let version { restore(version, for: note) } })
         } label: {
             HStack(spacing: 12) {
@@ -104,15 +106,24 @@ struct LocalVersionList: View {
             try Task.checkCancellation()
             let note = editor.note
             guard matches(note, store: store) else { throw WorkspaceFileError.externalChange }
-            let versions = try await store.localVersions(for: note)
+            let sample = try await store.localVersionSnapshot(for: note)
             try Task.checkCancellation()
             guard matches(note, store: store) else { throw WorkspaceFileError.externalChange }
-            partial = versions.partial
-            earlier = versions.versions
-            revision = note
+            snapshot = sample
         } catch {
             if !Task.isCancelled { failed = true }
         }
+    }
+
+    private func restoreInPlace(_ version: LocalNoteVersion) {
+        guard let snapshot, let store = model.operations, matches(snapshot.current, store: store) else {
+            dismiss()
+            model.failed = "mobile.native.historyConflict"
+            return
+        }
+        let request = VersionRestoreRequest(snapshot: snapshot, version: version, store: store, editor: editor)
+        dismiss()
+        model.perform("mobile.native.historyConflict") { try await request.apply(in: model) }
     }
 
     private func restore(_ version: LocalNoteVersion, for note: Note) {

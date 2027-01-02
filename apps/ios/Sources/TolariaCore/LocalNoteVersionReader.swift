@@ -24,36 +24,18 @@ private struct LocalNoteVersionReader {
     let source: Data
 
     func versions() throws -> LocalNoteHistory {
-        let initial = try settledIndex()
+        let index = EditHistoryIndex(store: store, directory: directory)
+        let initial = try index.settledIndex()
         let ids = try initial.map { try VaultOperationHistory.settledUndoIDs(in: $0) } ?? []
         guard let identity = try currentNote() else { return LocalNoteHistory(versions: [], partial: true) }
         guard !ids.isEmpty else { return LocalNoteHistory(versions: [], partial: false) }
         let chain = LocalVersionChain(path: path, source: source, identity: identity)
         let result = try chain.previous(in: directory, undo: ids)
         try Task.checkCancellation()
-        guard try currentNote() == identity, try settledIndex() == initial else {
+        guard try currentNote() == identity, try index.settledIndex() == initial else {
             throw WorkspaceFileError.externalChange
         }
         return result
-    }
-
-    /// The lock covers just the small index and pending markers. A concurrent write invalidates the sample.
-    private func settledIndex() throws -> Data? {
-        try workspaceMutationLock.withLock {
-            try requireWorkspaceMutationRoot(store.root)
-            let transfer = try workspaceFileURL(root: directory, path: "sync-draft.json")
-            let markers = [store.journal, store.entryRecovery.journal, transfer]
-            guard !markers.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
-                throw WorkspaceFileError.externalChange
-            }
-            let index = try workspaceFileURL(root: directory, path: "history.json")
-            guard FileManager.default.fileExists(atPath: index.path) else { return nil }
-            // Alongside 100 undo records the index can retain thousands of local Trash identifiers.
-            guard let data = try LocalVersionFile.read(index, limit: 2 * 1024 * 1024) else {
-                throw CocoaError(.fileReadTooLarge)
-            }
-            return data
-        }
     }
 
     private func currentNote() throws -> LocalVersionIdentity? {

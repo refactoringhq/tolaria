@@ -8,6 +8,10 @@ struct CommitCandidate: View {
     let selected: Bool
     let toggle: () -> Void
 
+    @Environment(\.colorScheme) private var scheme
+
+    private var blue: Color { Phosphor.color(scheme == .dark ? "#78A4FF" : "#155DFF") }
+
     private var status: String {
         switch file.kind {
         case .added: tr("mobile.git.pulseAdded")
@@ -26,17 +30,17 @@ struct CommitCandidate: View {
             Button(action: toggle) {
                 HStack(spacing: 12) {
                     PhosphorMark(selected ? "check-circle" : "circle", size: 23)
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(selected ? blue : Color.secondary)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: (file.path as NSString).lastPathComponent)
-                            .font(.body.weight(.medium))
+                            .font(.custom("InterVariable-TextMedium", size: 15, relativeTo: .body))
                         Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 14)
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

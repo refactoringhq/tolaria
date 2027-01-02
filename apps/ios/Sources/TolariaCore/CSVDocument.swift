@@ -13,6 +13,7 @@ struct CSVDocument: Sendable {
     private let results: [CSVAddress: String]
     private let separator: String
     private let terminated: Bool
+    private let fileByteCount: Int
 
     var rowCount: Int { rows.count }
     var columnCount: Int { rows.first?.count ?? 0 }
@@ -26,7 +27,8 @@ struct CSVDocument: Sendable {
     init?(_ source: String, format: LiteralFileFormat? = nil) {
         guard source.utf8.count <= Self.byteLimit, !source.utf8.contains(0) else { return nil }
         // LiteralFileWriter restores the BOM and line endings before writing.
-        if let format, format.source(source).utf8.count > Self.byteLimit { return nil }
+        fileByteCount = (format?.source(source) ?? source).utf8.count
+        guard fileByteCount <= Self.byteLimit else { return nil }
         var reader = CSVReader(source)
         guard let rows = reader.read() else { return nil }
         var calculator = CSVFormula(rows: rows.map { $0.map(\.value) })
@@ -58,6 +60,29 @@ struct CSVDocument: Sendable {
         guard let text = workspaceUTF8(Data(bytes)), let edited = Self(text, format: format),
               edited.results[address] != CSVFormula.error else { return nil }
         return edited
+    }
+
+    var canAddColumn: Bool {
+        columnCount < Self.columnLimit && (columnCount + 1) * rowCount <= Self.cellLimit
+            && fileByteCount + rowCount <= Self.byteLimit
+    }
+
+    /// Append at each record boundary. A quoted field may span physical lines.
+    /// No existing cell moves, so formula references stay byte-for-byte intact.
+    func addingColumn() -> Self? {
+        guard canAddColumn else { return nil }
+        let bytes = Array(source.utf8)
+        var expanded = Data(capacity: bytes.count + rowCount)
+        var start = 0
+        for row in rows {
+            guard let end = row.last?.range.upperBound else { return nil }
+            expanded.append(contentsOf: bytes[start..<end])
+            expanded.append(44)
+            start = end
+        }
+        expanded.append(contentsOf: bytes[start...])
+        guard let text = workspaceUTF8(expanded) else { return nil }
+        return Self(text, format: format)
     }
 
     func addingRow() -> Self? {

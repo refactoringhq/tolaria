@@ -67,6 +67,25 @@ final class LocalFilesTests: XCTestCase {
         XCTAssertTrue(matches.firstMatch.isSelected)
     }
 
+    func testRenewAccessToTheSameFolderFromSync() throws {
+        try openFolder()
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        XCTAssertTrue(try switcher().label.contains(folderName))
+        app.showSidebarSync().tap()
+        let reconnect = app.buttons["sync.reconnectFolder"].firstMatch
+        XCTAssertTrue(reconnect.waitForExistence(timeout: 10))
+        if !reconnect.isHittable { app.swipeUp() }
+        capture("Reconnect the original folder")
+        tap("sync.reconnectFolder")
+        try chooseFixture()
+        let receipt = app.staticTexts["sync.reconnectSuccess"].firstMatch
+        XCTAssertTrue(receipt.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Sync now"].firstMatch.exists)
+        capture("Ready for explicit sync")
+        tap("Done")
+        XCTAssertTrue(try switcher().label.contains(folderName))
+    }
+
     func testLinkedFolderReopensAndSyncsAnEdit() throws {
         try openFolder()
         XCTAssertTrue(row.waitForExistence(timeout: 60))
@@ -109,6 +128,10 @@ final class LocalFilesTests: XCTestCase {
         try switcher().tap()
         tap("Manage vaults")
         tap("Open local folder")
+        try chooseFixture()
+    }
+
+    private func chooseFixture() throws {
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         capture("Files location")
         let root = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: " + folderName

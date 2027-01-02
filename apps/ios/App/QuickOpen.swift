@@ -58,10 +58,13 @@ private struct QuickOpenResults: View {
     @State private var navigation = QuickFindNavigation()
     @State private var response: QuickFindResults?
     @State private var queuedReturn: QuickOpenReturn?
+    @State private var replacement: VaultReplacementScope?
+    @State private var refocus = 0
 
     private var cursor: Int? { navigation.cursor(for: request(query)) }
 
     private var archived: Bool { header.scope == .archive }
+    private var restricted: Bool { within != nil || archived }
     private var resting: Bool { query.folded.isEmpty && within == nil && !archived }
 
     private func request(_ text: String) -> QuickFindRequest {
@@ -75,18 +78,28 @@ private struct QuickOpenResults: View {
         TolariaCard(cornerRadius: 28) {
             VStack(spacing: 0) {
                 QuickOpenBar(query: $query, submit: submit, cancel: { model.presented = nil },
-                             removeFilter: removeLastFilter, focusRevision: focusRevision)
+                             removeFilter: removeLastFilter, focusRevision: focusRevision + refocus,
+                             canReplace: !loading && model.canApplySelection, replace: {
+                    replacement = VaultReplacementScope(vault: model.active, request: target, header: header)
+                })
                 header
                 Divider().padding(.horizontal, 14)
                 resultList(matches: matches, paths: paths)
+                if !header.showingFilters {
+                    Divider().padding(.horizontal, 14)
+                    QuickOpenCommands()
+                }
             }
             .frame(maxHeight: maxCardHeight)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
         .resultKeys(selection: keySelection, count: QuickFindRanking.limit, searchPresented: true,
-                    enabled: !header.showingFilters) {
+                    enabled: !header.showingFilters && replacement == nil) {
             model.presented = nil
         }
+        .sheet(item: $replacement, onDismiss: { refocus += 1 }, content: { scope in
+            VaultReplacementPanel(scope: scope)
+        })
         .onAppear { model.state.telemetry.capture(.searchUsed) }
         .task(id: target) { await search(target) }
         .onChange(of: target) { _, current in
@@ -94,7 +107,7 @@ private struct QuickOpenResults: View {
             navigation.reset(for: current)
         }
         .onChange(of: loading) { resumeReturn() }
-        .onChange(of: header.showingFilters) {
+        .onChange(of: header.showingFilters || replacement != nil) {
             queuedReturn = nil
             navigation = QuickFindNavigation()
         }
@@ -103,14 +116,21 @@ private struct QuickOpenResults: View {
     private func resultList(matches: [NoteLink.Destination], paths: [String]) -> some View {
         ScrollViewReader { reader in
             List {
-                restingHeader
+                if resting {
+                    quickCollectionsStrip
+                    recentQueries(model.recentSearches.queries(in: model.library))
+                }
                 matchSection(matches, paths: paths)
-                restingFooter
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .overlay { if matches.isEmpty && !resting { empty } }
+            .overlay {
+                if matches.isEmpty && !resting {
+                    QuickOpenEmpty(query: query, header: header, restricted: restricted,
+                                   loading: awaitingResults(for: request(query)))
+                }
+            }
             .onChange(of: paths) { previous, current in
                 let index = cursor ?? 0
                 guard !resting, current.indices.contains(index) else { return }
@@ -124,17 +144,6 @@ private struct QuickOpenResults: View {
         }
     }
 
-    @ViewBuilder private var restingHeader: some View {
-        if resting {
-            quickCollectionsStrip
-            recentQueries(model.recentSearches.queries(in: model.library))
-        }
-    }
-
-    @ViewBuilder private var restingFooter: some View {
-        if resting { hintFooter }
-    }
-
     @ViewBuilder private func matchSection(_ matches: [NoteLink.Destination], paths: [String]) -> some View {
         if resting && !matches.isEmpty {
             Section(tr("mobile.native.quickFindRecent")) {
@@ -143,6 +152,7 @@ private struct QuickOpenResults: View {
         } else {
             matchRows(matches, paths: paths)
         }
+        if resting { hintFooter }
     }
 
     private var hintFooter: some View {
@@ -235,38 +245,6 @@ private struct QuickOpenResults: View {
         }
     }
 
-    @ViewBuilder private var empty: some View {
-        if awaitingResults(for: request(query)) {
-            ProgressView()
-        } else if within != nil || archived {
-            TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass") {
-                Button(tr("sidebar.nav.allNotes")) {
-                    header.scope = .all
-                    header.filters = []
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("search.broaden")
-            }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        } else if !query.folded.isEmpty {
-            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            let label = tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: trimmed)
-            TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass",
-                              description: Text(verbatim: trimmed)) {
-                Button {
-                    model.create(title: trimmed)
-                } label: {
-                    HStack(spacing: 6) {
-                        PhosphorMark("plus", size: 17).foregroundStyle(.white)
-                        Text(label)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-    }
-
     @ViewBuilder private func recentQueries(_ queries: [String]) -> some View {
         if !queries.isEmpty {
             Section(tr("noteList.recentSearches")) {
@@ -306,7 +284,10 @@ private struct QuickOpenResults: View {
         .listRowInsets(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 16))
     }
 
-    private func highlighted(_ text: String) -> AttributedString {
+}
+
+private extension QuickOpenResults {
+    func highlighted(_ text: String) -> AttributedString {
         var rendered = AttributedString(text)
         for word in query.split(whereSeparator: \.isWhitespace) {
             if let range = rendered.range(of: String(word), options: [.diacriticInsensitive, .caseInsensitive]) {
@@ -315,9 +296,7 @@ private struct QuickOpenResults: View {
         }
         return rendered
     }
-}
 
-private extension QuickOpenResults {
     func removeLastFilter() {
         if !header.filters.isEmpty { header.filters.removeLast() }
     }
@@ -350,7 +329,7 @@ private extension QuickOpenResults {
 
     func resumeReturn() {
         defer { queuedReturn = nil }
-        guard !loading, !header.showingFilters, let queuedReturn,
+        guard !loading, !header.showingFilters, replacement == nil, let queuedReturn,
               queuedReturn.matches(query, during: scan) else { return }
         navigation.select(queuedReturn.cursor, for: request(query))
         submit(query)
@@ -388,6 +367,8 @@ private extension QuickOpenResults {
     func publish(_ result: QuickFindResults) -> Bool {
         guard !Task.isCancelled, result.request == request(query), model.presented == .search else { return false }
         response = result
+        // Finish the body scan for Cancel without opening a queued result behind the sheet.
+        guard replacement == nil else { return true }
         let index = navigation.resolve(result.request, count: result.matches.count, complete: result.complete)
         guard let index else { return true }
         open(result.matches[index], search: result.request.text)

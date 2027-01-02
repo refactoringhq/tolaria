@@ -6,7 +6,11 @@ struct LocalVersionPreview: View {
     let source: String
     let current: String?
     let close: () -> Void
+    let allowsRestore: Bool
+    let restoreHere: () -> Void
     let restore: () -> Void
+    @State private var replacing = false
+    @State private var canRestore = false
     @State private var confirming = false
     @State private var canCopy = false
     @State private var changes = false
@@ -47,10 +51,21 @@ struct LocalVersionPreview: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
+                if canRestore {
+                    Button(tr("mobile.versions.restoreHere")) {
+                        replacing = true
+                        confirming = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("versions.restoreHere")
+                }
                 if canCopy {
-                    Button(tr("mobile.versions.restore")) { confirming = true }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("versions.restore")
+                    Button(tr("mobile.versions.restore")) {
+                        replacing = false
+                        confirming = true
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("versions.restore")
                 }
                 Button(tr("mobile.versions.export"), phosphor: "export") {
                     export = NoteExport(path: path, source: source, format: .markdown)
@@ -62,11 +77,15 @@ struct LocalVersionPreview: View {
             .frame(maxWidth: .infinity)
             .background(.bar)
         }
-        .alert(tr("mobile.versions.confirm"), isPresented: $confirming) {
+        .alert(tr(replacing ? "mobile.versions.restorePrompt" : "mobile.versions.confirm"), isPresented: $confirming) {
             Button(tr("common.cancel"), role: .cancel) {}
-            Button(tr("mobile.versions.createCopy"), action: restore)
+            if replacing {
+                Button(tr("noteList.changes.restore"), action: restoreHere)
+            } else {
+                Button(tr("mobile.versions.createCopy"), action: restore)
+            }
         } message: {
-            Text(tr("mobile.versions.confirmDetail"))
+            Text(tr(replacing ? "mobile.versions.restoreDetail" : "mobile.versions.confirmDetail"))
         }
         .sheet(item: $export) { NoteExportPreview(export: $0).workspaceSheet() }
         .task {
@@ -75,10 +94,13 @@ struct LocalVersionPreview: View {
                 let prior = Note(path: path, source: source, modified: .distantPast)
                 let allowed = !prior.isAttachment && !TypeName(prior.type).isDefinition
                     && !current.utf8.elementsEqual(source.utf8)
-                return (VersionComparison(previous: source, current: current), allowed)
+                return (VersionComparison(previous: source, current: current), allowed,
+                        allowed && LocalVersionSnapshot.allows(prior))
             }.value
             guard !Task.isCancelled else { return }
-            (comparison, canCopy) = result
+            comparison = result.0
+            canCopy = result.1
+            canRestore = allowsRestore && result.2
             loaded = true
         }
     }

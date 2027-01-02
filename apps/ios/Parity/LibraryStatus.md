@@ -1,5 +1,15 @@
 # Library and navigation implementation
 
+## Studio additions
+
+- **Inbox and search**. In the first empty Inbox, the tablet detail pane offers creation and templates. Quick Find offers All commands and can broaden a filtered miss. Exact body replacement uses a separate review of the full scope. Check selected notes, archive state, filenames and one-step Undo.
+- **Organize**. More remains the only list header action. Organize opens ten destinations including fields, template creation, folder actions, view and type editing, favorite ordering, Edit history and opt-in read-only Bases.
+- **Edit history**. Latest changes and Undone list the next actions first. The reader samples the settled index on either side of summarizing up to 100 operations. It reads at most 1 MiB per plan and 8 MiB total, skipping note bodies and preference payloads during decoding. An unavailable summary keeps its position. Undo and Redo check the root identity, Trash revision and top record again after settling the active editor.
+- **Accounts**. The first-run and Settings account actions open the hosted pages. Browser sign-in has no effect on a GitHub connection or on access to the local vault.
+
+[Reproduce these flows with disposable fixtures](Verification.md#organize-search-and-recovery).
+
+
 [Requirements and React Native sources](Library.md) · [Swift views](../App/) · [Models and persistence](../Sources/TolariaCore/) · [Swift fixtures](../Tests/TolariaCoreTests/)
 
 The comparison uses mobile revision `b258dfdb1a`. Native controls own some behaviors that React Native implements manually. The rows identify these differences and open work. They do not establish device, motion or accessibility results.

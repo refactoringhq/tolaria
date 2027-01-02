@@ -256,8 +256,11 @@ extension TabletPaneFlowTests {
 
     func testEmptyVaultStillOffersCreation() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_EMPTY_INBOX"] == "1")
+        app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "0"
         app.launch()
-        XCTAssertTrue(app.staticTexts["No note selected"].firstMatch.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["New vault is ready"].firstMatch.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your notes will appear here."].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["inbox.templates"].firstMatch.isHittable)
         XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
         XCTAssertFalse(app.buttons["note.read.cancel"].firstMatch.exists)
         capture("Empty vault")

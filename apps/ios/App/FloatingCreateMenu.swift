@@ -131,12 +131,7 @@ struct FloatingCreateMenu: View {
     }
 
     private var sections: [TypeSection] {
-        let visible = model.typeCatalog.visible
-        guard page == .templates else { return visible }
-        return visible.filter { section in
-            guard let template = section.definition?.template else { return false }
-            return !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
+        page == .templates ? model.typeCatalog.templates : model.typeCatalog.visible
     }
 
     @ViewBuilder private var typeChoices: some View {

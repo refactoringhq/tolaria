@@ -226,15 +226,18 @@ extension Workspace {
     private static var interruptFlag = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_FLAG_WRITE"] == "1"
     private static var interruptRefresh = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_LIST_REFRESH"] == "1"
     #endif
-
-    func undo(redo: Bool = false, notice: UUID? = nil) {
+    func undo(redo: Bool = false, notice: UUID? = nil, reviewed: EditHistory.Target? = nil) {
         guard let operations else { return }
         perform { [self] in
             if let notice, feedback?.id != notice { return }
             try await preserveExclusions()
             let change: VaultChange
             do {
-                change = redo ? try await operations.redo() : try await operations.undo()
+                if let reviewed {
+                    change = try await operations.applyHistory(reviewed)
+                } else {
+                    change = redo ? try await operations.redo() : try await operations.undo()
+                }
             } catch WorkspaceFileError.externalChange {
                 failed = "mobile.native.historyConflict"
                 return

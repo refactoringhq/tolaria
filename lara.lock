@@ -1537,8 +1537,8 @@ files:
     mobile.native.createFromTypeHint: 2d3f21d1cd8f232714106c863efc5fcd
     mobile.native.createViewHint: 79e1e284799ada91572e662ba10cf099
     mobile.native.createFolderHint: a3c44397eafb19b6e4e456e1fc14eb89
-    mobile.native.emptyInboxTitle: 0e91b93dd92ff58a8778850d1e8e4b4f
-    mobile.native.emptyInboxBody: fbf56ca541b2eab40765b7ad43969f20
+    mobile.native.emptyInboxTitle: 763cc0a73c52e1cf50509fdf053a777e
+    mobile.native.emptyInboxBody: 8a7d5e9f30215565e76be45d65b7d4a8
     mobile.native.emptyVaultsTitle: aede1fa3a4125ad5dc52f5f38c3d6fb6
     mobile.native.emptyVaultsBody: 5a16dc9180fbc3f18cb05af053e6bac3
     mobile.native.browse: 1b9abf135ccb7ed2f2cd9c155137c351
@@ -1677,3 +1677,80 @@ files:
     mobile.native.nextStep: 10ac3d04253ef7e1ddc73e6091c0cd55
     mobile.native.tryQuickFind: a8406b5ac2316eeea407676de146dbde
     mobile.native.openInbox: a20d03fd1b55a59e1f763d88d5c3c89c
+    mobile.native.replaceVault: 7b8c5bf23712793d2e30c9b32fd70982
+    mobile.native.replaceReview: aefc42bd76e0018e5cd34645bfef9849
+    mobile.native.replaceHint: f2039e8dcb7a5d954aa6f13323b1a96f
+    mobile.native.replaceApply: c252e0ced1f3ed4304483f9d24d3f41e
+    mobile.native.replaceCount: b43651358a47fa7dee2696501878b3f0
+    mobile.native.replaceConfirm: 5caf8bd8d794d2a57b7c5ccbd7df9e84
+    mobile.native.replaceUndo: 86fdaf3d4dcce0085816eefc1e6b31fd
+    mobile.native.replaceLimit: e5e58d2381fad5f02bde3878a2aab800
+    mobile.native.replaceFailed: 56ff91321259931e8c11f95610edb217
+    mobile.native.replaceUpdated: 40e8cc565159aa155ad7e2ad647202e1
+    mobile.native.replaceRemove: ba218e6557a6a8744236028144bb30de
+    mobile.native.emptyInboxList: e64777bc45eda94fa6df1ac45d30c682
+    mobile.native.newVaultReady: 951173ecea00dac960c3a198a441a24d
+    mobile.native.newVaultHint: a5cc1ed3ae645521863176dbf793e427
+    mobile.native.browseTemplates: 67ad6c93ec62ae33349921fa45aa5369
+    mobile.native.account: 08bd40c7543007ad06e4fce31618f6ec
+    mobile.native.hostedAccount: 149ac540bcb1109a3bd576a36464a979
+    mobile.native.hostedIntro: 39f7f0426a33b49f383271181d8393bc
+    mobile.native.hostedBrowser: e8a9db98dee89dd7c05f20f23cef87dd
+    mobile.native.hostedPrivacy: 250a11b4f6b2e33bdc129bc6dfc4e4b4
+    mobile.native.hostedSignIn: b6d4223e60986fa4c9af77ee5f7149c5
+    mobile.native.hostedSignUp: 2fdfd506efea08144c0794c32ca8250a
+    mobile.native.hostedLocal: 1d5fed3d6c5ad1a1d1cfc953ab30a1f0
+    mobile.native.hostedRecovery: 08e0f0a9c09441b43a2a55eb4d080542
+    mobile.native.hostedProfile: dfd87bd34b4599aaaef6d0f2c8b6e3d7
+    mobile.native.hostedSessions: 2f93134270be2954243f4fbd714e4adb
+    mobile.native.hostedManage: e223170428de1027fdb456f47c54d4cf
+    mobile.native.hostedFailed: 6db5b9f01b5c7f11c885afbba8006621
+    mobile.native.allCommands: f450ad413f3dca09580a2745d667cc73
+    mobile.native.tryOtherScope: 6b148f7ed0809a259d070a7390fee2e6
+    mobile.native.filtersSorting: 38025d0e2dd24126ec1acde52090354b
+    mobile.native.listFields: 5f741eef0d4c062404725b2ff17379fc
+    mobile.native.fromTemplate: 51f06b50e0193f2540e098dcc351d9bd
+    mobile.native.savedViews: d0699b56d342bdb6d901bcf46a5957e2
+    mobile.native.noteTypes: f4428a4a4c959010d5d78670bc4e4ffc
+    mobile.native.reorderFavorites: a7b4a094cda983417bd0929cf6925804
+    mobile.native.editHistory: 445048b186b03c9a7229aa4cbae0f4cc
+    mobile.native.obsidianBases: 3730216870fd494d9cfb98de27d23413
+    mobile.native.historyHelp: b47e9dd186a97a6ea2eeba2c60ad336e
+    mobile.native.basesHelp: e0450928f222ab12d6309b1f3cdc3b94
+    mobile.native.enableBases: 79933aa169cb1282f9ad3198bc152c3b
+    mobile.native.basesScope: 4dd8ee994cda4d68834682932666f433
+    mobile.native.noBases: 62120edfe7d40d44b50c99583490f930
+    mobile.native.basesFailed: 7153f22811bb704b381c4bdf7cec1fff
+    mobile.versions.restoreHere: 5b66e3c9d6ff3f461c58d8b198dbff66
+    mobile.versions.restorePrompt: 77486c41d8c186eda8aa97c6d69d4417
+    mobile.versions.restoreDetail: a4d21c2948dd4de6f7c0db35835eb4b5
+    mobile.native.recoveredChanges: 71832ef54dad355148c279e86b59f797
+    mobile.native.recoveredHint: 7bd362d46febbdc4a4bb39a7dc1166e8
+    mobile.native.recoveredEmpty: 5899f2b57d8146c276ea79a811f39923
+    mobile.native.changeTarget: 0ad037f053dbaa5559d68f2ecf1598f3
+    mobile.native.webLink: 30f1f77b27ff78918c3c273efac24c36
+    mobile.native.noteTargetHint: 57267ed477dfdcd1f652b6cc76b1c5f9
+    mobile.native.chooseNote: 94741dd74c9b60f785ff1ab5ca2778fd
+    mobile.native.unresolvedLink: 686f25ca23b2e74358ccb32ba613653d
+    mobile.native.reconnectFolder: cd43043f340ad676ad3bb699a514b497
+    mobile.native.reconnectHint: 893c0d304a7bcb5e74a1ea686a291085
+    mobile.native.reconnectMismatch: f9b933d583476ec5ac81a5a2f949e814
+    mobile.native.reconnectFailed: d980f11c0f48d31baba9e774b81cf130
+    mobile.native.reconnectSuccess: b3435a97bfcc5c11b9938f3bc0af6ad8
+    mobile.native.clearChecks: dc30bc0c7914db5918da4263fce93ad2
+    mobile.native.historyLatest: 58becab52d93a77a37975b0e849b32f4
+    mobile.native.historyUndone: 1fdc47dbbd417e4bbe81a7a53cd3117b
+    mobile.native.historyEmpty: a8f76424505a7019d84102cd2503abc2
+    mobile.native.historyUnavailable: cf00f2004a21e6da1f37f33fb1b0548b
+    mobile.native.historyMoved: 95bfdefaaf01553cbf21ccd942855c69
+    mobile.native.historyRenamed: b28f2757ce8f7bb1a72486d7a3500a4e
+    mobile.native.historyImported: 858a2b552953bc182248fe9374646398
+    mobile.native.historyRestored: 5fdf564f22be6bd901a690f1c5a6d9eb
+    mobile.native.historyItems: 4ea4610b1bf739bffbb8f66b7dd3b9eb
+    mobile.native.historyUnknown: 8e51b577231e368519890dd547344b6c
+    mobile.native.csvMixedFormat: b700dfb8a842f0566ece7aac74ff931f
+    mobile.git.restoreDetail: 0bac21e947ea47c56f83787723b7235f
+    mobile.git.restored: a6e9a76bdda8ff9792e28fdc6db62b97
+    mobile.git.restoreFailed: 46b0335fd11718fbd389f6a5e28445ed
+    mobile.git.restoreManual: 09179f0937c91c37c8930e891e8b6284
+    mobile.git.workingChanges: 576be90e8f5d3f62fc2a729f40bc4629

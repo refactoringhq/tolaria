@@ -17,11 +17,18 @@ struct TelemetryEvent: Sendable {
     static let noteCreated = Self("note_created")
     static let noteDeleted = Self("note_deleted")
     static let fileDeleted = Self("mobile_file_deleted")
+    static let csvColumnAdded = Self("mobile_csv_column_added")
+    static let csvFormatted = Self("mobile_csv_formatted")
+    static let historyViewed = Self("mobile_edit_history_viewed")
     static let csvEdited = Self("mobile_csv_edited")
     static let preferencesRecovered = Self("mobile_vault_preferences_recovered")
     static let vaultOpened = Self("vault_opened")
     static let vaultSwitched = Self("vault_switched")
     static let searchUsed = Self("search_used")
+    static let accountBrowserOpened = Self("mobile_account_browser_opened")
+    static let sharedBrowserOpened = Self("mobile_shared_browser_opened")
+    static let basesToggled = Self("mobile_bases_toggled")
+    static let vaultReplaced = Self("mobile_vault_replaced")
     static let commitMade = Self("commit_made")
     static let startupPreview = Self("mobile_startup_preview_used")
     static let cancelClone = Self("mobile_git_clone_cancel_requested")
@@ -30,11 +37,12 @@ struct TelemetryEvent: Sendable {
     enum Preview: String { case image, pdf }
     enum Swipe: String { case favorite, archive, organize, delete }
     enum Tool: String {
-        case find, replace, slash, filename, relationship, copyMarkdown, versions, restoreCopy, compareNotes
+        case find, replace, slash, filename, relationship, copyMarkdown
+        case versions, restoreCopy, restoreVersion, compareNotes, retargetLink
     }
     enum Link: String { case external, wikilink }
-    enum Git: String { case commit, sync, autoSync, resolveConflicts, pulse }
-    enum Folder: String { case sync, resolveConflicts }
+    enum Git: String { case commit, sync, autoSync, resolveConflicts, pulse, restoreVersion }
+    enum Folder: String { case sync, resolveConflicts, reconnect }
     enum Stage: String { case picker, importFolder = "import", catalog, prepare }
     enum VaultKind: String { case local, git, folder }
     enum Catalog: String { case add, switchVault = "switch", forget }

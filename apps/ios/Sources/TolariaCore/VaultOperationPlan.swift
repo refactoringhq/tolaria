@@ -63,6 +63,7 @@ struct VaultOperationPlan: Codable {
     var requiresUndoProof: Bool?
     var trash: TrashDelta?
     var relocationRoot: WorkspaceDirectoryIdentity?
+    var replacement: ReplacementSlots?
     var batchRoot: WorkspaceDirectoryIdentity?
     var importProof: MarkdownImportProof?
     // Only an inspector save may pair settings with a file revision.

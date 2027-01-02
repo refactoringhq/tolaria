@@ -25,6 +25,7 @@ struct VaultHistoryState: Codable {
     var pending: VaultPendingAction?
     var draft: UUID?
     var continuity: LocalUndoContinuity?
+    var replacementProofs: ReplacementContinuity? = ReplacementContinuity()
     var trash: TrashIndex?
     var purge: TrashPurge?
     var lastRolledBackImport: UUID?
@@ -75,11 +76,12 @@ struct VaultHistoryState: Codable {
     }
 
     static func decode(_ data: Data) throws -> Self {
-        let history = try JSONDecoder().decode(Self.self, from: data)
+        var history = try JSONDecoder().decode(Self.self, from: data)
         let all = history.undo + history.redo
         guard history.version == 1, all.count <= 100, Set(all).count == all.count else {
             throw WorkspaceTextRecoveryError.invalidRecord
         }
+        history.replacementProofs?.retain(Set(all))
         return history
     }
 }

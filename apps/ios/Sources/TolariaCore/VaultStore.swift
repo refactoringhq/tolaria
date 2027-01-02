@@ -213,3 +213,13 @@ actor VaultStore {
         try replay.capture(store, ledger: ledger) { try store.recover() }
     }
 }
+
+extension VaultStore {
+    func prepareReconnect(_ vault: Vault) throws -> FolderReconnect {
+        try workspaceMutationLock.withLock { try FolderReconnect(vault: vault, config: config) }
+    }
+
+    func reconnectFolder(_ target: FolderReconnect, choosing selected: URL) throws {
+        try target.apply(selected, config: config)
+    }
+}

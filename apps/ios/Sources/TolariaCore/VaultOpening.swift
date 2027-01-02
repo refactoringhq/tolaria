@@ -25,6 +25,7 @@ struct VaultOpening {
         let disk = VaultDisk(root: vault.root, home: home)
         let change = try await disk.resumeDeferred(after: recovered, recording: ledger)
         let snapshot = try await disk.snapshot()
+        ReplacementExpiry.cleanLater(root: vault.root, home: home)
         return VaultOpening(disk: disk, snapshot: snapshot, operations: operations, change: change, linked: linked)
     }
 

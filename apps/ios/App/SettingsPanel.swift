@@ -17,6 +17,7 @@ struct SettingsPanel: View {
         let build = SupportBuild.installed
         Form {
             SettingsRecoverySection()
+            HostedAccountSection().settingsRows()
             vaultSection.settingsRows()
             ListAppearanceSettings().settingsRows()
             if tablet { WorkspaceSettingsLinks().settingsRows() }

@@ -21,8 +21,14 @@ struct LocalUndoBatch {
             guard prior.before.device == prior.after.device, prior.before.number != prior.after.number,
                   let actual = capture.proof(record: prior.record) else { return nil }
             let source = undo ? path : oldPath
-            let expected = continuity.current(undo ? prior.after : prior.before, at: source)
-            return actual.before == expected ? actual : nil
+            let initial = undo ? prior.after : prior.before
+            let expected = continuity.current(initial, at: source)
+            if actual.before == expected { return actual }
+            guard expected == initial,
+                  continuity.replacements?.matches(initial, at: source, observed: actual.before) == true else {
+                return nil
+            }
+            return actual
         }
     }
 
@@ -70,17 +76,41 @@ struct LocalUndoBatch {
         try? JSONEncoder().encode(evidence).write(to: file, options: .withoutOverwriting)
     }
 
-    func updating(_ continuity: LocalUndoContinuity, undo: Bool) -> LocalUndoContinuity? {
+    private var published: [String: LocalVersionProof]? {
         guard let data = try? LocalVersionFile.read(file, limit: 64 * 1024),
               let evidence = try? JSONDecoder().decode([String: LocalVersionProof].self, from: data),
               evidence.count <= members.count else { return nil }
+        return evidence
+    }
+
+    /// The original batch journal is immutable. Only a witnessed member can
+    /// be the starting point of a later replacement chain.
+    var appliedMembers: [String: LocalVersionIdentity] {
+        guard let evidence = published else { return [:] }
+        var result = [String: LocalVersionIdentity]()
+        for member in members.values {
+            guard let proof = evidence[member.key], proof.record == record,
+                  proof.before.device == proof.after.device, proof.before.number != proof.after.number else { continue }
+            result[member.path] = proof.after
+        }
+        return result
+    }
+
+    func updating(_ continuity: LocalUndoContinuity, undo: Bool) -> LocalUndoContinuity? {
+        guard let evidence = published else { return nil }
         var updated = continuity
+        var bindings = [String: LocalVersionProof]()
         for member in members.values {
             guard let prior = evidence[member.key], prior.record == record,
                   let actual = member.replacement(of: prior, undo: undo, in: continuity) else { continue }
             let destination = undo ? member.oldPath : member.path
-            updated.record(actual, path: destination, target: undo ? prior.before : prior.after, batch: true)
+            let target = undo ? prior.before : prior.after
+            updated.replacements?.cover(undo ? prior.after : prior.before, at: undo ? member.path : member.oldPath,
+                                        observed: actual.before)
+            updated.record(actual, path: destination, target: target, batch: true)
+            bindings[destination] = LocalVersionProof(record: record, before: target, after: actual.after)
         }
+        updated.replacements?.register(bindings, for: record)
         return updated
     }
 }

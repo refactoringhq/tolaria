@@ -2,12 +2,16 @@ import SwiftUI
 
 struct QuickOpenBar: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var wide = false
     @ScaledMetric(relativeTo: .body) private var inputHeight: CGFloat = 32
     @Binding var query: String
     let submit: (String) -> Void
     let cancel: () -> Void
     let removeFilter: () -> Void
     let focusRevision: Int
+    let canReplace: Bool
+    let replace: () -> Void
 
     private var fieldFill: Color {
         scheme == .dark ? Color(uiColor: .tertiarySystemGroupedBackground) : Color(uiColor: .secondarySystemBackground)
@@ -19,9 +23,11 @@ struct QuickOpenBar: View {
                 PhosphorMark("magnifying-glass", size: 18).foregroundStyle(.secondary)
                 QuickOpenField(query: $query, submit: submit, removeFilter: removeFilter, focusRevision: focusRevision)
                     .frame(height: max(44, inputHeight))
+                    .frame(minWidth: wide ? 154 : 60)
+                replaceAction.layoutPriority(1)
             }
             .padding(.leading, 14)
-            .padding(.trailing, 8)
+            .padding(.trailing, 2)
             .frame(minHeight: 44)
             .background(fieldFill, in: Capsule())
             .overlay {
@@ -32,6 +38,33 @@ struct QuickOpenBar: View {
         .padding(.horizontal, 14)
         .padding(.top, 10)
         .padding(.bottom, 4)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 440 } action: { wide = $0 }
+    }
+
+    private var replaceAction: some View {
+        let title = tr("mobile.native.replaceVault")
+        return Button(action: replace) {
+            ViewThatFits(in: .horizontal) {
+                if wide && textSize <= .xLarge {
+                    HStack(spacing: 5) {
+                        PhosphorMark("swap", size: 17)
+                        Text(title)
+                            .font(.custom("InterVariable-TextMedium", size: 14, relativeTo: .subheadline))
+                    }
+                    .padding(.trailing, 10)
+                    .fixedSize()
+                }
+                PhosphorMark("swap", size: 20)
+                    .frame(width: 44)
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .disabled(!canReplace)
+        .tint(Phosphor.color(scheme == .dark ? "#78A4FF" : "#155DFF"))
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("search.replace")
+        .help(title)
     }
 }
 

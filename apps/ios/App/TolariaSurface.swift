@@ -105,7 +105,7 @@ struct NoteListEmptyState: View {
         if !query.folded.isEmpty {
             filterEmpty
         } else if model.scope == .inbox {
-            inboxZero
+            InboxPlaceholder()
         } else if model.scope == .favorites {
             favoritesEmpty
         } else if model.scope == .archive {
@@ -121,16 +121,6 @@ struct NoteListEmptyState: View {
             Button(tr("mobile.native.seeAllNotes")) { model.show(.all) }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("favorites.seeAll")
-        }
-    }
-
-    private var inboxZero: some View {
-        TolariaEmptyState(tr("mobile.native.emptyInboxTitle"), phosphor: "check-circle", tint: .green,
-                          description: Text(tr("mobile.native.emptyInboxBody"))) {
-            Button(tr("command.note.newNote"), phosphor: "note-pencil") { model.create() }
-                .buttonStyle(.borderedProminent)
-            Button(tr("sidebar.nav.allNotes")) { model.show(.all) }
-                .buttonStyle(.bordered)
         }
     }
 

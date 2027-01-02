@@ -212,7 +212,7 @@ struct CollectionHeading: View {
             Text(title)
                 .modifier(LibraryText(.collection, tablet: tablet))
                 .lineLimit(tablet ? 1 : 2)
-            if count > 0 {
+            if count > 0 || tablet && count == 0 {
                 Text(count, format: .number)
                     .modifier(LibraryText(.count, tablet: tablet))
                     .foregroundStyle(.libraryDetail)

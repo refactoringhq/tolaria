@@ -47,6 +47,36 @@ final class CSVGridFlowTests: XCTestCase {
         capture("Saved CSV contains original formulas")
     }
 
+    func testFormatRangeAndAppendColumnWithoutRewritingFormulas() throws {
+        try openBudget()
+        let current = try XCTUnwrap(button("file.csv.B2").value as? String)
+        try XCTSkipUnless(["24", "25"].contains(current), "Requires the disposable Budget.csv data")
+        button("file.csv.B4").tap()
+        button("file.csv.edit").tap()
+        button("file.csv.range").tap()
+        button("file.csv.B2").tap()
+        button("file.csv.format").tap()
+        button("Currency (USD)").tap()
+        assertValue("file.csv.B4", current == "25" ? "$43.00" : "$42.00")
+        assertValue("file.csv.B2", "$\(current).00")
+        XCTAssertFalse(button("file.save").isEnabled)
+        capture("Range preview leaves the CSV clean")
+        button("file.csv.addColumn").tap()
+        XCTAssertTrue(button("file.csv.D4").isSelected)
+        XCTAssertTrue(button("file.csv.D4").isHittable)
+        XCTAssertTrue(button("file.save").isEnabled)
+        capture("New trailing column on the selected row")
+        button("file.csv.raw").tap()
+        let raw = app.textViews["file.editor"].firstMatch
+        XCTAssertTrue(raw.waitForExistence(timeout: 5))
+        let expected = "Item,Cost,Qty,\nTickets,\(current),2,\nLunch,18,2,\nTotal,=SUM(B2:B3),=B4*C2,\n"
+        XCTAssertEqual(raw.value as? String, expected)
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        button("Discard").tap()
+        XCTAssertTrue(app.buttons["file.save"].firstMatch.waitForNonExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["file.csv.D4"].firstMatch.exists)
+    }
+
     func testBackgroundingWithAnUnsetCellDoesNotSaveAPartialBudget() throws {
         try openBudget()
         let current = try XCTUnwrap(button("file.csv.B2").value as? String)

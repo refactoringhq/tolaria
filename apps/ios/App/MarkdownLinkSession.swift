@@ -4,6 +4,10 @@ import UIKit
 final class MarkdownLinkSession: Identifiable {
     let id = UUID()
     let draft: MarkdownLinkDraft
+    let sourcePath: String
+    let noteID: UUID
+    private(set) var retargeting = false
+    private let raw: Bool
     private weak var editor: NoteTextView.Coordinator?
     private weak var tools: NoteEditorTools?
     private weak var originalInput: MarkdownTextInput?
@@ -13,7 +17,11 @@ final class MarkdownLinkSession: Identifiable {
 
     convenience init?(editor: NoteTextView.Coordinator, selection: NSRange, newWikilink: Bool = false) {
         self.init(editor: editor) { input in
-            MarkdownLinkDraft(input.text, selection: selection, syntax: editor.style.tokens, newWikilink: newWikilink)
+            if editor.sourceMode {
+                return .source(input.text, selection: selection, newWikilink: newWikilink)
+            }
+            return MarkdownLinkDraft(input.text, selection: selection, syntax: editor.style.tokens,
+                                     newWikilink: newWikilink)
         }
     }
 
@@ -24,8 +32,12 @@ final class MarkdownLinkSession: Identifiable {
     }
 
     private init?(editor: NoteTextView.Coordinator, makeDraft: (MarkdownTextInput) -> MarkdownLinkDraft?) {
-        guard let input = editor.input, input.markedTextRange == nil, !editor.sourceMode,
+        guard let input = editor.input, input.markedTextRange == nil,
+              let note = editor.blockTools?.session, note.raw == editor.sourceMode,
               let draft = makeDraft(input) else { return nil }
+        noteID = note.id
+        sourcePath = note.note.path
+        raw = note.raw
         self.editor = editor
         tools = editor.blockTools
         originalInput = input
@@ -35,19 +47,27 @@ final class MarkdownLinkSession: Identifiable {
     }
 
     private var attachedInput: MarkdownTextInput? {
-        guard let editor, let tools, tools === editor.blockTools, editor === tools.editor, !editor.sourceMode,
+        guard let editor, let tools, tools === editor.blockTools, editor === tools.editor,
+              sameNote(in: tools), editor.sourceMode == raw, editor.owner.currentMode() == raw,
               let input = editor.input, input === originalInput, input.window != nil,
               input.markedTextRange == nil else { return nil }
         return input
     }
 
+    private func sameNote(in tools: NoteEditorTools) -> Bool {
+        guard let note = tools.session else { return false }
+        return note.id == noteID && note.raw == raw && note.note.path.utf8.elementsEqual(sourcePath.utf8)
+    }
+
     private var current: MarkdownTextInput? {
-        guard let input = attachedInput, draft.matches(input.text) else { return nil }
+        guard let input = attachedInput, draft.matches(input.text),
+              let note = tools?.session, draft.matches(note.text) else { return nil }
         return input
     }
 
-    func present() {
-        guard let input = current, input.isEditable, let tools else { return }
+    func present(retargeting: Bool = false) {
+        guard let input = current, input.isEditable, let tools, !tools.editingForm else { return }
+        self.retargeting = retargeting
         input.resignFirstResponder()
         tools.linkSession = self
     }
@@ -61,37 +81,39 @@ final class MarkdownLinkSession: Identifiable {
         if restoreKeyboard { input.becomeFirstResponder() }
     }
 
-    func changes(_ label: String, destination: String) -> MarkdownEdit? {
-        guard let input = current, input.isEditable else { return nil }
-        return draft.edit(in: input.text, label: label, destination: destination)
+    func save(_ fields: MarkdownLinkDraft.LinkFields, model: Workspace) -> Bool {
+        guard model.editor?.id == noteID, let input = current, input.isEditable else { return false }
+        if let target = fields.selected, !target.matches(model.referenceLinks) { return false }
+        guard let edit = draft.edit(in: input.text, fields: fields) else { return false }
+        return commit(edit)
     }
 
     func commit(_ edit: MarkdownEdit) -> Bool {
-        guard let editor, let input = current, input.isEditable else { return false }
+        guard let editor, let input = current, input.isEditable,
+              let note = tools?.session, !note.suspended, !note.reading else { return false }
         let expected = edit.applying(to: input.text)
         editor.apply(edit, focus: false)
         applied = input.text.utf8.elementsEqual(expected.utf8)
         return applied
     }
 
-    func candidates(_ query: String) -> [MarkdownChoice] {
-        let text = "[[" + query
-        let cursor = NSRange(location: text.utf16.count, length: 0)
-        guard draft.wiki, let match = MarkdownCompletion(in: text, selection: cursor),
-              match.trigger == .wiki else { return [] }
-        return editor?.linkCatalog.choices(for: match) ?? []
+    func candidates(_ query: String, in library: Library) -> [Note] {
+        let paths = editor?.linkCatalog.linkPaths(matching: query) ?? []
+        return paths.compactMap { library[$0] }.filter { !$0.archived }
     }
 
     func actions() -> [UIMenuElement] {
         guard let input = current, draft.existing else { return [] }
         var result = [UIMenuElement]()
-        if let target = draft.actionTarget {
+        let destination = draft.actionTarget(from: sourcePath)
+        if let target = destination {
             result.append(action("sharing.sharedWithMe.open", "arrow.up.forward.square") { [self] in open(target) })
         }
         if input.isEditable {
             result.append(action("mobile.native.editLink", "pencil") { [self] in present() })
+            result.append(action("mobile.native.changeTarget", "link") { [self] in present(retargeting: true) })
         }
-        if let target = draft.actionTarget {
+        if let target = destination {
             result.append(action("filePreview.copyDeepLink", "doc.on.doc") { [self] in copy(target) })
             result.append(action("sharing.share.button", "square.and.arrow.up") { [self] in share(target) })
         }

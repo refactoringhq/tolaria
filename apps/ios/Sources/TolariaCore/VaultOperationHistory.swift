@@ -44,7 +44,7 @@ final class VaultOperationHistory {
         state.pending = nil
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
         if pending.direction == .submit {
-            try? FileManager.default.removeItem(at: folder(pending.record))
+            try? ReplacementRecovery.release(folder(pending.record), aborted: true)
         }
     }
 
@@ -151,6 +151,16 @@ final class VaultOperationHistory {
     private func finish(_ request: VaultPendingAction, recording ledger: SyncReplayLedger? = nil) throws {
         do {
             let engine = try executor(request, plan: load(request.record))
+            if let swaps = try ReplacementSwap(engine) {
+                if request.revertingTransfers != true, try swaps.apply(afterStep: afterStep) {
+                    return try complete(request, with: engine, recording: ledger)
+                }
+                var rollback = request
+                rollback.revertingTransfers = true
+                try publish(rollback)
+                try swaps.withdraw(afterStep: afterStep)
+                throw VaultPlanExecutor.SupersededFile()
+            }
             if request.revertingTransfers == true {
                 return try reverseBatch(request, engine: engine)
             }
@@ -197,7 +207,7 @@ final class VaultOperationHistory {
                 return try reverseBatch(cursor, engine: engine)
             }
             if let update = engine.updatedContinuity(at: cursor.step) {
-                state.continuity = update
+                state.record(update)
                 try publish(cursor)
             }
             try afterStep(cursor.step)
@@ -211,7 +221,7 @@ final class VaultOperationHistory {
                           recording ledger: SyncReplayLedger?) throws {
         try engine.plan.requireBatchRoot(store.root)
         lastPlan = try engine.completed()
-        state.continuity?.relocate(lastPlan, undo: engine.undo, root: store.root)
+        state.recordTransfers(lastPlan, using: engine)
         lastWasUndo = engine.undo
         if !lastWasUndo { try save(lastPlan, at: engine.record) }
         try commitState(request, recording: ledger)
@@ -221,8 +231,9 @@ final class VaultOperationHistory {
     private func commitState(_ request: VaultPendingAction, recording ledger: SyncReplayLedger?) throws {
         _ = try ledger?.prepare(lastPlan.changedPaths)
         let expired = try state.commit(request, delta: lastPlan.trash)
+        state.trackReplacements(request, plan: lastPlan)
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
-        for id in expired { try? FileManager.default.removeItem(at: folder(id)) }
+        for id in expired { try? ReplacementRecovery.release(folder(id), aborted: false) }
     }
 }
 
@@ -300,8 +311,15 @@ extension VaultOperationHistory {
 extension VaultOperationHistory {
     private func prepare(_ request: VaultPendingAction, plan: VaultOperationPlan) throws {
         try Task.checkCancellation()
-        let engine = try executor(request, plan: plan)
+        let evidence = request.direction == .submit ? nil : state.continuity
+        let witness = state.replacementProofs?.evidence(for: request, root: store.root)
+        let bound = try plan.boundReplacement(undo: request.direction == .undo, continuity: evidence, witness: witness)
+        let engine = try executor(request, plan: bound)
         try engine.preflight()
+        if let swaps = try ReplacementSwap(engine) {
+            try swaps.requireReady()
+            if evidence != nil { try save(bound, at: engine.record) }
+        }
         try BatchMoveRollback.prepare(engine, for: request)
         let protection = VaultUploadProtection(directory: directory)
         try protection.carry(plan.moved, undo: request.direction == .undo)
@@ -324,8 +342,9 @@ extension VaultOperationHistory {
         var engine = VaultPlanExecutor(store: store, record: try folder(request.record), plan: plan,
                                        undo: request.direction == .undo, settings: settings)
         engine.submission = request.direction == .submit ? request.record : nil
-        guard engine.submission == nil else { return engine }
+        guard engine.submission == nil, plan.replacement == nil else { return engine }
         try engine.prepareRepeat(request.record, in: directory, step: request.step, continuity: state.continuity)
+        engine.continuity.replacements = state.prepareProofs(directory: directory, root: store.root)
         return engine
     }
 

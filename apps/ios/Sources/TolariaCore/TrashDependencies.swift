@@ -6,6 +6,7 @@ struct TrashDependencies {
     private(set) var retired = Set<UUID>()
     private(set) var retained = Set<UUID>()
     private(set) var items: [TrashItem]
+    private(set) var replacementPaths = [UUID: String]()
     private var paths = Set<String>()
 
     init(_ item: TrashItem, undo: [UUID], directory: URL, load: (UUID) throws -> VaultOperationPlan) throws {
@@ -14,9 +15,13 @@ struct TrashDependencies {
             retired.insert(item.record)
             return
         }
+        var lineage = PurgeLineage(item, in: directory)
         for record in undo[...start].reversed() {
             try Task.checkCancellation()
             let plan = try load(record)
+            if record != item.record {
+                lineage = lineage?.before(plan, record: record, authorizing: &replacementPaths)
+            }
             let members = items.filter { $0.record == record }
             if members.isEmpty {
                 track(plan, record: record)
@@ -60,5 +65,51 @@ struct TrashDependencies {
         } else {
             retired.insert(record)
         }
+    }
+}
+
+/// Retiring an indivisible edit can invalidate Undo for many other notes.
+/// Only the purged file's own chain may release a replacement slot now.
+private struct PurgeLineage {
+    private let vault: WorkspaceDirectoryIdentity
+    private var path: String
+    private var identity: LocalVersionIdentity
+    private var digest: String
+
+    init?(_ item: TrashItem, in directory: URL) {
+        guard let file = try? item.file(in: directory), let archived = LocalVersionIdentity(file) else { return nil }
+        vault = item.vault
+        path = item.path
+        identity = archived
+        digest = item.digest
+    }
+
+    func before(
+        _ plan: VaultOperationPlan, record: UUID, authorizing paths: inout [UUID: String]
+    ) -> Self? {
+        guard !plan.created.contains(path), !plan.deleted.contains(path) else { return nil }
+        let matches = plan.edits.indices.filter { plan.edits[$0].path == path }
+        guard let index = matches.first else { return beforeMove(plan) }
+        guard matches.count == 1, let slots = plan.replacement, slots.entries.count == plan.edits.count,
+              plan.relocationRoot == vault, plan.moved.isEmpty, slots.retirement == nil else { return nil }
+        let edit = plan.edits[index]
+        let entry = slots.entries[index]
+        guard edit.path.utf8.elementsEqual(path.utf8), edit.oldPath.utf8.elementsEqual(path.utf8),
+              entry.revised == identity, textRecoveryDigest(edit.after) == digest else { return nil }
+        paths[record] = path
+        var earlier = self
+        earlier.identity = entry.original
+        earlier.digest = textRecoveryDigest(edit.before)
+        return earlier
+    }
+
+    private func beforeMove(_ plan: VaultOperationPlan) -> Self? {
+        let moves = plan.moved.filter { $0.value == path }
+        guard let move = moves.first else { return plan.moved[path] == nil ? self : nil }
+        guard moves.count == 1, move.value.utf8.elementsEqual(path.utf8),
+              (plan.batchRoot ?? plan.relocationRoot) == vault else { return nil }
+        var earlier = self
+        earlier.path = move.key
+        return earlier
     }
 }

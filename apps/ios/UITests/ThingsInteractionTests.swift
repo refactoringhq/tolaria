@@ -61,6 +61,19 @@ final class ThingsInteractionTests: XCTestCase {
         XCTAssertTrue(skip.waitForNonExistence(timeout: 4))
     }
 
+    func testWelcomeOffersPrivateAccountHandoffBeforeOpeningTheBrowser() {
+        app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "1"
+        app.launch()
+        let signIn = app.buttons["welcome.account"].firstMatch
+        XCTAssertTrue(signIn.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        signIn.tap()
+        let local = app.buttons["account.local"].firstMatch
+        XCTAssertTrue(local.waitForExistence(timeout: 8))
+        capture("Account choices without contacting a server")
+        local.tap()
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 8))
+    }
+
     func testGetStartedOpensRealVaultChoicesWithoutCreatingAnything() {
         app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "1"
         app.launch()

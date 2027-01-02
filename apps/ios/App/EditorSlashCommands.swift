@@ -19,10 +19,13 @@ extension MarkdownSlashCommand {
 
 extension NoteTextView.Coordinator {
     func presentLink(for tool: MarkdownTool, selection: NSRange) -> Bool {
-        guard !sourceMode, blockTools != nil, case .apply(let action, nil) = tool else { return false }
+        guard blockTools != nil, case .apply(let action, nil) = tool else { return false }
         let wikilink = action == .wikilink && selection.length > 0
         guard action == .link || wikilink else { return false }
-        MarkdownLinkSession(editor: self, selection: selection, newWikilink: wikilink)?.present()
+        let session = MarkdownLinkSession(editor: self, selection: selection, newWikilink: wikilink)
+        // Keep raw Markdown template shortcuts away from existing links.
+        if sourceMode, session?.draft.existing != true { return false }
+        session?.present()
         return true
     }
 

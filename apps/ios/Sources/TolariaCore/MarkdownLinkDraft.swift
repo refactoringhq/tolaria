@@ -4,6 +4,7 @@ import Foundation
 struct MarkdownLinkDraft {
     private let snapshot: String
     private let originalTarget: String?
+    private let originalLabel: String?
     private let tables: TableSearchSurface
     let range: NSRange
     let label: String
@@ -25,6 +26,7 @@ struct MarkdownLinkDraft {
         tables = surface
         range = edit.range
         originalTarget = nil
+        originalLabel = nil
         label = ""
         destination = ""
         wiki = true
@@ -44,6 +46,7 @@ struct MarkdownLinkDraft {
             guard let adjusted = surface.linkSelection(selection), let selected = Range(adjusted, in: source),
                   source[..<selected.lowerBound].last != "!" else { return nil }
             originalTarget = nil
+            originalLabel = nil
             label = surface.decodedLabel(String(source[selected]), at: adjusted.location)
             destination = ""
             wiki = newWikilink
@@ -57,6 +60,7 @@ struct MarkdownLinkDraft {
         range = link.range
         originalTarget = target
         wiki = source[outer].hasPrefix("[[")
+        originalLabel = wiki ? nil : String(source[inner])
         destination = wiki ? target : ReadingImage.destination(target)
         let raw = surface.decodedLabel(String(source[inner]), at: link.content.location)
         if wiki {
@@ -80,18 +84,23 @@ struct MarkdownLinkDraft {
         proposedEdit(fields) != nil
     }
 
-    func edit(in text: String, label: String, destination: String) -> MarkdownEdit? {
-        let fields = LinkFields(label: label, destination: destination)
+    func edit(in text: String, fields: LinkFields) -> MarkdownEdit? {
         guard matches(text), let draft = proposedEdit(fields) else { return nil }
-        return tables.checked(draft, in: text, changes: [draft])
+        if let selected = fields.selected, !reopens(draft, as: selected) { return nil }
+        return tables.checked(draft, in: snapshot, changes: [draft])
+    }
+
+    private func reopens(_ draft: MarkdownEdit, as selected: MarkdownNoteTarget) -> Bool {
+        let result = draft.applying(to: snapshot)
+        guard let opened = Self(result, selection: draft.selection), opened.wiki == selected.wiki else { return false }
+        return opened.destination.utf8.elementsEqual(selected.destination.utf8)
     }
 
     private func proposedEdit(_ input: LinkFields) -> MarkdownEdit? {
         guard !input.label.contains(where: \.isNewline), !input.label.contains("\0") else { return nil }
-        let trimmed = input.destination.trimmingCharacters(in: .whitespaces)
-        guard let normalized = normalized(MarkdownLinkTarget(target: trimmed)) else { return nil }
+        guard let normalized = normalized(input) else { return nil }
         let fields = LinkFields(label: input.label, destination: normalized)
-        let draft = wiki ? wikiEdit(fields) : externalEdit(fields)
+        let draft = usesWiki(input) ? wikiEdit(fields) : externalEdit(fields)
         guard let draft, let span = Range(range, in: snapshot),
               !snapshot[span].utf8.elementsEqual(draft.replacement.utf8) else { return nil }
         return draft
@@ -104,16 +113,38 @@ struct MarkdownLinkDraft {
         return tables.checked(edit, in: text, changes: [edit])
     }
 
+    private func usesWiki(_ fields: LinkFields) -> Bool {
+        fields.mode?.usesWiki(for: self) ?? wiki
+    }
+
+    private func normalized(_ fields: LinkFields) -> String? {
+        if let choice = fields.selected {
+            return accepts(choice, for: fields) ? choice.destination : nil
+        }
+        let target = MarkdownLinkTarget(target: fields.destination.trimmingCharacters(in: .whitespaces))
+        switch fields.mode {
+        case .note: return target.local
+        case .web: return target.external
+        case nil: return normalized(target)
+        }
+    }
+
+    private func accepts(_ choice: MarkdownNoteTarget, for fields: LinkFields) -> Bool {
+        choice.wiki == usesWiki(fields) && fields.mode != .web &&
+            fields.destination.utf8.elementsEqual(choice.destination.utf8)
+    }
+
     private func normalized(_ target: MarkdownLinkTarget) -> String? {
         if wiki { return target.local }
-        let local = existing && !destination.contains(":")
-        if local, !target.target.contains(":") { return target.local }
+        if mode == .note, !target.path.contains(":") { return target.local }
         return target.external
     }
 
     struct LinkFields {
         let label: String
         let destination: String
+        var mode: Mode?
+        var selected: MarkdownNoteTarget?
     }
 
     private func wikiEdit(_ fields: LinkFields) -> MarkdownEdit? {
@@ -126,14 +157,19 @@ struct MarkdownLinkDraft {
     }
 
     private func externalEdit(_ fields: LinkFields) -> MarkdownEdit? {
-        let escaped = MarkdownLinkLabel(raw: fields.label.isEmpty ? fields.destination : fields.label).escaped
-        let visible = tables.encoded(escaped, at: tables.insertionPosition(range))
+        let visible = visibleLabel(fields)
         let replacement = "[" + visible + "](" + formatted(fields) + ")"
         let tokens = MarkdownSyntax.tokens(in: replacement)
         guard tokens.contains(where: { $0.kind == .link && $0.range.length == replacement.utf16.count }) else {
             return nil
         }
         return MarkdownEdit(range, replacement, selecting: NSRange(location: 1, length: visible.utf16.count))
+    }
+
+    private func visibleLabel(_ fields: LinkFields) -> String {
+        if let originalLabel, fields.label.utf8.elementsEqual(label.utf8) { return originalLabel }
+        let escaped = MarkdownLinkLabel(raw: fields.label.isEmpty ? fields.destination : fields.label).escaped
+        return tables.encoded(escaped, at: tables.insertionPosition(range))
     }
 
     private func formatted(_ fields: LinkFields) -> String {
@@ -195,12 +231,17 @@ extension URL {
 private struct MarkdownLinkTarget {
     let target: String
 
+    // Split before decoding so %23 in a filename cannot hide a scheme or traversal.
+    var path: String { String(target.prefix { $0 != "#" }) }
+
     var local: String? {
-        guard !target.contains(where: { "[]|<>".contains($0) }), safe else { return nil }
-        let decoded = target.removingPercentEncoding ?? target
+        guard !target.contains(where: { "[]|<>".contains($0) }), safe,
+              !(target.removingPercentEncoding ?? target).contains("\\") else { return nil }
+        if target.hasPrefix("#") { return target }
+        let decoded = path.removingPercentEncoding ?? path
         guard !decoded.contains(":"), !decoded.hasPrefix("/") else { return nil }
-        let path = decoded.hasPrefix("./") ? String(decoded.dropFirst(2)) : decoded
-        guard NoteLink(vault: "link", path: path) != nil else { return nil }
+        let relative = decoded.hasPrefix("./") ? String(decoded.dropFirst(2)) : decoded
+        guard NoteLink(vault: "link", path: relative) != nil else { return nil }
         return target
     }
 

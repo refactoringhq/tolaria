@@ -6,12 +6,17 @@ struct TrashPurge: Codable {
     let items: [TrashItem]
     let records: Set<UUID>
     let retained: Set<UUID>
+    // A replay of an older purge has no ownership evidence. Use delayed expiry.
+    var replacementPaths: [UUID: String]?
 
     func clean(in directory: URL) throws {
         try removeMembers(in: directory)
         for record in records {
             let folder = try workspaceFileURL(root: directory, path: record.uuidString)
-            if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let paths: Set<String> = replacementPaths?[record].map { [$0] } ?? []
+                try ReplacementRecovery.release(folder, aborted: false, purging: paths)
+            }
         }
     }
 
@@ -50,7 +55,8 @@ extension VaultHistoryState {
             throw WorkspaceTextRecoveryError.invalidRecord
         }
         let expired = released.subtracting(undo)
-        purge = TrashPurge(items: changes.items, records: expired, retained: changes.retained)
+        purge = TrashPurge(items: changes.items, records: expired, retained: changes.retained,
+                           replacementPaths: changes.replacementPaths)
         try JSONEncoder().encode(self).write(to: index, options: .atomic)
     }
 

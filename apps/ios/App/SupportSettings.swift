@@ -11,6 +11,7 @@ struct SupportSettings: View {
             }
             .accessibilityIdentifier("settings.privacy")
             ShortcutSettingsLink()
+            RecoveredChangesLink()
             NavigationLink { SupportHelp(draft: $draft, build: build) } label: {
                 SettingsLabel(tr("mobile.native.helpFeedback"), "question", .blue)
             }

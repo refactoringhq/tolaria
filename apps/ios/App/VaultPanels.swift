@@ -170,6 +170,8 @@ extension Workspace {
 struct SyncPanel: View {
     @Environment(Workspace.self) private var model
 
+    @State private var reconnect: FolderReconnectControls.Status = .ready
+
     private var comparing: Bool {
         !model.syncing && (model.gitReview != nil || model.review != nil)
     }
@@ -195,18 +197,25 @@ struct SyncPanel: View {
                     guard model.reviewID == revision, !model.busy else { return }
                     model.synchronize(choices: choices.mapValues(\.rawValue))
                 }
-                .disabled(model.busy)
+                .disabled(model.busy || reconnect == .checking)
                 .id(revision)
             } else if model.linked {
                 Section {
                     Button(tr("status.sync.now"), phosphor: "arrows-clockwise") { model.synchronize() }
-                        .disabled(model.busy)
+                        .disabled(model.busy || reconnect == .checking)
                 } footer: {
                     if !model.syncNeedsAttention { Text(tr("mobile.vaults.folderLinked")) }
                 }
             }
+            if model.linked, !model.gitVault, !model.syncing, let vault = model.active, let store = model.store {
+                FolderReconnectControls(status: $reconnect, vault: vault, store: store).id(vault)
+            }
             NavigationLink(tr("status.vault.manageWorkspaces")) { VaultManager() }
+                .disabled(reconnect == .checking)
         }
+        .defersVaultChange(while: model.linked && !model.gitVault)
+        .onChange(of: model.active) { reconnect = .ready }
+        .onChange(of: model.syncing) { reconnect = .ready }
         .navigationTitle(tr(comparing ? "mobile.sync.review" : "mobile.sync.action"))
         // Settings can present this panel without changing the root sheet.
         .onChange(of: model.conflicts.pending, initial: true) { _, notice in
@@ -217,9 +226,11 @@ struct SyncPanel: View {
     private var syncOverview: some View {
         VStack(spacing: 8) {
             TolariaEmblem(icon: syncVisual.icon, tint: syncVisual.tint)
-            Text(model.syncStatus)
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            if !accessRestored {
+                Text(model.syncStatus)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+            }
             Text(verbatim: model.active?.label ?? tr("menu.vault"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -228,7 +239,12 @@ struct SyncPanel: View {
         .padding(.vertical, 8)
     }
 
+    private var accessRestored: Bool {
+        reconnect == .restored && model.linked && model.syncPresentation == .failed
+    }
+
     private var syncVisual: (icon: String, tint: Color) {
+        if accessRestored { return ("folder-open", .accentColor) }
         if model.syncing { return ("arrows-clockwise", .accentColor) }
         guard model.remoteVault else { return ("folder", .accentColor) }
         if model.syncPresentation == .conflict || model.syncPresentation == .authentication {

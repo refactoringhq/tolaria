@@ -80,23 +80,39 @@ struct MarkdownCatalog {
         matching(source ?? media, query: match.query.folded) { $0.name.folded + " " + $0.path.folded }.map(\.choice)
     }
 
+    /// A target picker can start with an empty query. Return exact vault identities,
+    /// never a display title that could identify more than one document.
+    func linkPaths(matching term: String) -> [String] {
+        let query = term.trimmingCharacters(in: .whitespacesAndNewlines).folded
+        guard !query.isEmpty else { return entries.prefix(10).map(\.path) }
+        return ranked(NoteQuery(text: query, person: false)).matches.map(\.identity.path)
+    }
+
     private func notes(for match: MarkdownCompletion) -> [MarkdownChoice] {
         let query = match.query.folded
         guard !query.isEmpty else { return [] }
-        let person = match.trigger == .person
+        let result = ranked(NoteQuery(text: query, person: match.trigger == .person))
+        return result.matches.map {
+            let item = $0.identity
+            let title = (result.counts[item.title] ?? 0) > 1 ? item.qualifiedTitle : item.title
+            return MarkdownChoice(trigger: match.trigger, title: title, insertion: "[[" + item.linkTarget + "]]")
+        }
+    }
+
+    private struct NoteQuery {
+        let text: String
+        let person: Bool
+    }
+
+    private func ranked(_ query: NoteQuery) -> (matches: [Ranked], counts: [String: Int]) {
         var top = [Ranked]()
         var titleCounts = [String: Int]()
-        for entry in entries {
-            if person && !entry.isPerson(matching: query) { continue }
+        for entry in entries where entry.eligible(for: query) {
             guard let score = entry.rank(query) else { continue }
             titleCounts[entry.title, default: 0] += 1
             insert(Ranked(identity: entry, rank: score), into: &top)
         }
-        return top.map {
-            let item = $0.identity
-            let title = (titleCounts[item.title] ?? 0) > 1 ? item.qualifiedTitle : item.title
-            return MarkdownChoice(trigger: match.trigger, title: title, insertion: "[[" + item.linkTarget + "]]")
-        }
+        return (top, titleCounts)
     }
 
     private func insert(_ candidate: Ranked, into top: inout [Ranked]) {
@@ -146,11 +162,12 @@ struct MarkdownCatalog {
             return title + " (" + (folder.isEmpty ? "/" : folder) + ")"
         }
 
-        func isPerson(matching query: String) -> Bool {
-            person && ([name] + aliases).contains { $0.contains(query) }
+        func eligible(for query: NoteQuery) -> Bool {
+            !query.person || (person && ([name] + aliases).contains { $0.contains(query.text) })
         }
 
-        func rank(_ query: String) -> Int? {
+        func rank(_ term: NoteQuery) -> Int? {
+            let query = term.text
             if name == query { return 0 }
             let alternatives = aliases + [filename, filename.stem]
             if alternatives.contains(query) { return 1 }

@@ -42,6 +42,10 @@ This is a source comparison against mobile revision `b258dfdb1a`. Each row descr
 | V34 | `NativeFileActions`, `AssetReader`, `AttachmentStore`, `NoteExportPreview` | Enables Files sharing and in-place access, imports a file, browses a folder, opens or shares prepared copies and exports PDF. A provider can override the requested starting folder. The editor consumes an import result once and ignores stale requests before copying. |
 | V35 | `Info.plist`, `Icons.xcassets`, `WorkspaceRoot`, `MarkdownTextInput` | Scene, icon and keyboard support includes pane and editor shortcuts. Check Escape across sheets and an external keyboard on hardware. The iPad test exercises Down with the list hidden and visible. |
 
+## Renewing Files access
+
+From Sync, Reconnect folder checks the active working copy, the primary vault catalog and the saved grant. Selecting a folder with the same name is insufficient. The new bookmark must resolve back to the original folder before replacing the grant. Cancellation and failed checks leave local edits and the previous grant intact. Reconnecting does not start a transfer. Normal scheduling can resume after dismissal. See [the disposable test cases](Verification.md#organize-search-and-recovery).
+
 ## Public GitHub checks
 
 [PublicGitHubTests](../UITests/PublicGitHubTests.swift) exercises the installed app, GitHub HTTPS transport and the editor on a fresh disposable simulator. Use a separate test device for each run. Leave GitHub signed out, AutoGit off and the public checkout unedited. The flow requires no credentials or pushes. The live tests are opt-in so an offline suite stays deterministic.

@@ -14,7 +14,7 @@ struct NoteList: View {
     @State private var collapsed = false
     @Environment(\.tabletColumnSpace) private var columnSpace
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var customizing = false
+    @State private var panel = CollectionPanel()
     @State private var editMode: EditMode = .inactive
     @State private var marked = MarkedNotes()
     @State private var moving: SelectionMove?
@@ -36,7 +36,7 @@ struct NoteList: View {
         return model.board == nil
     }
 
-    private var presentingSheet: Bool { editingView != nil || editingType != nil || customizing || moving != nil }
+    private var presentingSheet: Bool { editingView != nil || editingType != nil || panel.active || moving != nil }
     private var acceptsArrows: Bool { deletion == nil && !presentingSheet }
 
     private func filtered(_ rows: [Note]) -> [Note] {
@@ -180,7 +180,9 @@ struct NoteList: View {
         .modifier(TabletListTracking(tablet: tablet, query: $query, sortByTitle: sortByTitle))
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
-        .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope).workspaceSheet() }
+        .modifier(CollectionPresentation(panel: $panel, query: $query, searching: $searching, sortByTitle: $sortByTitle,
+                                         editMode: $editMode, title: title, canSelect: canSelect,
+                                         canSort: !customOrder && model.board == nil))
         .defersVaultChange(while: presentingSheet || deletion != nil)
         .sheet(item: $editingType) { TypeEditor(draft: $0).workspaceSheet() }
         .onChange(of: model.showArchived) { resetList() }
@@ -270,7 +272,7 @@ private extension NoteList {
         searching = false
         query = ""
         window = LibraryWindow()
-        customizing = false
+        panel = CollectionPanel()
         finish()
     }
 
@@ -347,20 +349,6 @@ private extension NoteList {
         }
     }
 
-    @ViewBuilder var sorting: some View {
-        if let current = model.currentView {
-            if current.editable {
-                Button(tr("sidebar.action.editView"), phosphor: "sliders-horizontal") { editingView = current }
-            }
-        } else if model.board == nil && (model.selectedType?.definition?.sort ?? "").isEmpty {
-            let order = model.scope == .favorites ? "mobile.native.favoriteOrder" : "noteList.sort.modified"
-            Picker(tr("noteList.title.notes"), selection: $sortByTitle) {
-                Text(tr(order)).tag(false)
-                Text(tr("noteList.sort.title")).tag(true)
-            }
-        }
-    }
-
     var more: some View {
         Menu {
             Button(tr("mobile.native.filter"), phosphor: "funnel-simple") { searching = true }
@@ -371,17 +359,19 @@ private extension NoteList {
                 }
                 .accessibilityIdentifier("library.edit")
             }
+            Button(tr("mobile.swipe.organize"), phosphor: "sliders-horizontal") { panel.page = .organize }
+                .accessibilityIdentifier("library.organize")
             Button(tr("sidebar.action.createFolder"), phosphor: "folder-plus") {
                 model.fileAction = .createFolder(model.currentFolder)
             }
             if model.scope == .all || model.scope == .inbox {
-                Button(tr("mobile.native.listSettings"), phosphor: "sliders-horizontal") { customizing = true }
+                Button(tr("mobile.native.listSettings"), phosphor: "sliders-horizontal") { panel.page = .fields }
                     .accessibilityIdentifier("library.customize")
             }
             if let section = model.selectedType {
                 Button(tr("menu.edit"), phosphor: "sliders-horizontal") { editingType = section.draft }
             }
-            sorting
+            CollectionSorting(sortByTitle: $sortByTitle, editingView: $editingView)
             Button(tr("command.note.newType"), phosphor: "tag") { model.presented = .newType }
             Button(tr("command.note.undo"), phosphor: "arrow-u-up-left") { model.undo() }
                 .disabled(model.lastOperation?.canUndo != true)

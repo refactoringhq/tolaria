@@ -1,5 +1,12 @@
 # Editor implementation
 
+## Studio editing changes
+
+- **Note links**. The destination picker searches notes by title, alias and path. Change target preserves Markdown and wiki labels and fragments. A late selection is bound to the original editor, source and mode. Check raw Markdown offsets with frontmatter and verify Cancel and Undo separately.
+- **Versions**. Eligible local drafts offer confirmed in-place restore alongside Restore as a copy. The operation rechecks the note identity and version proof, then preserves the displaced text in history.
+- **Search**. Find in note remains separate from the [reviewed multi-note replacement](Verification.md#organize-search-and-recovery). Check headings, code and link text before confirming.
+
+
 [Requirements and React Native sources](Editing.md) · [Swift views](../App/) · [Document and storage code](../Sources/TolariaCore/) · [Swift fixtures](../Tests/TolariaCoreTests/)
 
 The comparison uses mobile revision `860b4a1f1`. These are source paths and differences. Device behavior, accessibility, byte-for-byte readback and interruption testing need independent evidence.

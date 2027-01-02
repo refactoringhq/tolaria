@@ -16,7 +16,7 @@ struct WelcomeIntroduction: View {
             let phone = bounds.size.width < 600
             let height = phone || textSize >= .xxLarge ? bounds.size.height : min(574, bounds.size.height)
             ZStack(alignment: phone ? .bottom : .center) {
-                Color.black.opacity(0.27).ignoresSafeArea()
+                Color.black.opacity(phone ? 0.30 : 0.39).ignoresSafeArea()
                 intro(height: height, phone: phone)
                     .frame(width: phone ? bounds.size.width : 438, height: height)
                     .background {
@@ -45,7 +45,8 @@ struct WelcomeIntroduction: View {
                     .padding(.bottom, 18)
                 headline
                     .foregroundStyle(scheme == .dark ? Color.white : Phosphor.color("#191B22"))
-                    .font(.custom("InterTight-Bold", size: 42, relativeTo: .largeTitle))
+                    .font(.custom("InterTight-Bold", size: phone ? 42 : 40, relativeTo: .largeTitle))
+                    .tracking(textSize.isAccessibilitySize ? 0 : -0.85)
                     .frame(maxWidth: 276)
                     .padding(.bottom, 10)
                     .accessibilityAddTraits(.isHeader)
@@ -56,7 +57,7 @@ struct WelcomeIntroduction: View {
                     .frame(maxWidth: 286)
                     .padding(.bottom, 16)
                 Spacer(minLength: 0)
-                actions
+                actions(phone: phone)
             }
             .multilineTextAlignment(.center)
             .padding(.top, phone ? 36 : 56)
@@ -82,7 +83,7 @@ struct WelcomeIntroduction: View {
         .accessibilityLabel(title)
     }
 
-    private var actions: some View {
+    private func actions(phone: Bool) -> some View {
         VStack(spacing: 10) {
             Button { open(.welcomeSetup) } label: {
                 Text(tr("mobile.native.getStarted"))
@@ -97,13 +98,13 @@ struct WelcomeIntroduction: View {
                     .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.bordered)
-            .tint(scheme == .dark ? blue : Phosphor.color("#637695"))
+            .tint(scheme == .dark ? blue : Phosphor.color(phone ? "#637695" : "#A1C2FF"))
             .foregroundStyle(blue)
             .buttonBorderShape(.roundedRectangle(radius: 13))
             .accessibilityIdentifier("welcome.explore")
-            Button(tr("mobile.vaults.signIn")) { open(.welcomeGitHub) }
+            Button(tr("mobile.native.hostedSignIn")) { open(.welcomeAccount) }
                 .frame(minHeight: 44)
-                .accessibilityIdentifier("welcome.github")
+                .accessibilityIdentifier("welcome.account")
         }
         .font(.custom("InterVariable-TextMedium", size: 15, relativeTo: .body))
     }
@@ -149,7 +150,10 @@ private struct WelcomePapers: View {
                 }
                 .rotationEffect(.degrees(17)).offset(x: 25, y: 5)
             paper(Color.white)
-                .overlay { PhosphorMark("drop", size: 53, filled: true).foregroundStyle(Phosphor.color("#155DFF")) }
+                .overlay {
+                    TolariaDrop().fill(Phosphor.color("#155DFF"), style: FillStyle(eoFill: true))
+                        .frame(width: 34, height: 47)
+                }
                 .rotationEffect(.degrees(-4)).offset(y: -2)
             PhosphorMark("sparkle", size: 26)
                 .foregroundStyle(.tint)
