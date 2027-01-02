@@ -13,6 +13,7 @@ struct TelemetryEvent: Sendable {
     static let selectionMoved = Self("mobile_selection_moved")
     static let trashRestored = Self("mobile_trash_restored")
     static let trashPurged = Self("mobile_trash_purged")
+    static let markdownImported = Self("mobile_markdown_imported")
     static let noteCreated = Self("note_created")
     static let noteDeleted = Self("note_deleted")
     static let fileDeleted = Self("mobile_file_deleted")

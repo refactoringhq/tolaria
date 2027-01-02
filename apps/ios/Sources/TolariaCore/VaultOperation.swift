@@ -96,6 +96,7 @@ struct VaultChange: Sendable {
     var recoveredStorage = false
     var resumedAction = false
     var completedSubmission: UUID?
+    var rolledBackSubmission: UUID?
     var trashRevision: UUID?
     var relocatedContent: Data?
     var relocationEdits: [VaultRevision] = []

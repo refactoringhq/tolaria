@@ -27,7 +27,7 @@ final class Workspace {
     private(set) var collectionChoice = UUID()
     var showArchived = false
     var history = NavigationHistory()
-    var recents = SearchRecents()
+    let recentSearches = QuickFindHistory()
     var pages: [PhonePage] = [.list]
     @ObservationIgnored var splitEditor = false
     var workspaceSheets = Set<UUID>()
@@ -274,7 +274,7 @@ extension Workspace {
         definitions = [:]
         savedViews = []
         viewState = SavedViewState()
-        recents = SearchRecents()
+        recentSearches.clear()
         fileAction = nil
         linkedAsset = nil
         listRequests.clear()

@@ -170,12 +170,17 @@ extension VaultOperationPlan {
     }
 
     mutating func stageNewFile(_ note: Note, record: URL) throws {
+        _ = try stageNewFile(Data(note.source.utf8), path: note.path, record: record)
+    }
+
+    mutating func stageNewFile(_ data: Data, path: String, record: URL) throws -> URL {
         let identifier = UUID()
         let archived = try workspaceFileURL(root: record, path: identifier.uuidString)
-        try Data(note.source.utf8).write(to: archived, options: .withoutOverwriting)
-        let transfer = try VaultTransfer(from: .archive(identifier), to: .file(note.path), observing: archived)
+        try data.write(to: archived, options: .withoutOverwriting)
+        let transfer = try VaultTransfer(from: .archive(identifier), to: .file(path), observing: archived)
         transfers.append(transfer)
-        created.insert(note.path)
+        created.insert(path)
+        return archived
     }
 
     private mutating func updateType(_ before: Note, revision: Note, catalog: VaultOperationCatalog) throws {

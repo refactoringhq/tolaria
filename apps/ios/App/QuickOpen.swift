@@ -127,7 +127,7 @@ private struct QuickOpenResults: View {
     @ViewBuilder private var restingHeader: some View {
         if resting {
             quickCollectionsStrip
-            recentQueries
+            recentQueries(model.recentSearches.queries(in: model.library))
         }
     }
 
@@ -224,10 +224,11 @@ private struct QuickOpenResults: View {
             model.open(note, query: note.archived ? "" : search)
         case .asset(let file):
             let vault = model.active?.id
+            let visit = model.recentSearches.begin(search)
             model.pendingCommand = { [weak model] in
                 guard let model, model.active?.id == vault, model.presented == nil,
                       model.assets.contains(file.path) else { return }
-                model.recents.remember(query: search, path: file.path)
+                model.recentSearches.finish(visit, path: file.path)
                 model.linkedAsset = file
             }
             model.presented = nil
@@ -266,10 +267,10 @@ private struct QuickOpenResults: View {
         }
     }
 
-    @ViewBuilder private var recentQueries: some View {
-        if !model.recents.queries.isEmpty {
+    @ViewBuilder private func recentQueries(_ queries: [String]) -> some View {
+        if !queries.isEmpty {
             Section(tr("noteList.recentSearches")) {
-                ForEach(model.recents.queries, id: \.self) { previous in
+                ForEach(queries, id: \.self) { previous in
                     Button(previous, phosphor: "clock") { query = previous }
                         .listRowBackground(Color.clear)
                 }
@@ -359,7 +360,7 @@ private extension QuickOpenResults {
         if target.explicit {
             return response?.request == target ? response?.matches ?? [] : []
         }
-        return model.library.destinations("", recent: model.recents, within: within, archived: archived)
+        return model.recentSearches.destinations(in: model.library, within: within, archived: archived)
     }
 
     func awaitingResults(for target: QuickFindRequest) -> Bool {

@@ -80,19 +80,8 @@ struct BatchMoveRollback: Codable {
         let fingerprint: WorkspaceEntryFingerprint
 
         func unchanged(at file: URL) throws -> Bool {
-            guard matchesIdentity(file) else { return false }
-            return try workspaceEntryFingerprint(file) == fingerprint && matchesIdentity(file)
-        }
-
-        private func matchesIdentity(_ file: URL) -> Bool {
-            #if canImport(Darwin)
-            return LocalVersionIdentity(file) == identity
-            #else
-            // Linux Foundation exposes ctime as creationDate. A rename changes ctime.
-            guard let actual = LocalVersionIdentity(file) else { return false }
-            return actual.device == identity.device && actual.number == identity.number &&
-                actual.modified == identity.modified
-            #endif
+            guard identity.matchesTransfer(at: file) else { return false }
+            return try workspaceEntryFingerprint(file) == fingerprint && identity.matchesTransfer(at: file)
         }
 
         func requiresReturn() throws -> Bool {
@@ -102,5 +91,18 @@ struct BatchMoveRollback: Codable {
             }
             return true
         }
+    }
+}
+
+extension LocalVersionIdentity {
+    func matchesTransfer(at file: URL) -> Bool {
+        #if canImport(Darwin)
+        return LocalVersionIdentity(file) == self
+        #else
+        // Linux Foundation exposes ctime as creationDate. A rename changes ctime.
+        guard let actual = LocalVersionIdentity(file) else { return false }
+        return actual.device == self.device && actual.number == self.number &&
+            actual.modified == self.modified
+        #endif
     }
 }

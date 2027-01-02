@@ -153,7 +153,7 @@ struct StartupScreen: View {
         let count = windowRows.count
         return ForEach(rows) { note in
             row(note)
-                .listRowInsets(EdgeInsets())
+                .libraryRowInsets(lastOnPhone: !split && rows.last?.path == note.path)
                 .onAppear { if edge == note.path { window.reveal(after: count) } }
         }
     }

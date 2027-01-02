@@ -35,6 +35,26 @@ final class FilePreviewTests: XCTestCase {
         capture("Returned to fit")
     }
 
+    func testImageActionsTrackBothTheZoomButtonAndGesture() throws {
+        try open("Buoys.png")
+        let zoom = app.buttons["file.image.zoom"].firstMatch
+        let caption = app.staticTexts["file.image.path"].firstMatch
+        XCTAssertTrue(zoom.wait(for: \.label, toEqual: "Zoom to 200%", timeout: 6))
+        XCTAssertTrue(caption.label.contains("Buoys.png") && caption.label.contains("Read only"))
+        XCTAssertTrue(app.buttons["file.share"].firstMatch.isHittable)
+        zoom.tap()
+        XCTAssertTrue(zoom.wait(for: \.label, toEqual: "Fit to window", timeout: 4))
+        XCTAssertEqual(magnification, 2, accuracy: 0.02)
+        XCTAssertEqual(centerFraction, 0.5, accuracy: 0.02)
+        capture("Image at twice fitted size")
+        viewport.doubleTap()
+        XCTAssertTrue(zoom.wait(for: \.label, toEqual: "Zoom to 200%", timeout: 4))
+        checkFit()
+        viewport.doubleTap()
+        tap("file.image.zoom")
+        checkFit()
+    }
+
     func testMagnificationSurvivesRotation() throws {
         try open("Buoys.png")
         XCTAssertTrue(image.waitForExistence(timeout: 6))

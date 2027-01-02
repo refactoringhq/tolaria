@@ -10,55 +10,68 @@ struct TrashList: View {
     @State private var filter = false
     @State private var query = ""
     @State private var ascending = false
+    @State private var revision = UUID()
+    @State private var index: TrashSearchIndex?
+    @State private var selection: TrashSelection?
     let tablet: Bool
 
     private var toolbarTitle: Bool { tablet && textSize <= .xLarge }
+    private var title: String { tr(filter ? "mobile.native.quickFind" : "mobile.native.trash") }
+    private var searchRevision: UUID? {
+        filter && !query.folded.isEmpty && !entries.isEmpty && !model.busy ? revision : nil
+    }
+    private var indexing: Bool { searchRevision != nil && index == nil }
 
     private var rows: [TrashItem] {
-        let result = query.isEmpty ? entries : entries.filter { $0.path.localizedCaseInsensitiveContains(query) }
+        let result = (index ?? TrashSearchIndex()).matching(query, in: entries)
         return ascending ? Array(result.reversed()) : result
     }
 
     var body: some View {
+        let results = rows
         Group {
             if failed {
                 TrashFailure(retry: load)
             } else if loaded {
-                list
+                list(results)
             } else {
                 ProgressView()
             }
         }
-        .navigationTitle(collapsed ? tr("mobile.native.trash") : "")
+        .navigationTitle(collapsed ? title : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
         .toolbar {
             if toolbarTitle {
-                TabletCollectionHeading(title: tr("mobile.native.trash"), count: rows.count)
+                TabletCollectionHeading(title: title, count: results.count)
             }
-            ToolbarItem(placement: .topBarTrailing) { more }
+            ToolbarItem(placement: .topBarTrailing) { more(results) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            LibraryBar(filtering: $filter, query: $query, selection: nil, tablet: tablet)
+            LibraryBar(filtering: $filter, query: $query, selection: nil, tablet: tablet, beginSearch: {
+                filter = true
+            })
         }
         .modifier(TabletListTracking(tablet: tablet, query: .constant(""), sortByTitle: false))
         .task(id: model.busy) { if !model.busy { await load() } }
+        .task(id: searchRevision) { await indexTrash() }
+        .onChange(of: model.presented == .search) { if model.presented == .search { endSearch() } }
+        .onChange(of: results) { followResults(results) }
+        .sheet(item: $selection) { TrashSelectionSheet(selection: $0).workspaceSheet() }
         .refreshable { await load() }
     }
 
-    private var list: some View {
+    private func list(_ rows: [TrashItem]) -> some View {
         let groups = Dictionary(grouping: rows) { Calendar.current.startOfDay(for: $0.removed) }
         let days = groups.keys.sorted { ascending ? $0 < $1 : $0 > $1 }
         let headings = LibraryDatePolicy().headings(for: days, tablet: tablet)
         return List {
             if !toolbarTitle {
-                LibraryCollectionHeader(title: tr("mobile.native.trash"), count: rows.count, tablet: tablet,
+                LibraryCollectionHeader(title: title, count: rows.count, tablet: tablet,
                                         collapsed: $collapsed)
             }
-            if entries.isEmpty {
-                empty
-                    .listRowSeparator(.hidden)
-            }
+            if filter { searchScope }
+            if rows.isEmpty { emptyResults }
             ForEach(days, id: \.self) { date in
                 if let heading = headings[date] { LibraryDate(heading: heading, tablet: tablet) }
                 ForEach(groups[date] ?? []) { item in
@@ -71,6 +84,60 @@ struct TrashList: View {
         }
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, tablet ? 18 : 30)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    @ViewBuilder private var emptyResults: some View {
+        if entries.isEmpty {
+            empty.listRowSeparator(.hidden)
+        } else if !indexing {
+            PhosphorUnavailable(tr("noteList.noResults"), phosphor: "magnifying-glass")
+                .listRowSeparator(.hidden)
+        }
+    }
+
+    private var searchScope: some View {
+        VStack(spacing: 10) {
+            Picker(tr("mobile.native.searchTrash"), selection: Binding(get: { true }, set: { local in
+                if !local {
+                    endSearch()
+                    model.presented = .search
+                }
+            })) {
+                Text(tr("sidebar.nav.allNotes")).tag(false)
+                Text(tr("mobile.native.trash")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("trash.scope")
+            if indexing { ProgressView() }
+            if index?.partial == true {
+                Text(tr("mobile.native.trashSearchPartial")).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .listRowSeparator(.hidden)
+    }
+
+    private func endSearch() {
+        index = nil
+        query = ""
+        filter = false
+    }
+
+    private func indexTrash() async {
+        guard let source = searchRevision, let operations = model.operations else { index = nil; return }
+        guard let snapshot = try? await TrashSearchIndex.read(entries, load: { try await operations.trashNote($0) }),
+              !Task.isCancelled, source == searchRevision, operations === model.operations else { return }
+        index = snapshot
+    }
+
+    private func followResults(_ results: [TrashItem]) {
+        guard tablet, !model.busy, model.browsingTrash, selection == nil else { return }
+        if let current = model.trashedNote, results.contains(current) { return }
+        if let first = results.first {
+            model.openTrashPreview(first)
+        } else {
+            model.pages = [.trash]
+        }
     }
 
     private var empty: some View {
@@ -85,8 +152,16 @@ struct TrashList: View {
         .padding(.top, 56)
     }
 
-    private var more: some View {
+    private func more(_ results: [TrashItem]) -> some View {
         Menu {
+            Button(tr("mobile.native.selectNotes"), phosphor: "check-circle") {
+                selection = TrashSelection(results)
+            }
+            .disabled(!model.canApplySelection || indexing || results.isEmpty || failed)
+            Button(tr("mobile.native.quickFind"), phosphor: "magnifying-glass") {
+                endSearch()
+                model.presented = .search
+            }
             Button(tr(ascending ? "noteList.sort.descending" : "noteList.sort.ascending"),
                    phosphor: ascending ? "sort-descending" : "sort-ascending") { ascending.toggle() }
             Button(tr("command.note.undo"), phosphor: "arrow-u-up-left") { model.undo() }
@@ -106,6 +181,8 @@ struct TrashList: View {
         do {
             let items = try await operations.trashItems()
             guard !Task.isCancelled, model.operations === operations, model.browsingTrash else { return }
+            revision = UUID()
+            index = nil
             entries = items
             loaded = true
             failed = false

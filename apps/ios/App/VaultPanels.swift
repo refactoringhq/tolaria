@@ -57,6 +57,7 @@ struct VaultManager: View {
                 NavigationLink { CreateVault() } label: {
                     vaultAction("status.vault.createEmpty", icon: "plus")
                 }
+                MarkdownImportLink()
                 Button {
                     folder.open(FolderOrigin(vault: model.active))
                 } label: {

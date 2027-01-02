@@ -5,6 +5,12 @@ struct VaultFeedback: Identifiable {
     let key: String
     let renamedNote: String?
 
+    init?(markdownImport result: VaultChange) {
+        guard result.canUndo, !result.changedPaths.isEmpty else { return nil }
+        key = "mobile.workspace.action.multiple"
+        renamedNote = nil
+    }
+
     init?(_ operation: VaultOperation, result: VaultChange) {
         guard result.canUndo, !result.changedPaths.isEmpty, let reason = Self.reason(operation) else { return nil }
         key = "mobile.workspace.action." + reason

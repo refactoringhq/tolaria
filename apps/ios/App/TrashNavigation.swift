@@ -49,6 +49,35 @@ extension Workspace {
         }
     }
 
+    func restoreTrashSelection(_ selection: TrashSelection) {
+        guard browsingTrash, canApplySelection, let operations, !selection.chosen.isEmpty else { return }
+        perform("mobile.native.trashRestoreError") { [self] in
+            await selection.restore(prepare: {
+                try requireCurrentTrash(operations)
+                if try await recoverOperations() != nil { throw WorkspaceFileError.externalChange }
+                try await preserveExclusions()
+            }, destination: { item in
+                try requireCurrentTrash(operations)
+                let target = try await operations.trashDestination(item)
+                return target.reason == .original ? target.path : nil
+            }, write: { item in
+                try requireCurrentTrash(operations)
+                let result = try await operations.restoreTrash(item, to: item.path)
+                if !result.resumedAction {
+                    if trashedNote == item { pages = [.trash] }
+                    state.telemetry.capture(.trashRestored)
+                }
+                return result
+            }, refresh: { try await reflect($0) })
+        }
+    }
+
+    private func requireCurrentTrash(_ store: VaultOperations) throws {
+        guard browsingTrash, operations === store, foreground, !syncing, !listRequests.hasPendingNavigation else {
+            throw WorkspaceFileError.externalChange
+        }
+    }
+
     private func applyTrashChange(
         _ item: TrashItem, destination: String?, on operations: VaultOperations
     ) async throws -> VaultChange {

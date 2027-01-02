@@ -1,309 +1,273 @@
 import SwiftUI
 
-/// Progressive spotlight onboarding inspired by Things 3: starts with a calm
-/// centered Welcome card, then highlights Tolaria's core workflow step by step
-/// with crisp blue rounded halos and anchored pointer popovers.
-struct WelcomeTour: View {
+/// The spotlight follows the displayed control through changes in window
+/// width, sheet presentation, list width and Dynamic Type.
+private struct WelcomeTargets: PreferenceKey {
+    static let defaultValue: [WelcomeTourStep: Anchor<CGRect>] = [:]
+
+    static func reduce(value: inout [WelcomeTourStep: Anchor<CGRect>],
+                       nextValue: () -> [WelcomeTourStep: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, latest in latest }
+    }
+}
+
+extension View {
+    func welcomeTarget(_ step: WelcomeTourStep) -> some View {
+        anchorPreference(key: WelcomeTargets.self, value: .bounds) { [step: $0] }
+    }
+}
+
+struct WelcomeOverlay: ViewModifier {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHidden(model.welcomeStep != nil)
+            .allowsHitTesting(model.welcomeStep == nil)
+            .overlayPreferenceValue(WelcomeTargets.self) { targets in
+                if let step = model.welcomeStep {
+                    GeometryReader { proxy in
+                        WelcomeTour(step: step, size: proxy.size, target: targets[step].map { proxy[$0] })
+                    }
+                    .workspaceSheet()
+                    .accessibilityAddTraits(.isModal)
+                    .transition(.opacity)
+                }
+            }
+            .animation(reduced ? nil : .easeOut(duration: 0.18), value: model.welcomeStep)
+    }
+}
+
+private struct WelcomeTour: View {
+    @Environment(Workspace.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var openedGuide: String?
     let step: WelcomeTourStep
+    let size: CGSize
+    let target: CGRect?
 
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
-            VStack(spacing: 0) {
-                stage
-                    .frame(maxWidth: 400, maxHeight: .infinity)
-                    .padding(.horizontal, 20)
-                progressDots
-                    .padding(.bottom, 18)
+        if step == .welcome {
+            WelcomeIntroduction {
+                if model.pages.isEmpty && model.editor == nil { model.show(model.scope, archived: model.showArchived) }
+                model.welcomeStep = .capture
             }
-        }
-        .workspaceSheet()
-        .accessibilityAddTraits(.isModal)
-        .background {
-            Button(tr("mobile.native.welcomeSkip")) { model.finishWelcomeTour() }
-                .keyboardShortcut(.cancelAction)
-                .frame(width: 0, height: 0)
-                .clipped()
-                .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder private var stage: some View {
-        switch step {
-        case .welcome:
-            welcomeCard
-        case .inbox:
-            inboxSpotlight
-        case .structure:
-            structureSpotlight
-        case .vaults:
-            vaultsSpotlight
-        }
-    }
-
-    private var welcomeCard: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            TolariaCard(cornerRadius: 28) {
-                VStack(spacing: 18) {
-                    HStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color.accentColor)
-                            PhosphorMark("files", size: 22).foregroundStyle(.white)
-                        }
-                        .frame(width: 40, height: 40)
-                        Text(verbatim: "Tolaria")
-                            .font(.largeTitle.weight(.bold))
-                            .tracking(-0.8)
+        } else {
+            let position = LessonPosition(size: size, target: target, largeText: textSize.isAccessibilitySize)
+            ZStack(alignment: .topLeading) {
+                shade(position.target)
+                if let target = position.target { halo(target) }
+                TolariaCard(cornerRadius: 21) {
+                    ViewThatFits(in: .vertical) {
+                        lesson.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { lesson }
                     }
-                    .padding(.top, 6)
-                    Text(tr("mobile.native.welcomeBody"))
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ctaButton(tr("mobile.native.welcomeStart"))
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 26)
+                .frame(width: position.region.width, height: position.region.height, alignment: position.alignment)
+                .offset(x: position.region.minX, y: position.region.minY)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("welcome.card")
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("welcome.card")
-            skipButton
-            Spacer()
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
     }
 
-    private var inboxSpotlight: some View {
-        VStack(spacing: 0) {
-            Spacer().frame(maxHeight: 54)
-            spotlightGroup(highlighted: true) {
-                WelcomeSpotlightRow(title: tr("sidebar.nav.inbox"), icon: "tray", tint: .accentColor,
-                                    count: model.count(for: .inbox))
-            }
-            WelcomePointerCard(
-                title: tr("mobile.native.welcomeInboxTitle"),
-                bodyText: tr("mobile.native.welcomeInboxBody"),
-                actionLabel: tr("onboarding.ai.continue"),
-                beakAlignment: .center,
-                action: advance
-            )
-            .padding(.top, 10)
-            skipButton.padding(.top, 12)
-            Spacer()
-        }
-    }
-
-    private var structureSpotlight: some View {
-        VStack(spacing: 8) {
-            Spacer().frame(maxHeight: 36)
-            spotlightGroup(highlighted: false) {
-                WelcomeSpotlightRow(title: tr("sidebar.nav.inbox"), icon: "tray", tint: .accentColor,
-                                    count: model.count(for: .inbox))
-            }
-            spotlightGroup(highlighted: true) {
-                VStack(spacing: 0) {
-                    WelcomeSpotlightRow(title: tr("sidebar.nav.allNotes"), icon: "files", tint: .accentColor,
-                                        count: model.count(for: .all))
-                    WelcomeSpotlightRow(title: sidebarHeading("sidebar.group.favorites"), icon: "star", tint: .orange,
-                                        filled: true, count: model.favoriteRows.count)
-                    WelcomeSpotlightRow(title: sidebarHeading("sidebar.group.views"), icon: "funnel-simple",
-                                        tint: .green, count: model.savedViews.count)
-                    WelcomeSpotlightRow(title: sidebarHeading("sidebar.group.types"), icon: "cube", tint: .purple,
-                                        count: model.typeCatalog.visible.count)
-                }
-            }
-            WelcomePointerCard(
-                title: tr("mobile.native.welcomeStructureTitle"),
-                bodyText: tr("mobile.native.welcomeStructureBody"),
-                actionLabel: tr("onboarding.ai.continue"),
-                beakAlignment: .center,
-                action: advance
-            )
-            .padding(.top, 4)
-            skipButton.padding(.top, 6)
-            Spacer()
-        }
-    }
-
-    private var vaultsSpotlight: some View {
-        VStack(spacing: 0) {
-            HStack {
-                PhosphorMark("gear-six", size: 20)
-                    .foregroundStyle(.secondary.opacity(0.55))
-                    .frame(width: 40, height: 40)
-                Spacer()
-                HStack(spacing: 7) {
-                    PhosphorMark("folder-open", size: 19).foregroundStyle(.tint)
-                    Text(verbatim: model.active?.label ?? tr("menu.vault"))
-                        .font(.body.weight(.semibold))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-                .overlay { Capsule().strokeBorder(Color.accentColor, lineWidth: 2) }
-                .shadow(color: Color.accentColor.opacity(0.18), radius: 8, y: 2)
-            }
-            .padding(.top, 12)
-            WelcomePointerCard(
-                title: tr("mobile.native.welcomeVaultsTitle"),
-                bodyText: tr("mobile.native.welcomeVaultsBody"),
-                actionLabel: tr("mobile.native.welcomeFinish"),
-                beakAlignment: .trailing,
-                action: advance
-            )
-            .padding(.top, 10)
-            Spacer()
-        }
-    }
-
-    private func spotlightGroup<Content: View>(highlighted: Bool, @ViewBuilder content: () -> Content) -> some View {
-        content()
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(
-                highlighted ? Color(uiColor: .secondarySystemGroupedBackground).opacity(0.9) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
-            .overlay {
-                if highlighted {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.accentColor, lineWidth: 2)
-                }
-            }
-            .shadow(color: highlighted ? Color.accentColor.opacity(0.14) : .clear, radius: 10, y: 2)
-    }
-
-    private func ctaButton(_ title: String) -> some View {
-        Button(action: advance) {
-            Text(title)
-                .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 38)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .accessibilityIdentifier("welcome.action")
-    }
-
-    private var skipButton: some View {
-        Button(tr("mobile.native.welcomeSkip")) {
-            withAnimation(reduced ? nil : .snappy(duration: 0.24)) { model.finishWelcomeTour() }
-        }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(.secondary)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("welcome.skip")
-    }
-
-    private var progressDots: some View {
-        HStack(spacing: 6) {
-            ForEach(WelcomeTourStep.allCases, id: \.self) { item in
-                Capsule()
-                    .fill(item == step ? Color.accentColor : Color(uiColor: .tertiaryLabel))
-                    .frame(width: item == step ? 20 : 6, height: 6)
+    private func shade(_ target: CGRect?) -> some View {
+        Path { path in
+            path.addRect(CGRect(origin: .zero, size: size).insetBy(dx: -160, dy: -160))
+            if let target {
+                let radius = step == .capture ? target.height / 2 : 14
+                path.addRoundedRect(in: target, cornerSize: CGSize(width: radius, height: radius))
             }
         }
-        .animation(reduced ? nil : .snappy(duration: 0.24), value: step)
+        .fill(Color(red: 0.07, green: 0.11, blue: 0.18).opacity(0.45), style: FillStyle(eoFill: true))
+        .contentShape(Rectangle())
         .accessibilityHidden(true)
     }
 
-    private func advance() {
-        withAnimation(reduced ? nil : .spring(response: 0.34, dampingFraction: 0.86)) {
-            if let next = step.next {
-                model.welcomeStep = next
-            } else {
-                model.finishWelcomeTour()
-            }
+    private func halo(_ rect: CGRect) -> some View {
+        Button(action: activate) {
+            let ring = RoundedRectangle(cornerRadius: step == .capture ? rect.height / 2 : 14)
+            ring.stroke(.blue.opacity(0.28), lineWidth: 9)
+                .overlay { ring.stroke(.white, lineWidth: 3) }
+                .overlay { ring.stroke(Color.accentColor.opacity(0.65), lineWidth: 2).padding(-2) }
+                .frame(width: rect.width, height: rect.height)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .position(x: rect.midX, y: rect.midY)
+        .accessibilityLabel(tr(step.targetLabel))
+        .accessibilityIdentifier("welcome.target")
+        .disabled(model.busy)
     }
-}
 
-private struct WelcomeSpotlightRow: View {
-    let title: String
-    let icon: String
-    let tint: Color
-    var filled = false
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 12) {
-            PhosphorMark(icon, size: 22, filled: filled)
-                .foregroundStyle(tint)
-                .frame(width: 28)
-            Text(title).font(.body.weight(.semibold))
-            Spacer()
-            if count > 0 {
-                Text(count, format: .number)
-                    .font(.subheadline.monospacedDigit())
+    private var lesson: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack {
+                let progress = tr("mobile.native.tourProgress")
+                Text(progress.replacingOccurrences(of: "{step}", with: step.rawValue.formatted()))
+                    .font(.custom("InterVariable-TextSemiBold", size: 14, relativeTo: .subheadline))
                     .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-    }
-}
-
-private struct WelcomePointerCard: View {
-    @Environment(\.colorScheme) private var scheme
-    let title: String
-    let bodyText: String
-    let actionLabel: String
-    let beakAlignment: HorizontalAlignment
-    let action: () -> Void
-
-    private var surface: Color {
-        scheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color(uiColor: .systemBackground)
-    }
-
-    var body: some View {
-        VStack(alignment: beakAlignment, spacing: -1) {
-            PointerBeak()
-                .fill(surface)
-                .frame(width: 22, height: 11)
-                .padding(.horizontal, beakAlignment == .trailing ? 38 : 0)
-            TolariaCard(cornerRadius: 26) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(title)
-                        .font(.headline)
-                    Text(bodyText)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(action: action) {
-                        Text(actionLabel)
-                            .font(.body.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 38)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 46)
+                HStack {
+                    if let previous = step.previous {
+                        Button { move(to: previous) } label: {
+                            PhosphorMark("caret-left", size: 17)
+                                .frame(width: 34, height: 34)
+                                .background(Color(uiColor: .secondarySystemFill), in: Circle())
+                                .frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr("command.navigation.goBack"))
+                        .accessibilityIdentifier("welcome.back")
+                        .disabled(model.busy)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .padding(.top, 6)
-                    .accessibilityIdentifier("welcome.action")
+                    Spacer()
+                    WelcomeCloseButton()
                 }
-                .padding(20)
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("welcome.card")
+            .padding(.horizontal, 5)
+            .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tr(step.title))
+                    .font(.custom("InterTight-Bold", size: 23, relativeTo: .title2))
+                    .accessibilityAddTraits(.isHeader)
+                Text(tr(step.message))
+                    .font(.custom("InterVariable-Text", size: 15, relativeTo: .body))
+                    .lineSpacing(4)
+                    .foregroundStyle(.secondary)
+                Group {
+                    if textSize.isAccessibilitySize {
+                        VStack(spacing: 6) { actions }
+                    } else {
+                        HStack(spacing: 8) { actions }
+                    }
+                }
+                .padding(.top, 10)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 14)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button {
+            if step.isLast { openSearch() } else { model.finishWelcomeTour() }
+        } label: {
+            Text(tr(step.isLast ? "mobile.native.tryQuickFind" : "mobile.native.skipTour"))
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .font(.custom("InterVariable-TextMedium", size: 15, relativeTo: .body))
+        .accessibilityIdentifier(step.isLast ? "welcome.trySearch" : "welcome.skipTour")
+        .disabled(step.isLast && model.busy)
+        Button(action: advance) {
+            Text(tr(step.isLast ? "mobile.native.openInbox" : "mobile.native.nextStep"))
+                .font(.custom("InterVariable-TextSemiBold", size: 15, relativeTo: .body))
+                .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 13))
+        .disabled(model.busy)
+        .accessibilityIdentifier("welcome.action")
+    }
+
+    private func advance() {
+        if let next = step.next {
+            move(to: next)
+        } else {
+            model.finishWelcomeTour()
+            model.show(.inbox)
+        }
+    }
+
+    private func move(to next: WelcomeTourStep) {
+        guard !model.busy else { return }
+        if next == .connect {
+            openExampleIfAvailable()
+        } else if let openedGuide, model.editor?.note.path == openedGuide {
+            self.openedGuide = nil
+            model.show(model.scope, archived: model.showArchived)
+        }
+        model.welcomeStep = next
+    }
+
+    /// Never pick an arbitrary personal note on replay, or replace a live draft.
+    private func openExampleIfAvailable() {
+        guard model.editor == nil, model.active?.id == "getting-started", model.pages.last == .list,
+              let guide = model.library["the-properties-panel.md"], !guide.archived else { return }
+        openedGuide = guide.path
+        model.open(guide)
+    }
+
+    private func activate() {
+        switch step {
+        case .capture:
+            model.finishWelcomeTour()
+            model.create()
+        case .connect:
+            model.finishWelcomeTour()
+            model.editor?.inspector = true
+        case .find: openSearch()
+        case .welcome: break
+        }
+    }
+
+    private func openSearch() {
+        model.finishWelcomeTour()
+        model.presented = .search
+    }
+}
+
+private extension WelcomeTourStep {
+    var title: String {
+        switch self {
+        case .welcome, .capture: "mobile.native.tourCapture"
+        case .connect: "mobile.native.tourConnect"
+        case .find: "mobile.native.tourFind"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .welcome, .capture: "mobile.native.tourCaptureHint"
+        case .connect: "mobile.native.tourConnectHint"
+        case .find: "mobile.native.tourFindHint"
+        }
+    }
+
+    var targetLabel: String {
+        switch self {
+        case .welcome, .capture: "command.note.newNote"
+        case .connect: "inspector.title.properties"
+        case .find: "mobile.native.quickFind"
         }
     }
 }
 
-private struct PointerBeak: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.midX, y: rect.minY),
-            control: CGPoint(x: rect.midX - rect.width * 0.16, y: rect.maxY)
-        )
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: rect.maxY),
-            control: CGPoint(x: rect.midX + rect.width * 0.16, y: rect.maxY)
-        )
-        path.closeSubpath()
-        return path
+private struct LessonPosition {
+    let target: CGRect?
+    let region: CGRect
+    let alignment: Alignment
+
+    init(size: CGSize, target: CGRect?, largeText: Bool) {
+        let bounds = CGRect(origin: .zero, size: size)
+        let width = min(max(0, size.width - 28), largeText ? 480 : 340)
+        let center = CGRect(x: (size.width - width) / 2, y: 10, width: width, height: max(0, size.height - 20))
+        guard let target, bounds.contains(target), target.width > 20, target.height > 8, !largeText else {
+            self.target = nil
+            region = center
+            alignment = .center
+            return
+        }
+        let halo = target.insetBy(dx: -3, dy: min(-3, (target.height - 44) / 2))
+        let above = halo.midY > size.height / 2
+        let minY = above ? center.minY : halo.maxY + 16
+        let maxY = above ? halo.minY - 16 : center.maxY
+        let left = min(max(14, halo.midX - width / 2), size.width - 14 - width)
+        self.target = halo
+        region = CGRect(x: left, y: minY, width: width, height: max(0, maxY - minY))
+        alignment = above ? .bottom : .top
     }
 }

@@ -99,12 +99,13 @@ extension Workspace {
             return
         }
         guard note.path != request.path, note.path != request.referencePath else { return }
+        let visit = recentSearches.begin(eligible: !note.archived)
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
             let reference = try await request.verified(in: self)
             guard let target = library[note.path], target.source.utf8.elementsEqual(note.source.utf8),
                   !pendingRows.state(of: target).removed else { throw WorkspaceFileError.externalChange }
             try await read(target, linked: true, comparing: request)
-            rememberVisit(target.path, query: "", linked: true)
+            rememberVisit(target.path, visit: visit, linked: true)
             showComparison(reference)
         }
     }

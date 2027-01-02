@@ -69,7 +69,16 @@ private struct PDFPages: UIViewRepresentable {
 struct LocalPicture: UIViewRepresentable {
     let image: CGImage
     let label: String
-    var rotation = PreviewRotation.upright
+    let rotation: PreviewRotation
+    let controls: Controls
+
+    @MainActor @Observable
+    final class Controls {
+        @ObservationIgnored fileprivate weak var viewport: ZoomingPicture?
+        fileprivate(set) var zoomed = false
+
+        func toggle() { viewport?.toggle() }
+    }
 
     private var orientation: UIImage.Orientation {
         switch rotation {
@@ -82,6 +91,8 @@ struct LocalPicture: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIScrollView {
         let zoom = ZoomingPicture(frame: .zero)
+        zoom.controls = controls
+        controls.viewport = zoom
         zoom.picture.image = UIImage(cgImage: image, scale: 1, orientation: orientation)
         zoom.picture.sizeToFit()
         zoom.contentSize = zoom.picture.bounds.size
@@ -102,9 +113,11 @@ struct LocalPicture: UIViewRepresentable {
         uiView.accessibilityIdentifier = "file.image"
     }
 
-    private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
+    fileprivate final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
         let picture = UIImageView()
+        weak var controls: Controls?
         private var previousSize = CGSize.zero
+        private var projection: PictureZoom?
         private var focus = CGPoint(x: 0.5, y: 0.5)
         private var magnification: CGFloat = 1
 
@@ -112,48 +125,54 @@ struct LocalPicture: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard bounds.width > 0, bounds.height > 0, !picture.bounds.isEmpty else { return }
             if previousSize != bounds.size {
+                guard let next = PictureZoom(image: picture.bounds.size, viewport: bounds.size) else { return }
                 previousSize = bounds.size
-                resize()
+                projection = next
+                resize(next)
             }
+            guard let projection else { return }
             picture.center = CGPoint(x: max(bounds.width, contentSize.width) / 2,
                                      y: max(bounds.height, contentSize.height) / 2)
             let frame = picture.frame
             focus = CGPoint(x: (bounds.midX - frame.minX) / frame.width,
                             y: (bounds.midY - frame.minY) / frame.height)
             magnification = max(1, zoomScale / minimumZoomScale)
+            syncControls(zoomed: projection.isZoomed(zoomScale))
         }
 
-        private func resize() {
-            let size = picture.bounds.size
-            let fitted = min(bounds.width / size.width, bounds.height / size.height)
-            let maximum = max(1, fitted * 4)
+        private func resize(_ next: PictureZoom) {
             // Change the range before adjusting the zoom, including for small
             // images that fit at more than one point per source pixel.
-            maximumZoomScale = max(maximumZoomScale, maximum)
-            minimumZoomScale = fitted
-            maximumZoomScale = maximum
-            zoomScale = min(maximum, magnification * fitted)
-            contentOffset = CGPoint(x: offset(focus.x, contentSize.width, bounds.width),
-                                    y: offset(focus.y, contentSize.height, bounds.height))
+            maximumZoomScale = max(maximumZoomScale, next.maximum)
+            minimumZoomScale = next.fit
+            maximumZoomScale = next.maximum
+            zoomScale = next.scale(for: magnification)
+            contentOffset = next.offset(for: focus, content: contentSize)
         }
 
-        private func offset(_ fraction: CGFloat, _ length: CGFloat, _ extent: CGFloat) -> CGFloat {
-            max(0, min(length - extent, fraction * length - extent / 2))
+        private func syncControls(zoomed: Bool) {
+            guard let controls, controls.zoomed != zoomed else { return }
+            // Layout may be part of a SwiftUI update. Read the live scale once that update ends.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, controls.viewport === self, let projection = self.projection else { return }
+                controls.zoomed = projection.isZoomed(self.zoomScale)
+            }
         }
 
         @objc func enlarge(_ recognizer: UITapGestureRecognizer) {
+            toggle(at: recognizer.location(in: picture))
+        }
+
+        func toggle(at point: CGPoint? = nil) {
+            guard let projection else { return }
             let animated = !UIAccessibility.isReduceMotionEnabled
-            if zoomScale > minimumZoomScale {
+            if projection.isZoomed(zoomScale) {
                 setZoomScale(minimumZoomScale, animated: animated)
                 return
             }
-            let point = recognizer.location(in: picture)
-            let scale = min(maximumZoomScale, minimumZoomScale * 2.5)
-            let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
-            let origin = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
-            zoom(to: CGRect(origin: origin, size: size), animated: animated)
+            let rect = point.map { projection.doubleTapRect(at: $0) } ?? projection.centeredRect
+            zoom(to: rect, animated: animated)
         }
     }
 }

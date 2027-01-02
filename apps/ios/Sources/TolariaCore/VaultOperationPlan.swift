@@ -64,6 +64,7 @@ struct VaultOperationPlan: Codable {
     var trash: TrashDelta?
     var relocationRoot: WorkspaceDirectoryIdentity?
     var batchRoot: WorkspaceDirectoryIdentity?
+    var importProof: MarkdownImportProof?
     // Only an inspector save may pair settings with a file revision.
     private(set) var propertyPath: String?
     var transfers: [VaultTransfer] = []

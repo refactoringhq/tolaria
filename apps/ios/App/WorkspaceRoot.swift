@@ -64,10 +64,11 @@ struct WorkspaceRoot: View {
             } else {
                 NavigationStack { Panel(page: page, compact: compact) }
                     .workspaceSheet()
-                    .modifier(SettingsSheetSize(enabled: page == .settings && !compact))
+                    .modifier(SettingsSheetSize(enabled: !compact && (page == .settings || page == .welcomeSetup)))
             }
         }
         .overlay { WorkspaceOverlays(resumeWorkspace: resumeWorkspace) }
+        .modifier(WelcomeOverlay())
         .environment(\.tabletSheetIDs, $workspace.workspaceSheets)
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
@@ -193,17 +194,11 @@ private struct WorkspaceOverlays: View {
             if model.createMenuOpen {
                 FloatingCreateMenu()
             }
-            if let step = model.welcomeStep {
-                WelcomeTour(step: step)
-                    .transition(.opacity)
-            }
         }
         .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
                    value: model.presented == .search)
         .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
                    value: model.createMenuOpen)
-        .animation(reducedMotion ? .easeOut(duration: 0.16) : .snappy(duration: 0.28),
-                   value: model.welcomeStep != nil)
     }
 }
 
@@ -221,6 +216,7 @@ struct Panel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(tr("common.done"), phosphor: "x") { model.presented = nil }
                         .labelStyle(.iconOnly)
+                        .disabled(page == .welcomeGitHub && model.cloning)
                         .keyboardShortcut(.cancelAction)
                 }
             }
@@ -246,6 +242,8 @@ struct Panel: View {
 
     @ViewBuilder private var content: some View {
         switch page {
+        case .welcomeSetup: WelcomeSetup()
+        case .welcomeGitHub: GitHubPanel()
         case .settings: SettingsPanel()
         case .vaults: VaultManager()
         case .search: QuickOpen()
@@ -331,8 +329,8 @@ private extension Workspace {
     func retryRead(_ retry: ReadRetry) {
         guard retry.vault == active?.id, let note = library[retry.path] else { return }
         if let link = retry.headingLink { return retryHeading(link) }
-        if retry.neighborhood { return showNeighborhood(note.path, split: true) }
-        retry.resume(in: navigationTrail, open: { open(note, query: $0, linked: retry.linked) },
+        if retry.neighborhood { return showNeighborhood(note.path, split: true, visit: retry.visit) }
+        retry.resume(in: navigationTrail, open: { open(note, visit: $0, linked: retry.linked) },
                      travel: { travel(backward: $0, steps: retry.steps) })
     }
 }

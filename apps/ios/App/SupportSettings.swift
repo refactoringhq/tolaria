@@ -85,6 +85,14 @@ struct PrivacySettings: View {
                 }
                 .accessibilityIdentifier("privacy.crashes")
                 .disabled(!model.state.telemetry.crashesAvailable && !model.state.settings.crashReporting)
+                NavigationLink {
+                    Form { SettingsBuildRows(build: .installed) }
+                        .navigationTitle(tr("mobile.native.diagnostics"))
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    SettingsLabel(tr("mobile.native.diagnostics"), "info", .gray)
+                }
+                .accessibilityIdentifier("privacy.diagnostics")
             } header: {
                 Text(tr("settings.privacy.title"))
             } footer: {
@@ -95,10 +103,33 @@ struct PrivacySettings: View {
                 }
             }
             .disabled(!model.state.loaded || model.state.saving)
+            SearchPrivacySettings(history: model.recentSearches)
         }
         .disabled(model.preparingUpdate)
         .navigationTitle(tr("mobile.native.privacy"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SearchPrivacySettings: View {
+    let history: QuickFindHistory
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { history.enabled }, set: { history.setEnabled($0) })) {
+                SettingsLabel(tr("mobile.native.rememberSearches"), "clock-counter-clockwise", .blue)
+            }
+            .accessibilityIdentifier("privacy.rememberSearches")
+            Button { history.clear() } label: {
+                SettingsLabel(tr("mobile.native.clearSearchHistory"), "trash", .red)
+            }
+            .accessibilityIdentifier("privacy.clearSearchHistory")
+            .disabled(!history.canClear)
+        } header: {
+            SettingsHeading(tr("mobile.native.quickFind"))
+        } footer: {
+            Text(tr("mobile.native.searchHistoryPrivacy"))
+        }
     }
 }
 

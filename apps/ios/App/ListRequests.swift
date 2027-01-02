@@ -43,19 +43,19 @@ final class ListRequests {
         navigation = (.pane(stage), select)
     }
 
-    func open(_ note: Note, query: String, in model: Workspace, linked: Bool = false) {
+    func open(_ note: Note, visit selection: QuickFindVisit, in model: Workspace, linked: Bool = false) {
         let vault = model.active?.id
         let move = model.automaticNames.moving
         visit(selectingNote: true) { workspace in
             guard workspace.active?.id == vault else { return }
             let destination = move?.publishedPath(for: note, in: workspace)
             guard let current = workspace.library[destination ?? note.path] else { return }
-            workspace.open(current, query: query, linked: linked)
+            workspace.open(current, visit: selection, linked: linked)
         }
         guard writes.isEmpty, !linked else { return }
         preview.open(note, in: model) { [weak self, weak model] in
             self?.navigation = nil
-            model?.rememberVisit(note.path, query: query)
+            model?.rememberVisit(note.path, visit: selection)
         }
     }
 
@@ -98,8 +98,8 @@ private extension NoteMove {
 }
 
 extension Workspace {
-    func rememberVisit(_ path: String, query: String, linked: Bool = false) {
-        if library[path]?.archived != true { recents.remember(query: query, path: path) }
+    func rememberVisit(_ path: String, visit: QuickFindVisit, linked: Bool = false) {
+        recentSearches.finish(visit, path: library[path]?.archived == false ? path : nil)
         history.visit(Location(scope: scope, path: path, archived: showArchived), linked: linked)
     }
 }

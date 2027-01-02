@@ -45,6 +45,7 @@ struct LibraryBar: View {
     let selection: SelectionBar?
     var startup: StartupSession?
     var tablet = false
+    var beginSearch: (() -> Void)?
 
     private var composeSize: CGFloat { tablet ? 48 : libraryActionSize }
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -91,6 +92,7 @@ struct LibraryBar: View {
 
     private var search: some View {
         Button {
+            if let beginSearch { return beginSearch() }
             if let startup {
                 if model.startup === startup {
                     startup.preview.enqueue(.search)
@@ -113,6 +115,7 @@ struct LibraryBar: View {
         .buttonStyle(.plain)
         .librarySurface()
         .accessibilityIdentifier("library.search")
+        .welcomeTarget(.find)
     }
 
     private var compose: some View {
@@ -156,13 +159,15 @@ struct LibraryBar: View {
         }
         .accessibilityLabel(tr("command.note.newNote"))
         .accessibilityIdentifier("library.compose")
+        .welcomeTarget(.capture)
         .keyboardShortcut(startup == nil ? nil : KeyboardShortcut("n"))
     }
 
     @ViewBuilder private var filter: some View {
         HStack(spacing: 8) {
-            PhosphorMark("funnel").foregroundStyle(.libraryDetail).allowsHitTesting(false)
-            TextField(tr("mobile.native.filter"), text: $query)
+            PhosphorMark(beginSearch == nil ? "funnel" : "magnifying-glass")
+                .foregroundStyle(.libraryDetail).allowsHitTesting(false)
+            TextField(tr(beginSearch == nil ? "mobile.native.filter" : "mobile.native.searchTrash"), text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)

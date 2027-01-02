@@ -9,35 +9,40 @@ extension Workspace {
     }
 
     func open(_ note: Note, query: String = "", linked: Bool = false) {
+        open(note, visit: recentSearches.begin(query, eligible: !note.archived), linked: linked)
+    }
+
+    func open(_ note: Note, visit: QuickFindVisit, linked: Bool) {
         if busy {
             readRequest?.cancel()
-            listRequests.open(note, query: query, in: self, linked: linked)
+            listRequests.open(note, visit: visit, in: self, linked: linked)
             return
         }
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
             rememberPosition()
-            try await read(note, route: Route(query: query, linked: linked))
-            withAnimation { rememberVisit(note.path, query: query, linked: linked) }
+            try await read(note, route: Route(visit: visit, linked: linked))
+            withAnimation { rememberVisit(note.path, visit: visit, linked: linked) }
         }
     }
 
-    func showNeighborhood(_ path: String, split: Bool) {
+    func showNeighborhood(_ path: String, split: Bool, visit: QuickFindVisit? = nil) {
         guard split else { return show(.neighborhood(path)) }
+        let selection = visit ?? recentSearches.begin()
         if busy {
             readRequest?.cancel()
             let vault = active?.id
             listRequests.visit(selectingNote: true) { workspace in
                 guard workspace.active?.id == vault else { return }
-                workspace.showNeighborhood(path, split: true)
+                workspace.showNeighborhood(path, split: true, visit: selection)
             }
             return
         }
         guard let note = library[path] else { return }
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
             rememberPosition()
-            try await read(note, route: Route(neighborhood: true))
+            try await read(note, route: Route(visit: selection, neighborhood: true))
             revealCollection(.neighborhood(path), archived: false)
-            rememberVisit(path, query: "")
+            rememberVisit(path, visit: selection)
         }
     }
 
@@ -47,7 +52,7 @@ extension Workspace {
     }
 
     private struct Route {
-        var query = ""
+        var visit = QuickFindVisit()
         var linked = false
         var neighborhood = false
         var backward: Bool?
@@ -55,8 +60,8 @@ extension Workspace {
         var comparison: NoteComparisonRequest?
 
         func retry(vault: Vault, path: String) -> ReadRetry {
-            ReadRetry(vault: vault.id, path: path, query: query, backward: backward,
-                      neighborhood: neighborhood, steps: steps, linked: linked)
+            ReadRetry(vault: vault.id, path: path, backward: backward, neighborhood: neighborhood,
+                      steps: steps, linked: linked, visit: visit)
         }
     }
 

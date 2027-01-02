@@ -34,8 +34,11 @@ extension Workspace {
             loading = false
             return
         }
-        await state.restore()
         let legacyLabel = UserDefaults.standard.string(forKey: "tolaria.workspace.label")
+        let fresh = await Task.detached { [home] in
+            WelcomeTourPolicy.isNewWorkspace(home: home, legacyLabel: legacyLabel)
+        }.value
+        await state.restore()
         let store = VaultStore(home: home, starter: source, legacyLabel: legacyLabel)
         self.store = store
         do {
@@ -50,12 +53,15 @@ extension Workspace {
             await recoverStartup(checkDraft: false)
         }
         loading = false
-        finishStartup()
+        finishStartup(fresh: fresh)
     }
 
-    private func finishStartup() {
+    private func finishStartup(fresh: Bool) {
         guard startupFailure == nil else { return }
-        if active != nil && WelcomeTourPolicy.shouldPresentOnLaunch() { welcomeStep = .welcome }
+        if let active, incoming == nil, presented == nil, !busy,
+           WelcomeTourPolicy.shouldPresentOnLaunch(freshInstall: fresh && active.id == "getting-started") {
+            welcomeStep = .welcome
+        }
         processIncomingLink()
     }
 

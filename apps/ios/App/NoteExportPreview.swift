@@ -148,6 +148,7 @@ struct FileExportActions: View {
     @State private var saving = false
     @State private var failed = false
     let file: PreparedFile
+    var showShare = true
 
     var body: some View {
         Button(tr("common.save"), phosphor: "file-arrow-down") { preparing = true }
@@ -174,10 +175,12 @@ struct FileExportActions: View {
                 Button(tr("pulse.retry")) { preparing = true }
                 Button(tr("common.cancel"), role: .cancel) {}
             } message: { Text(tr("mobile.vaults.saveFailed")) }
-        ShareLink(item: file.url) {
-            Label(tr("sharing.share.button"), phosphor: "export")
+        if showShare {
+            ShareLink(item: file.url) {
+                Label(tr("sharing.share.button"), phosphor: "export")
+            }
+            .accessibilityIdentifier("file.share")
         }
-        .accessibilityIdentifier("file.share")
     }
 
     private var contentType: UTType { UTType(filenameExtension: file.url.pathExtension) ?? .data }

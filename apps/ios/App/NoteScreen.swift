@@ -201,7 +201,7 @@ struct NoteScreen: View {
                     EditorMetadata(note: editor.note, inToolbar: toolbarContext)
                     PhosphorMark("caret-down", size: 13)
                 }
-                .font(.subheadline.weight(.medium))
+                .font(.subheadline.weight(.medium)).welcomeTarget(.connect)
                 .foregroundStyle(editor.inspector ? Color.inspectorAction : Color.libraryDetail)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

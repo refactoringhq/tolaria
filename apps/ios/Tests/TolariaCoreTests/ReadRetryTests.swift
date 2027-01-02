@@ -4,7 +4,7 @@ import XCTest
 final class ReadRetryTests: XCTestCase {
     func testRetryBackLeavesTheForwardJourneyIntact() {
         var history = sample
-        let retry = ReadRetry(vault: "desk", path: "B.md", query: "", backward: true)
+        let retry = ReadRetry(vault: "desk", path: "B.md", backward: true)
         retry.resume(in: history, open: { _ in XCTFail("Unexpected fresh visit") }, travel: { backward in
             XCTAssertTrue(backward)
             _ = history.back()
@@ -17,7 +17,7 @@ final class ReadRetryTests: XCTestCase {
         var history = sample
         _ = history.back()
         _ = history.back()
-        let retry = ReadRetry(vault: "desk", path: "B.md", query: "", backward: false)
+        let retry = ReadRetry(vault: "desk", path: "B.md", backward: false)
         retry.resume(in: history, open: { _ in XCTFail("Unexpected fresh visit") }, travel: { backward in
             XCTAssertFalse(backward)
             _ = history.forward()
@@ -28,16 +28,17 @@ final class ReadRetryTests: XCTestCase {
         })
     }
 
-    func testExplicitSelectionPreservesTheQueryInsteadOfUsingHistory() {
-        let retry = ReadRetry(vault: "desk", path: "B.md", query: "receipt", backward: nil)
-        var value: String?
+    func testExplicitSelectionPreservesTheVisitInsteadOfUsingNavigationHistory() {
+        let visit = QuickFindVisit()
+        let retry = ReadRetry(vault: "desk", path: "B.md", backward: nil, visit: visit)
+        var value: QuickFindVisit?
         retry.resume(in: sample, open: { value = $0 }, travel: { _ in XCTFail("Unexpected move") })
-        XCTAssertEqual(value, "receipt")
+        XCTAssertEqual(value, visit)
     }
 
     func testRetryAfterLongPressBackStillUsesTheRequestedVisit() {
         var history = sample
-        let retry = ReadRetry(vault: "desk", path: "A.md", query: "", backward: true, steps: 2)
+        let retry = ReadRetry(vault: "desk", path: "A.md", backward: true, steps: 2)
         retry.resume(in: history, open: { _ in XCTFail("New visit") }, travel: { backward in
             XCTAssertTrue(backward)
             _ = history.back(steps: retry.steps)

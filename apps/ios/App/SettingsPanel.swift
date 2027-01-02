@@ -95,6 +95,7 @@ struct SettingsPanel: View {
                 }
             }
             .accessibilityIdentifier("settings.vaults")
+            MarkdownImportLink(settings: true)
             NavigationLink { SyncPanel() } label: {
                 LabeledContent {
                     Text(model.syncStatus)

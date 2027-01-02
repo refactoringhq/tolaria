@@ -77,7 +77,7 @@ struct NoteList: View {
         }
         ForEach(group.notes) { note in
             DeferredListRow { row(note) }
-                .listRowInsets(EdgeInsets())
+                .libraryRowInsets(lastOnPhone: !tablet && group.notes.last?.path == note.path)
                 .tag(note.path)
                 .selectionDisabled(!editMode.isEditing)
                 .onAppear { if note.path == edge { window.reveal(after: count) } }

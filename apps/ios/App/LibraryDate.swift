@@ -23,7 +23,7 @@ struct LibraryDate: View {
     var body: some View {
         DayHeading(label: heading.label, tablet: tablet)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: tablet ? 0 : (heading.first ? 8 : 9), leading: 20,
+            .listRowInsets(EdgeInsets(top: tablet ? 0 : (heading.first ? 8 : 14), leading: 20,
                                      bottom: tablet ? 1 : 4, trailing: 16))
     }
 }
@@ -42,6 +42,12 @@ struct LibraryStamp: View {
 }
 
 extension View {
+    /// Keep a section end identical before and after the full index loads.
+    func libraryRowInsets(lastOnPhone: Bool) -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowSeparator(lastOnPhone ? .hidden : .automatic, edges: .bottom)
+    }
+
     func reportsTitleVisibility(_ collapsed: Binding<Bool>) -> some View {
         onGeometryChange(for: Bool.self) { proxy in
             proxy.frame(in: .scrollView).maxY <= 0

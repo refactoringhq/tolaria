@@ -58,6 +58,7 @@ struct VaultPlanExecutor {
         try plan.validateComposition()
         if repeatedDraft?.unchanged == false { throw WorkspaceFileError.externalChange }
         if let edit = plan.preferences { try settings.applyLocked(edit, undo: undo, execute: false) }
+        try validateImport()
         let replacements = try undoReplacements()
         for transfer in plan.transfers { try preflight(transfer, replacing: replacements) }
         try verifyText(beforeMoving: true)
@@ -68,6 +69,7 @@ struct VaultPlanExecutor {
         if let expected = restoredIdentity, LocalVersionIdentity(pair.source) != expected {
             throw WorkspaceFileError.externalChange
         }
+        try verifyImport(transfer, at: pair.source)
         let projected = try workspaceEntryFingerprint(pair.source, replacingFiles: replacements)
         guard !undo || transfer.after != nil, try projected == transferFingerprint(transfer),
               try availableDestination(pair.destination) else { throw WorkspaceFileError.externalChange }
@@ -114,6 +116,7 @@ struct VaultPlanExecutor {
 
     func completed() throws -> VaultOperationPlan {
         try plan.validateComposition()
+        try validateImport(completed: true)
         var result = plan
         let outputs = plan.batchOutput
         for (index, transfer) in plan.transfers.enumerated() {
@@ -175,8 +178,7 @@ struct VaultPlanExecutor {
 
     func batchTransfer(at step: Int) throws -> BatchTransfer {
         let transfer = plan.transfers[planIndex(for: step)]
-        guard case .file(let from) = transfer.source, case .file(let target) = transfer.destination,
-              plan.moved[from] == target else { throw WorkspaceTextRecoveryError.invalidRecord }
+        try plan.validateBatchTransfer(transfer)
         let pair = try endpoints(transfer)
         return try BatchTransfer(source: pair.source, destination: pair.destination,
                                  fingerprint: transferFingerprint(transfer))
@@ -190,6 +192,7 @@ struct VaultPlanExecutor {
             let current = try endpoints(transfer)
             let before = try workspaceEntryFingerprint(current.source)
             let after = try workspaceEntryFingerprint(current.destination)
+            try verifyImport(transfer, at: before == nil ? current.destination : current.source)
             if let expected = restoredIdentity {
                 // Replay may find the original at its destination and an unrelated replacement at its old path.
                 if after == transfer.before, LocalVersionIdentity(current.destination) == expected { return }

@@ -13,6 +13,8 @@ struct AssetReader: View {
                     }
                 }
         }
+        .presentationDetents(asset.kind == .image ? [.fraction(0.65), .large] : [.large])
+        .presentationContentInteraction(asset.kind == .image ? .scrolls : .automatic)
     }
 }
 
@@ -65,6 +67,8 @@ struct AssetDetail: View {
         }
         .task(id: ReadRequest(vault: model.active?.id, path: asset.path, revision: revision)) {
             await load()
+            guard asset.kind == .image, !Task.isCancelled, failure || content != nil else { return }
+            model.state.telemetry.capture(.preview(.image, opened: content?.image != nil))
         }
     }
 
@@ -82,8 +86,8 @@ struct AssetDetail: View {
                 if snapshot.sheet { SheetExplanation() }
                 LiteralText(text: text)
             }
-        } else if let image = snapshot.image {
-            LocalPicture(image: image, label: asset.name, rotation: rotation).id(rotation)
+        } else if asset.kind == .image {
+            PicturePreview(snapshot: snapshot, asset: asset, rotation: rotation, retry: refreshPreview).id(rotation)
         } else if asset.kind == .pdf {
             LocalPDF(file: snapshot.file)
         } else {
@@ -94,7 +98,7 @@ struct AssetDetail: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         if let content {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                FileExportActions(file: content.file)
+                FileExportActions(file: content.file, showShare: content.image == nil)
                 Menu {
                     if content.draft != nil {
                         Button(tr("menu.edit"), phosphor: "pencil") { editing = true }
@@ -143,9 +147,7 @@ struct AssetDetail: View {
     private var fileCommands: [PaletteCommand] {
         guard let content else { return [] }
         var result = [
-            PaletteCommand("mobile.native.openIn", "arrow.up.forward.app", "menu.file") {
-                files.open(content.file)
-            },
+            PaletteCommand("mobile.native.openIn", "arrow.up.forward.app", "menu.file") { files.open(content.file) },
             PaletteCommand("filePreview.copyDeepLink", "link", "menu.file") { model.copyLink(path: asset.path) },
             PaletteCommand("editor.toolbar.copyFilePath", "doc.on.doc", "menu.file") {
                 UIPasteboard.general.string = asset.path
@@ -188,9 +190,7 @@ struct AssetDetail: View {
         if let close { close() } else { dismiss() }
     }
 
-    private func refreshPreview() {
-        revision += 1
-    }
+    private func refreshPreview() { revision += 1 }
 
     private func load() async {
         content = nil

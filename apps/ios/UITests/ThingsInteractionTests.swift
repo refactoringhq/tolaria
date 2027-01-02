@@ -13,23 +13,72 @@ final class ThingsInteractionTests: XCTestCase {
     func testWelcomeTourProgressesThroughAllFourSteps() {
         app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "1"
         app.launch()
+        let explore = app.buttons["welcome.explore"].firstMatch
+        XCTAssertTrue(explore.waitForExistence(timeout: 15))
+        capture("Welcome")
+        explore.tap()
         let action = app.buttons["welcome.action"].firstMatch
-        XCTAssertTrue(action.waitForExistence(timeout: 15))
-        XCTAssertEqual(action.label, "Let’s Go!")
+        XCTAssertTrue(app.staticTexts["Capture a thought"].waitForExistence(timeout: 5))
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        capture("Compose spotlight")
         action.tap()
-
-        XCTAssertTrue(app.staticTexts["Keep your mind clear"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["See how notes connect"].waitForExistence(timeout: 5))
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        capture("Properties spotlight")
         action.tap()
-
-        XCTAssertTrue(app.staticTexts["Structure without lock-in"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Pick up where you left off"].waitForExistence(timeout: 5))
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        capture("Quick Find spotlight")
+        app.buttons["welcome.back"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["See how notes connect"].waitForExistence(timeout: 5))
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         action.tap()
+        let find = app.buttons["welcome.trySearch"].firstMatch
+        XCTAssertTrue(find.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        find.tap()
+        XCTAssertTrue(app.searchFields["Search notes"].firstMatch.waitForExistence(timeout: 5))
+    }
 
-        XCTAssertTrue(app.staticTexts["Your files, anywhere"].waitForExistence(timeout: 4))
-        XCTAssertEqual(action.label, "Start Writing")
-        action.tap()
+    func testReplayAndSkipFromSettingsHelp() {
+        app.launch()
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
+        app.showVaultSidebar()
+        app.buttons["sidebar.settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForExistence(timeout: 5))
+        let help = app.buttons["settings.help"].firstMatch
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34))
+        for _ in 0..<6 where !help.exists || !help.isHittable {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 650, thenHoldForDuration: 0.1)
+        }
+        help.tap()
+        let replay = app.buttons["settings.welcomeTour"].firstMatch
+        XCTAssertTrue(replay.waitForExistence(timeout: 4))
+        replay.tap()
+        let skip = app.buttons["welcome.skip"].firstMatch
+        XCTAssertTrue(skip.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        skip.tap()
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 4))
+    }
 
-        XCTAssertTrue(action.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["library.search"].firstMatch.waitForExistence(timeout: 8))
+    func testGetStartedOpensRealVaultChoicesWithoutCreatingAnything() {
+        app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "1"
+        app.launch()
+        let button = app.buttons["welcome.start"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 15))
+        button.tap()
+        let create = app.buttons["welcome.create"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 6))
+        capture("Vault setup")
+        create.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
+    }
+
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testFloatingQuickFindAndDarkCreatePopover() {

@@ -27,6 +27,7 @@ struct VaultHistoryState: Codable {
     var continuity: LocalUndoContinuity?
     var trash: TrashIndex?
     var purge: TrashPurge?
+    var lastRolledBackImport: UUID?
 
     mutating func commit(_ request: VaultPendingAction, delta: TrashDelta?) throws -> Set<UUID> {
         let expired = try finish(request)

@@ -8,6 +8,7 @@ enum PhonePage: Hashable {
 
 enum Presentation: String, Identifiable {
     case settings, vaults, search, commands, sync, create, newType, newView
+    case welcomeSetup, welcomeGitHub
     var id: String { rawValue }
 }
 
