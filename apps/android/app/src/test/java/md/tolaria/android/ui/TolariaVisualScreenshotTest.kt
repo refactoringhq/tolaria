@@ -184,14 +184,50 @@ class TolariaVisualScreenshotTest {
         vm.toggleInspector(windowWidthDp = 1240)
         vm.toggleKanbanOverride(currentlyKanban = false)
         savePng("proto-17-tablet-landscape-board.png")
+        vm.toggleKanbanOverride(currentlyKanban = true)
+
+        // 23. Tablet Landscape Focus Mode (hides sidebar & list)
+        vm.toggleFocusMode()
+        savePng("proto-23-tablet-landscape-focus.png")
+        vm.toggleFocusMode()
+
+        // 24. Tablet Landscape Centered Settings Dialog (498dp rounded-27dp)
+        vm.pushOverlay(ActiveOverlay.Settings)
+        savePng("proto-24-tablet-landscape-settings.png")
+        vm.popOverlay()
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w740dp-h1020dp-mdpi")
     fun captureTabletPortraitRailPrototypeComparison() {
-        launchPrototypeSampleVault(ThemeMode.LIGHT)
+        val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
         // 18. Tablet Portrait 80dp Navigation Rail (vs top-port.png)
         savePng("proto-18-tablet-portrait-rail.png")
+
+        // 19. Tablet Portrait Editor + 310dp Right Properties Dock
+        vm.openNote("Work/launch-meeting.md")
+        vm.toggleInspector(windowWidthDp = 740)
+        savePng("proto-19-tablet-portrait-editor-props.png")
+        vm.toggleInspector(windowWidthDp = 740)
+
+        // 20. Tablet Portrait Centered Settings Dialog
+        vm.pushOverlay(ActiveOverlay.Settings)
+        savePng("proto-20-tablet-portrait-settings.png")
+        vm.popOverlay()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w960dp-h720dp-mdpi")
+    fun captureTabletNarrowLandscapeFoldableComparison() {
+        val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
+        vm.openNote("Work/launch-meeting.md")
+
+        // 21. Narrow Landscape / Foldable (960dp): 80dp Rail + Split List + Editor
+        savePng("proto-21-tablet-narrow-split.png")
+
+        // 22. Narrow Landscape / Foldable (960dp): Editor + 310dp Properties Dock
+        vm.toggleInspector(windowWidthDp = 960)
+        savePng("proto-22-tablet-narrow-props.png")
     }
 
     private fun launchPrototypeSampleVault(theme: ThemeMode): TolariaViewModel {
