@@ -23,7 +23,7 @@ struct VaultFeedback: Identifiable {
         switch operation {
         case .bulk(_, let action): return bulk(action)
         case .delete: return "deleted"
-        case .move: return "multiple"
+        case .move, .moveNotes: return "multiple"
         case .revision(let change): return flag(change)
         default: return nil
         }

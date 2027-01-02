@@ -101,7 +101,7 @@ final class NoteRowPreviewTests: XCTestCase {
         let delete = app.buttons["preview.delete"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
-        let confirm = app.buttons["Delete Note"].firstMatch
+        let confirm = app.buttons["Move to Trash"].firstMatch
         XCTAssertTrue(confirm.wait(for: \.isHittable, toEqual: true, timeout: 5))
         let cancel = app.buttons["Cancel"].firstMatch
         if cancel.isHittable {

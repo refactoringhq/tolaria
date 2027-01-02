@@ -4,9 +4,26 @@ import Foundation
 /// Observe members independently. A missed or superseded write must never bridge a gap.
 struct LocalUndoBatch {
     private struct Member {
+        let oldPath: String
         let path: String
         let capture: LocalVersionCapture
-        var key: String { textRecoveryDigest(Data(path.utf8)) }
+
+        var key: String {
+            // Keep the existing key for stationary notes. Bind a relocation
+            // to both endpoints, neither of which may contain a NUL byte.
+            let pair = oldPath.utf8.elementsEqual(path.utf8) ? path : oldPath + "\0" + path
+            return textRecoveryDigest(Data(pair.utf8))
+        }
+
+        func replacement(
+            of prior: LocalVersionProof, undo: Bool, in continuity: LocalUndoContinuity
+        ) -> LocalVersionProof? {
+            guard prior.before.device == prior.after.device, prior.before.number != prior.after.number,
+                  let actual = capture.proof(record: prior.record) else { return nil }
+            let source = undo ? path : oldPath
+            let expected = continuity.current(undo ? prior.after : prior.before, at: source)
+            return actual.before == expected ? actual : nil
+        }
     }
 
     private let members: [URL: Member]
@@ -15,21 +32,29 @@ struct LocalUndoBatch {
 
     init?(_ executor: VaultPlanExecutor) {
         let plan = executor.plan
-        guard (2...100).contains(plan.edits.count), plan.transfers.isEmpty, plan.preferences == nil,
+        guard Self.supports(plan),
               let record = UUID(uuidString: executor.record.lastPathComponent),
               let file = try? workspaceFileURL(root: executor.record, path: "undo-batch.json") else { return nil }
         let root = executor.store.root
         var entries = [URL: Member]()
         for edit in plan.edits {
-            guard edit.oldPath.utf8.elementsEqual(edit.path.utf8),
-                  let url = try? workspaceFileURL(root: root, path: edit.path) else { return nil }
-            let capture = LocalVersionCapture(root: root, path: edit.path)
-            entries[url.standardizedFileURL] = Member(path: edit.path, capture: capture)
+            let destination = plan.moved[edit.oldPath] ?? edit.oldPath
+            let path = executor.textAtOldPaths ? edit.oldPath : edit.path
+            guard destination.utf8.elementsEqual(edit.path.utf8),
+                  let url = try? workspaceFileURL(root: root, path: path) else { return nil }
+            let capture = LocalVersionCapture(root: root, path: path)
+            entries[url.standardizedFileURL] = Member(oldPath: edit.oldPath, path: edit.path, capture: capture)
         }
         guard entries.count == plan.edits.count else { return nil }
         members = entries
         self.record = record
         self.file = file
+    }
+
+    private static func supports(_ plan: VaultOperationPlan) -> Bool {
+        guard plan.preferences == nil, (1...100).contains(plan.edits.count) else { return false }
+        if plan.transfers.isEmpty { return plan.moved.isEmpty && plan.edits.count > 1 }
+        return !plan.moved.isEmpty && plan.created.isEmpty && plan.deleted.isEmpty
     }
 
     func observe(_ file: URL) -> (() -> Void)? {
@@ -52,11 +77,9 @@ struct LocalUndoBatch {
         var updated = continuity
         for member in members.values {
             guard let prior = evidence[member.key], prior.record == record,
-                  prior.before.device == prior.after.device, prior.before.number != prior.after.number,
-                  let actual = member.capture.proof(record: record) else { continue }
-            let expected = continuity.current(undo ? prior.after : prior.before, at: member.path)
-            guard actual.before == expected else { continue }
-            updated.record(actual, path: member.path, target: undo ? prior.before : prior.after, batch: true)
+                  let actual = member.replacement(of: prior, undo: undo, in: continuity) else { continue }
+            let destination = undo ? member.oldPath : member.path
+            updated.record(actual, path: destination, target: undo ? prior.before : prior.after, batch: true)
         }
         return updated
     }

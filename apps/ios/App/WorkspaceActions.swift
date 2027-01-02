@@ -1,7 +1,10 @@
 import Foundation
 import SwiftUI
 
-enum PhonePage: Hashable { case list, editor }
+enum PhonePage: Hashable {
+    case list, editor, trash
+    case trashed(TrashItem)
+}
 
 enum Presentation: String, Identifiable {
     case settings, vaults, search, commands, sync, create, newType, newView

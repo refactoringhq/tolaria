@@ -103,7 +103,7 @@ struct TypeSectionList: View {
     private func row(_ section: TypeSection, in visible: [TypeSection], count: Int) -> some View {
         let scope = CollectionScope.type(section.name)
         return DeferredListRow {
-            let selected = model.scope == scope
+            let selected = !model.browsingTrash && model.scope == scope
             Button {
                 model.show(scope)
             } label: {

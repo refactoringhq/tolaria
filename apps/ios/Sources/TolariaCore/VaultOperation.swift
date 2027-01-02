@@ -42,6 +42,7 @@ enum VaultOperation: Sendable {
     case favorites(FavoriteMutation)
     case createFolder(path: String)
     case move(from: String, destination: String, preview: PreparedFile? = nil)
+    case moveNotes(paths: [String], folder: String)
     case delete(path: String, preview: PreparedFile? = nil, expected: Data? = nil)
     case revision(VaultRevisionRequest)
     case bulk(paths: [String], action: VaultBulkAction)
@@ -95,7 +96,9 @@ struct VaultChange: Sendable {
     var recoveredStorage = false
     var resumedAction = false
     var completedSubmission: UUID?
+    var trashRevision: UUID?
     var relocatedContent: Data?
+    var relocationEdits: [VaultRevision] = []
     var singleRevision: VaultRevision?
     var submittedFlags: [VaultRevision] = []
     var noteRemovalPaths: Set<String> = []
@@ -170,7 +173,7 @@ actor VaultOperations {
         try coordinate(recording: ledger) { $0.recovered }
     }
 
-    private func coordinate(
+    func coordinate(
         recording ledger: SyncReplayLedger? = nil, _ action: (VaultOperationHistory) throws -> VaultChange
     ) throws -> VaultChange {
         workspaceMutationLock.lock()

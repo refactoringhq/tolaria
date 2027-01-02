@@ -5,7 +5,7 @@ extension SwipeChoice {
         switch self {
         case .favorite: "command.note.addFavorite"
         case .unfavorite: "command.note.removeFavorite"
-        case .delete: "command.note.deleteNote"
+        case .delete: "mobile.native.moveToTrash"
         case .organize: "command.note.markOrganized"
         case .archive: "command.note.archiveNote"
         case .restore: "command.note.unarchiveNote"

@@ -57,12 +57,15 @@ struct LibraryBar: View {
     var body: some View {
         HStack(spacing: tablet ? 10 : 12) {
             if let selection {
-                selection
+                VStack(spacing: 6) {
+                    selection.move
+                    HStack(spacing: tablet ? 10 : 12) { selection }
+                }
             } else if filtering {
                 filter
             } else {
                 search
-                compose
+                if tablet || !model.browsingTrash { compose }
             }
         }
         .padding(.horizontal, tablet ? 15 : 18)
@@ -201,15 +204,20 @@ struct SearchCancelButton: View {
     }
 }
 
-/// Keep the same bottom inset while the native list adds its selection controls.
+/// The move command sits above the other actions so their hit areas stay put.
 struct SelectionBar: View {
     @Environment(Workspace.self) private var model
-    let hasSelection: Bool
+    @Binding var moving: SelectionMove?
+    let request: ListAdmission?
     let restoring: Bool
-    let star: SelectionFavoriteButton
+    let finish: @MainActor () -> Void
     let apply: (VaultBulkAction) -> Void
     let confirmation: NoteDeletionDialog
     let delete: () -> Void
+
+    @ViewBuilder var move: some View {
+        if let request { SelectionMoveButton(request: request, moving: $moving) }
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -217,7 +225,7 @@ struct SelectionBar: View {
                 control(.organize, title: "noteList.bulk.organize") { apply(.organize) }
                 Divider().frame(height: 22)
             }
-            star
+            SelectionFavoriteButton(request: request, finish: finish)
             Divider().frame(height: 22)
             if restoring {
                 control(.restore, title: "noteList.bulk.unarchive") { apply(.restore) }
@@ -225,7 +233,7 @@ struct SelectionBar: View {
                 control(.archive, title: "noteList.bulk.archive") { apply(.archive) }
             }
         }
-        .disabled(!hasSelection || !model.canOrganizeSelection)
+        .disabled(request == nil || !model.canOrganizeSelection)
         .librarySurface()
 
         Button(role: .destructive, action: delete) {
@@ -236,8 +244,8 @@ struct SelectionBar: View {
         .buttonStyle(.borderless)
         .tint(.red)
         .librarySurface()
-        .accessibilityLabel(tr("noteList.bulk.delete"))
-        .disabled(!hasSelection || !model.canOrganizeSelection)
+        .accessibilityLabel(tr("mobile.native.moveToTrash"))
+        .disabled(request == nil || !model.canOrganizeSelection)
         .modifier(confirmation)
     }
 

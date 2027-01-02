@@ -101,9 +101,11 @@ struct WorkspaceRoot: View {
     private enum Route: Hashable {
         case list
         case note(Int)
+        case trashed(TrashItem)
     }
 
     private var routes: [Route] {
+        if let item = model.trashedNote { return [.list, .trashed(item)] }
         guard model.pages.last == .editor else { return model.pages.isEmpty ? [] : [.list] }
         return [.list] + (0...model.navigationTrail.linkedSources.count).map(Route.note)
     }
@@ -123,7 +125,8 @@ struct WorkspaceRoot: View {
             ZStack { Sidebar() }
                 .navigationDestination(for: Route.self) { page in
                     switch page {
-                    case .list: NoteList(tablet: false)
+                    case .list: LibraryPane(tablet: false)
+                    case .trashed(let item): TrashPreview(item: item, tablet: false)
                     case .note(let level): WorkspaceDetail(level: level)
                     }
                 }
@@ -135,7 +138,7 @@ struct WorkspaceRoot: View {
             let steps = model.navigationTrail.linkedSources.count - level
             if steps > 0 { model.travel(backward: true, steps: steps) }
         } else {
-            model.changePhonePath(path.isEmpty ? [] : [.list])
+            model.changePhonePath(path.isEmpty ? [] : [model.browsingTrash ? .trash : .list])
         }
     }
 
@@ -279,7 +282,9 @@ private struct WorkspaceDetail: View {
     }
 
     @ViewBuilder private var detail: some View {
-        if let editor = model.displayedEditor {
+        if model.browsingTrash {
+            TrashDetail()
+        } else if let editor = model.displayedEditor {
             // A move replaces the document session. Keep the sheet and its chosen height alive.
             NoteScreen(editor: editor)
                 .id(editor.id)

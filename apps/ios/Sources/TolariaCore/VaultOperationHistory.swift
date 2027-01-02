@@ -1,76 +1,5 @@
 import Foundation
 
-private enum VaultHistoryDirection: Codable {
-    case submit, undo, redo
-}
-
-private struct VaultPendingAction: Codable {
-    let record: UUID
-    let direction: VaultHistoryDirection
-    let identifier: UUID
-    var step = 0
-
-    init(record: UUID, direction: VaultHistoryDirection) {
-        self.record = record
-        self.direction = direction
-        identifier = UUID()
-    }
-}
-
-private struct VaultHistoryState: Codable {
-    var version = 1
-    var undo: [UUID] = []
-    var redo: [UUID] = []
-    var pending: VaultPendingAction?
-    var draft: UUID?
-    var continuity: LocalUndoContinuity?
-
-    mutating func finish(_ current: VaultPendingAction) throws -> [UUID] {
-        pending = nil
-        switch current.direction {
-        case .submit:
-            let expired = undo.count == 100 ? [undo.removeFirst()] : []
-            undo.append(current.record)
-            let discarded = redo + expired
-            redo.removeAll()
-            return discarded
-        case .undo:
-            guard undo.popLast() == current.record else { throw WorkspaceTextRecoveryError.invalidRecord }
-            redo.append(current.record)
-        case .redo:
-            guard redo.popLast() == current.record else { throw WorkspaceTextRecoveryError.invalidRecord }
-            undo.append(current.record)
-        }
-        return []
-    }
-
-    func change(_ plan: VaultOperationPlan, undoing: Bool) -> VaultChange {
-        let inverse = Dictionary(plan.moved.map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        return VaultChange(
-            moved: undoing ? inverse : plan.moved,
-            deleted: undoing ? plan.created : plan.deleted,
-            changedPaths: plan.changedPaths,
-            canUndo: !undo.isEmpty,
-            canRedo: !redo.isEmpty, preferencesUpdated: plan.preferences != nil,
-            restoredNote: undoing && plan.deleted.count == 1 ? plan.deleted.first : nil
-        )
-    }
-
-    static func read(from file: URL) throws -> Self {
-        guard FileManager.default.fileExists(atPath: file.path) else { return Self() }
-        return try decode(Data(contentsOf: file))
-    }
-
-    static func decode(_ data: Data) throws -> Self {
-        let history = try JSONDecoder().decode(Self.self, from: data)
-        let all = history.undo + history.redo
-        guard history.version == 1, all.count <= 100, Set(all).count == all.count else {
-            throw WorkspaceTextRecoveryError.invalidRecord
-        }
-        return history
-    }
-}
-
 /// All access, including recovery, runs under the same recursive lock as ordinary saves.
 /// Only the current edit's bytes are loaded. Removed entries stay outside the vault.
 final class VaultOperationHistory {
@@ -95,6 +24,7 @@ final class VaultOperationHistory {
         self.afterStep = afterStep
         file = try workspaceFileURL(root: directory, path: "history.json")
         state = try VaultHistoryState.read(from: file)
+        try state.completePurge(at: directory, index: file)
         replayedPendingAction = state.pending != nil
         if let pending = state.pending {
             guard state.draft == nil else { throw WorkspaceTextRecoveryError.invalidRecord }
@@ -121,6 +51,7 @@ final class VaultOperationHistory {
     var recovered: VaultChange {
         var change = state.change(lastPlan, undoing: lastWasUndo)
         change.completedSubmission = completedSubmission
+        change.trashRevision = state.trash?.revision
         change.noteRemovalPaths = lastPlan.noteRemovalPaths
         if lastPlan.localFlag == true {
             if completedSubmission != nil { change.submittedFlags = lastPlan.edits }
@@ -129,6 +60,7 @@ final class VaultOperationHistory {
         if completedSubmission != nil, lastPlan.edits.count == 1 {
             change.singleRevision = lastPlan.edits.first
         }
+        if completedSubmission != nil, !lastPlan.moved.isEmpty { change.relocationEdits = lastPlan.edits }
         if completedSubmission != nil, change.moved.count == 1, let destination = change.moved.values.first {
             change.relocatedContent = lastPlan.edits.first { $0.path == destination }?.after
         }
@@ -138,14 +70,6 @@ final class VaultOperationHistory {
     static func location(root: URL, home: URL) throws -> URL {
         let key = textRecoveryDigest(Data(try managedWorkspaceRelativePath(root.absoluteString, home: home).utf8))
         return try workspaceFileURL(root: home, path: "Library/Application Support/TolariaOperations/\(key)")
-    }
-
-    func submit(_ action: VaultOperation, catalog: VaultOperationCatalog, tracking: Bool) throws -> VaultChange {
-        try submit(tracking: tracking) { try VaultOperationPlan(action: action, catalog: catalog, record: $0) }
-    }
-
-    func submit(_ edit: PreparedListEdit) throws -> VaultChange {
-        try submit(tracking: true) { _ in try edit.plan(in: store.root) }
     }
 
     func customize(_ edit: PreferenceRevision) throws -> VaultChange {
@@ -203,6 +127,8 @@ final class VaultOperationHistory {
         published = true
         do {
             try finish(request)
+        } catch is BatchMoveRollback.Collision {
+            throw CocoaError(.fileWriteFileExists)
         } catch where tracking {
             throw InterruptedSubmission(record: request.record)
         }
@@ -217,14 +143,6 @@ final class VaultOperationHistory {
         return recovered
     }
 
-    private func prepare(_ request: VaultPendingAction, plan: VaultOperationPlan) throws {
-        try Task.checkCancellation()
-        try executor(request, plan: plan).preflight()
-        let protection = VaultUploadProtection(directory: directory)
-        try protection.carry(plan.moved, undo: request.direction == .undo)
-        try publish(request)
-    }
-
     private func publish(_ request: VaultPendingAction) throws {
         state.pending = request
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
@@ -233,6 +151,9 @@ final class VaultOperationHistory {
     private func finish(_ request: VaultPendingAction, recording ledger: SyncReplayLedger? = nil) throws {
         do {
             let engine = try executor(request, plan: load(request.record))
+            if request.revertingTransfers == true {
+                return try reverseBatch(request, engine: engine)
+            }
             try finish(request, with: engine, recording: ledger)
         } catch is VaultPlanExecutor.SupersededFile {
             try retireSupersededAction(request)
@@ -245,6 +166,7 @@ final class VaultOperationHistory {
         var cursor = request
         guard (0...engine.count).contains(cursor.step) else { throw WorkspaceTextRecoveryError.invalidRecord }
         while cursor.step < engine.count {
+            try engine.plan.requireBatchRoot(store.root)
             do {
                 try engine.execute(step: cursor.step, identifier: cursor.identifier)
             } catch is VaultPlanExecutor.SupersededViewOrder {
@@ -254,8 +176,13 @@ final class VaultOperationHistory {
                 published.edits.removeAll()
                 try save(published, at: engine.record)
                 return try finish(cursor, recording: ledger)
+            } catch {
+                guard try BatchMoveRollback.collision(cursor, engine: engine) else { throw error }
+                cursor.revertingTransfers = true
+                try publish(cursor)
+                return try reverseBatch(cursor, engine: engine)
             }
-            if let update = engine.updatedContinuity {
+            if let update = engine.updatedContinuity(at: cursor.step) {
                 state.continuity = update
                 try publish(cursor)
             }
@@ -263,7 +190,14 @@ final class VaultOperationHistory {
             cursor.step += 1
             try publish(cursor)
         }
+        try complete(request, with: engine, recording: ledger)
+    }
+
+    private func complete(_ request: VaultPendingAction, with engine: VaultPlanExecutor,
+                          recording ledger: SyncReplayLedger?) throws {
+        try engine.plan.requireBatchRoot(store.root)
         lastPlan = try engine.completed()
+        state.continuity?.relocate(lastPlan, undo: engine.undo, root: store.root)
         lastWasUndo = engine.undo
         if !lastWasUndo { try save(lastPlan, at: engine.record) }
         try commitState(request, recording: ledger)
@@ -272,7 +206,7 @@ final class VaultOperationHistory {
 
     private func commitState(_ request: VaultPendingAction, recording ledger: SyncReplayLedger?) throws {
         _ = try ledger?.prepare(lastPlan.changedPaths)
-        let expired = try state.finish(request)
+        let expired = try state.commit(request, delta: lastPlan.trash)
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
         for id in expired { try? FileManager.default.removeItem(at: folder(id)) }
     }
@@ -348,7 +282,24 @@ final class VaultOperationHistory {
 }
 
 extension VaultOperationHistory {
+    private func prepare(_ request: VaultPendingAction, plan: VaultOperationPlan) throws {
+        try Task.checkCancellation()
+        let engine = try executor(request, plan: plan)
+        try engine.preflight()
+        try BatchMoveRollback.prepare(engine, for: request)
+        let protection = VaultUploadProtection(directory: directory)
+        try protection.carry(plan.moved, undo: request.direction == .undo)
+        try publish(request)
+    }
+
+    private func reverseBatch(_ request: VaultPendingAction, engine: VaultPlanExecutor) throws {
+        try BatchMoveRollback.reverse(request, engine: engine, afterStep: afterStep)
+        try retireSupersededAction(request)
+        if !replayedPendingAction { throw BatchMoveRollback.Collision() }
+    }
+
     private func executor(_ request: VaultPendingAction, plan: VaultOperationPlan) throws -> VaultPlanExecutor {
+        try plan.requireBatchRoot(store.root)
         var engine = VaultPlanExecutor(store: store, record: try folder(request.record), plan: plan,
                                        undo: request.direction == .undo, settings: settings)
         engine.submission = request.direction == .submit ? request.record : nil
@@ -396,5 +347,50 @@ extension VaultOperationHistory {
             throw WorkspaceTextRecoveryError.invalidRecord
         }
         return edit
+    }
+}
+
+extension VaultOperationHistory {
+    func submit(_ action: VaultOperation, catalog: VaultOperationCatalog, tracking: Bool) throws -> VaultChange {
+        try submit(tracking: tracking) { record in
+            var plan = try VaultOperationPlan(action: action, catalog: catalog, record: record)
+            if action.removesNotes {
+                try plan.indexTrash(at: record, root: store.root, catalog: catalog)
+            }
+            return plan
+        }
+    }
+
+    func submit(_ edit: PreparedListEdit) throws -> VaultChange {
+        try submit(tracking: true) { record in
+            var plan = try edit.plan(in: store.root)
+            if case .deletion = edit { try plan.indexTrash(at: record, root: store.root) }
+            return plan
+        }
+    }
+
+    private var archives: TrashArchive {
+        TrashArchive(root: store.root, directory: directory, index: state.trash ?? TrashIndex())
+    }
+
+    func restoreTrash(_ item: TrashItem, to path: String) throws -> VaultChange {
+        try submit { record in
+            let note = try archives.note(item)
+            let destination = try TrashDestination(item, root: store.root)
+            guard path.utf8.elementsEqual(destination.path.utf8) else { throw WorkspaceFileError.externalChange }
+            try destination.protect(item, directory: directory)
+            var plan = VaultOperationPlan()
+            try plan.stageNewFile(Note(path: path, source: note.source, modified: note.modified), record: record)
+            try plan.bindRestoredCopy(path, in: store, record: record)
+            plan.trash = .restore(item)
+            return plan
+        }
+    }
+
+    func purgeTrash(_ item: TrashItem) throws -> VaultChange {
+        _ = try archives.note(item)
+        try state.beginPurge(item, directory: directory, index: file, load: load)
+        try state.completePurge(at: directory, index: file)
+        return recovered
     }
 }

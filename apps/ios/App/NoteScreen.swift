@@ -340,7 +340,7 @@ extension NoteScreen {
             }
             if !editor.raw && !editor.reading { MarkdownBlockOptions(tools: tools, editor: editor) }
             Divider()
-            Button(tr("command.note.deleteNote"), phosphor: "trash", role: .destructive) { editor.deleting = true }
+            Button(tr("mobile.native.moveToTrash"), phosphor: "trash", role: .destructive) { editor.deleting = true }
         } label: {
             PhosphorMark("dots-three", size: 25)
                 .frame(minWidth: 44, minHeight: 44)
@@ -348,8 +348,8 @@ extension NoteScreen {
         }
         .accessibilityLabel(tr("editor.toolbar.moreActions"))
         .accessibilityIdentifier("note.more")
-        .confirmationDialog(tr("command.note.deleteNote"), isPresented: $editor.deleting) {
-            Button(tr("command.note.deleteNote"), role: .destructive) {
+        .confirmationDialog(tr("mobile.native.moveToTrash"), isPresented: $editor.deleting) {
+            Button(tr("mobile.native.moveToTrash"), role: .destructive) {
                 guard let id = model.active?.id, model.editor === editor else { return }
                 model.remove(ListAdmission(vault: id, notes: [editor.currentNote()]))
             }

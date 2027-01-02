@@ -59,6 +59,7 @@ struct Sidebar: View {
                     destination(.favorites, icon: "star", tint: .orange, hasDisclosure: disclosure)
                 }
                 destination(.archive, icon: "archive", tint: .teal)
+                TrashDestinationRow(tablet: inSplitView)
                 if !model.assets.isEmpty {
                     Button { browsing = FolderBrowser(path: nil) } label: {
                         SidebarRowLabel(title: tr("mobile.native.files"), count: model.assets.count,
@@ -246,7 +247,7 @@ struct Sidebar: View {
         // Keep selection changes local to visible buttons instead of rebuilding the entire List.
         DeferredListRow {
             let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
-            let selected = model.scope == scope
+            let selected = !model.browsingTrash && model.scope == scope
             Button {
                 model.show(scope)
             } label: {

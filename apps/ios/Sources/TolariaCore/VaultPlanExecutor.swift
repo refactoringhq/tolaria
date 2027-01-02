@@ -24,14 +24,29 @@ struct VaultPlanExecutor {
         plan.fileSteps + (plan.preferences == nil ? 0 : 1)
     }
 
+    // Both directions of a batch move finish all exclusive renames before
+    // publishing any links. A collision can still roll back the completed prefix.
+    var textAtOldPaths: Bool { undo && plan.batchRoot != nil }
+
+    private var textStep: Int {
+        undo && !textAtOldPaths ? count - 1 - plan.transfers.count : plan.transfers.count
+    }
+
+    private func planIndex(for step: Int) -> Int {
+        guard textAtOldPaths else { return undo ? count - 1 - step : step }
+        return step == textStep ? step : plan.transfers.count - 1 - step
+    }
+
     mutating func prepareRepeat(_ id: UUID, in directory: URL, step: Int, continuity: LocalUndoContinuity?) throws {
         self.continuity = continuity ?? LocalUndoContinuity()
-        guard step == 0 else { return }
+        guard step <= textStep else { return }
         repeatedDraft = try LocalUndoDraft(record: id, directory: directory, executor: self)
         repeatedBatch = LocalUndoBatch(self)
     }
 
-    var updatedContinuity: LocalUndoContinuity? {
+    // Only the coordinated text step can observe replacements.
+    func updatedContinuity(at step: Int) -> LocalUndoContinuity? {
+        guard step == textStep else { return nil }
         if let repeatedBatch { return repeatedBatch.updating(continuity, undo: undo) }
         guard let repeatedDraft else { return nil }
         var update = continuity
@@ -54,8 +69,14 @@ struct VaultPlanExecutor {
             throw WorkspaceFileError.externalChange
         }
         let projected = try workspaceEntryFingerprint(pair.source, replacingFiles: replacements)
-        guard !undo || transfer.after != nil, projected == transfer.before,
+        guard !undo || transfer.after != nil, try projected == transferFingerprint(transfer),
               try availableDestination(pair.destination) else { throw WorkspaceFileError.externalChange }
+    }
+
+    private func transferFingerprint(_ transfer: VaultTransfer) throws -> WorkspaceEntryFingerprint {
+        guard textAtOldPaths else { return transfer.before }
+        guard let after = transfer.after else { throw WorkspaceTextRecoveryError.invalidRecord }
+        return after
     }
 
     private func availableDestination(_ file: URL) throws -> Bool {
@@ -68,7 +89,7 @@ struct VaultPlanExecutor {
     // Recovery may have observed unrelated changes after the text receipt was written.
     // Check the exact tree that relocation will see before undo publishes any links.
     private func undoReplacements() throws -> [String: Data] {
-        guard undo, !plan.transfers.isEmpty else { return [:] }
+        guard undo, !textAtOldPaths, !plan.transfers.isEmpty else { return [:] }
         var files: [String: Data] = [:]
         for edit in plan.edits {
             let file = try workspaceFileURL(root: store.root, path: edit.path)
@@ -81,7 +102,7 @@ struct VaultPlanExecutor {
         guard step >= 0, step < count else { throw WorkspaceTextRecoveryError.invalidRecord }
         try plan.validateComposition()
         // Publish settings last. Undo reverses the same steps, including any title move.
-        let index = undo ? count - 1 - step : step
+        let index = planIndex(for: step)
         if let edit = plan.preferences, index == count - 1 {
             try publishPreferences(edit)
         } else if index == plan.transfers.count {
@@ -94,9 +115,13 @@ struct VaultPlanExecutor {
     func completed() throws -> VaultOperationPlan {
         try plan.validateComposition()
         var result = plan
+        let outputs = plan.batchOutput
         for (index, transfer) in plan.transfers.enumerated() {
             let fingerprint = try completedTransfer(transfer)
-            if !undo { result.transfers[index].after = fingerprint }
+            if !undo {
+                result.transfers[index].after = plan.approvedOutput(for: transfer, observed: fingerprint,
+                                                                   rewrites: outputs)
+            }
         }
         return result
     }
@@ -142,9 +167,26 @@ struct VaultPlanExecutor {
         return undo ? (end, start) : (start, end)
     }
 
+    struct BatchTransfer {
+        let source: URL
+        let destination: URL
+        let fingerprint: WorkspaceEntryFingerprint
+    }
+
+    func batchTransfer(at step: Int) throws -> BatchTransfer {
+        let transfer = plan.transfers[planIndex(for: step)]
+        guard case .file(let from) = transfer.source, case .file(let target) = transfer.destination,
+              plan.moved[from] == target else { throw WorkspaceTextRecoveryError.invalidRecord }
+        let pair = try endpoints(transfer)
+        return try BatchTransfer(source: pair.source, destination: pair.destination,
+                                 fingerprint: transferFingerprint(transfer))
+    }
+
     private func relocate(_ transfer: VaultTransfer) throws {
         let pair = try endpoints(transfer)
+        let fingerprint = try transferFingerprint(transfer)
         try coordinateWorkspaceRelocation(pair.source, pair.destination) {
+            try plan.requireBatchRoot(store.root)
             let current = try endpoints(transfer)
             let before = try workspaceEntryFingerprint(current.source)
             let after = try workspaceEntryFingerprint(current.destination)
@@ -156,15 +198,15 @@ struct VaultPlanExecutor {
                 }
             }
             // A crash can land after the exclusive rename but before the progress record.
-            if before == nil, after == transfer.before { return }
-            guard before == transfer.before, after == nil else { throw WorkspaceFileError.externalChange }
+            if before == nil, after == fingerprint { return }
+            guard before == fingerprint, after == nil else { throw WorkspaceFileError.externalChange }
             try relocateWorkspaceEntry(current.source, current.destination)
         }
     }
 
     private func verifyText(beforeMoving: Bool, expectingAfter: Bool = false) throws {
         for edit in plan.edits {
-            let path = beforeMoving && !undo ? edit.oldPath : edit.path
+            let path = (beforeMoving ? !undo : textAtOldPaths) ? edit.oldPath : edit.path
             let file = try workspaceFileURL(root: store.root, path: path)
             guard try Data(contentsOf: file) == (undo || expectingAfter ? edit.after : edit.before) else {
                 throw WorkspaceFileError.externalChange
@@ -177,9 +219,10 @@ struct VaultPlanExecutor {
             guard let value = workspaceUTF8(undo ? edit.before : edit.after) else {
                 throw WorkspaceTextRecoveryError.invalidRecord
             }
-            return WorkspaceTextChange(path: edit.path, content: value)
+            return WorkspaceTextChange(path: textAtOldPaths ? edit.oldPath : edit.path, content: value)
         }
         var writer = store
+        writer.expectedRoot = plan.batchRoot ?? plan.relocationRoot
         writer.afterStage = { stage in
             if stage == .prepared { try verifyPendingText() }
         }

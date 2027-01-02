@@ -15,7 +15,7 @@ final class NoteMenuTests: XCTestCase {
         let more = app.buttons["note.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 6))
         more.tap()
-        let remove = app.buttons["Delete Note"].firstMatch
+        let remove = app.buttons["Move to Trash"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         XCTAssertTrue(remove.isHittable)
         capture("Note actions")

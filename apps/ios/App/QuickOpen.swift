@@ -1,55 +1,47 @@
 import SwiftUI
 
-/// Dimmed backdrop hosting the floating Quick Find card near the top of the
-/// current screen so the workspace remains spatially legible behind it.
-struct QuickOpenOverlay: View {
-    @Environment(Workspace.self) private var model
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    let onDismiss: () -> Void
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .top) {
-                Color.black.opacity(scheme == .dark ? 0.56 : 0.34)
-                    .background(.ultraThinMaterial.opacity(0.30))
-                    .ignoresSafeArea()
-                    .onTapGesture { model.presented = nil }
-                    .accessibilityHidden(true)
-                QuickOpen(maxCardHeight: max(260, min(520, proxy.size.height - 10)))
-                    .padding(.horizontal, 14)
-                    .padding(.top, 4)
-                    .padding(.bottom, 6)
-                    .frame(maxWidth: 520)
-                    .transition(reduced ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .workspaceSheet()
-        .releaseNoteKeyboard(model.editor)
-        .accessibilityAddTraits(.isModal)
-        .onDisappear(perform: onDismiss)
-    }
-}
-
 struct QuickOpen: View {
     @Environment(Workspace.self) private var model
     var maxCardHeight: CGFloat = 520
     @State private var scope = QuickOpenScope.all
-    @State private var filters: [QuickOpenFilter] = []
+    @State private var filters: [QuickOpenToken] = []
+    @State private var showingFilters = false
+    @State private var focusRevision = 0
+    @State private var resolved: (scan: QuickOpenScan, paths: Set<String>)?
 
     var body: some View {
         let title = scopeTitle
         let scoped = scope == .collection && title != nil
-        let restricted = scoped || !filters.isEmpty
-        let options = QuickOpenOptions(notes: scoped ? model.listRows : model.library.notes,
-                                       filters: filters, collectPaths: restricted, archived: scope == .archive)
-        let header = QuickOpenHeader(scopeTitle: title, choices: options.choices, scope: $scope, filters: $filters)
-        QuickOpenResults(within: restricted ? options.paths : nil, header: header, maxCardHeight: maxCardHeight)
+        let notes = scoped ? model.listRows : model.library.notes
+        let quick = filters.compactMap(\.quick)
+        let restricted = scoped || !quick.isEmpty
+        let options = QuickOpenOptions(notes: notes, filters: quick, collectPaths: restricted,
+                                       archived: scope == .archive)
+        let scan = QuickOpenScan(tokens: filters, revision: model.libraryRevision, archived: scope == .archive,
+                                 alias: model.active?.alias, within: restricted ? options.paths : nil)
+        let header = QuickOpenHeader(scopeTitle: title, choices: options.choices, scope: $scope,
+                                     filters: $filters, showingFilters: $showingFilters)
+        let ready = resolved?.scan == scan
+        let paths: Set<String>? = scan.required ? (ready ? resolved?.paths : []) : scan.within
+        QuickOpenResults(within: paths, scan: scan, loading: scan.required && !ready,
+                         header: header, maxCardHeight: maxCardHeight, focusRevision: focusRevision)
+            .task(id: scan) { await refine(scan) }
+            .sheet(isPresented: $showingFilters, onDismiss: { focusRevision += 1 }, content: {
+                QuickOpenFilterPanel(notes: notes, archived: scan.archived, filters: $filters)
+            })
+    }
+
+    private func refine(_ scan: QuickOpenScan) async {
+        guard scan.required else { resolved = nil; return }
+        let library = model.library
+        guard let paths = try? await ReaderWork.run({ try scan.matching(in: library) }),
+              !Task.isCancelled, scan.revision == model.libraryRevision else { return }
+        resolved = (scan, paths)
     }
 
     private var scopeTitle: String? {
-        guard model.scope != .all, model.scope != .archive, !model.showArchived else { return nil }
+        guard !model.browsingTrash, !model.showArchived,
+              model.scope != .all, model.scope != .archive else { return nil }
         return model.currentView?.name ?? model.selectedType?.label ?? model.scope.title
     }
 }
@@ -57,11 +49,15 @@ struct QuickOpen: View {
 private struct QuickOpenResults: View {
     @Environment(Workspace.self) private var model
     let within: Set<String>?
+    let scan: QuickOpenScan
+    let loading: Bool
     let header: QuickOpenHeader
     let maxCardHeight: CGFloat
+    let focusRevision: Int
     @State private var query = ""
     @State private var navigation = QuickFindNavigation()
     @State private var response: QuickFindResults?
+    @State private var queuedReturn: QuickOpenReturn?
 
     private var cursor: Int? { navigation.cursor(for: request(query)) }
 
@@ -79,7 +75,7 @@ private struct QuickOpenResults: View {
         TolariaCard(cornerRadius: 28) {
             VStack(spacing: 0) {
                 QuickOpenBar(query: $query, submit: submit, cancel: { model.presented = nil },
-                             removeFilter: removeLastFilter)
+                             removeFilter: removeLastFilter, focusRevision: focusRevision)
                 header
                 Divider().padding(.horizontal, 14)
                 resultList(matches: matches, paths: paths)
@@ -87,12 +83,21 @@ private struct QuickOpenResults: View {
             .frame(maxHeight: maxCardHeight)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
-        .resultKeys(selection: keySelection, count: QuickFindRanking.limit, searchPresented: true) {
+        .resultKeys(selection: keySelection, count: QuickFindRanking.limit, searchPresented: true,
+                    enabled: !header.showingFilters) {
             model.presented = nil
         }
         .onAppear { model.state.telemetry.capture(.searchUsed) }
         .task(id: target) { await search(target) }
-        .onChange(of: target) { navigation.reset(for: target) }
+        .onChange(of: target) { _, current in
+            if queuedReturn?.text != current.text { queuedReturn = nil }
+            navigation.reset(for: current)
+        }
+        .onChange(of: loading) { resumeReturn() }
+        .onChange(of: header.showingFilters) {
+            queuedReturn = nil
+            navigation = QuickFindNavigation()
+        }
     }
 
     private func resultList(matches: [NoteLink.Destination], paths: [String]) -> some View {
@@ -190,7 +195,7 @@ private struct QuickOpenResults: View {
     }
 
     private func collectionPill(_ scope: CollectionScope, icon: String) -> some View {
-        let active = model.scope == scope
+        let active = !model.browsingTrash && model.scope == scope
         return Button {
             model.presented = nil
             model.show(scope)
@@ -211,10 +216,6 @@ private struct QuickOpenResults: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("quickfind.scope." + scope.title)
-    }
-
-    private func removeLastFilter() {
-        if !header.filters.isEmpty { header.filters.removeLast() }
     }
 
     private func open(_ destination: NoteLink.Destination, search: String) {
@@ -316,6 +317,10 @@ private struct QuickOpenResults: View {
 }
 
 private extension QuickOpenResults {
+    func removeLastFilter() {
+        if !header.filters.isEmpty { header.filters.removeLast() }
+    }
+
     var keySelection: Binding<Int?> {
         Binding(get: { cursor }, set: { next in
             let target = request(query)
@@ -327,6 +332,11 @@ private extension QuickOpenResults {
     }
 
     func submit(_ text: String) {
+        if loading {
+            query = text
+            queuedReturn = QuickOpenReturn(text: text, scan: scan, cursor: cursor)
+            return
+        }
         let target = request(text)
         let matches = searchResults(for: target)
         query = text
@@ -337,6 +347,14 @@ private extension QuickOpenResults {
         }
     }
 
+    func resumeReturn() {
+        defer { queuedReturn = nil }
+        guard !loading, !header.showingFilters, let queuedReturn,
+              queuedReturn.matches(query, during: scan) else { return }
+        navigation.select(queuedReturn.cursor, for: request(query))
+        submit(query)
+    }
+
     func searchResults(for target: QuickFindRequest) -> [NoteLink.Destination] {
         if target.explicit {
             return response?.request == target ? response?.matches ?? [] : []
@@ -345,11 +363,13 @@ private extension QuickOpenResults {
     }
 
     func awaitingResults(for target: QuickFindRequest) -> Bool {
-        target.explicit && (response?.request != target || response?.complete != true)
+        if loading { return true }
+        guard target.explicit, target.paths?.isEmpty != true else { return false }
+        return response?.request != target || response?.complete != true
     }
 
     func search(_ target: QuickFindRequest) async {
-        guard target.explicit else { response = nil; return }
+        guard target.explicit, target.paths?.isEmpty != true else { response = nil; return }
         let library = model.library
         do {
             try await Task.sleep(for: .milliseconds(90))

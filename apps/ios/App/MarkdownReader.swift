@@ -256,7 +256,7 @@ private struct ReadingHeading: View {
     }
 }
 
-private struct ReadingRowContent: View {
+struct ReadingRowContent: View {
     @Environment(\.readerTypography) private var typography
     @ScaledMetric(relativeTo: .body) private var defaultSize = MarkdownTypography.bodySize
     let row: ReadingRow

@@ -101,7 +101,7 @@ final class IndependentBatchTests: XCTestCase {
 
     private func applyPair(_ first: XCUIElement, other: String, deleting: Bool) {
         first.selectFromPreview(in: app)
-        let name = deleting ? "Permanently delete selected notes" : "Organize selected notes"
+        let name = deleting ? "Move to Trash" : "Organize selected notes"
         let action = app.buttons[name].firstMatch
         let visible = action.waitForExistence(timeout: 2)
         capture("First note selected")

@@ -9,6 +9,7 @@ struct WorkspaceTextRecovery {
 
   let root: URL
   let journal: URL
+  var expectedRoot: WorkspaceDirectoryIdentity?
   var afterStage: (WorkspaceTextWriteStage) throws -> Void = { _ in }
   // Only for a single Undo/Redo revision already journaled by VaultOperationHistory.
   var verifySingleReplay: (() throws -> Void)?
@@ -25,6 +26,7 @@ struct WorkspaceTextRecovery {
     defer { workspaceMutationLock.unlock() }
     _ = try recover()
     try requireWorkspaceMutationRoot(root)
+    try expectedRoot?.requireMatch(root)
     try validateTextBatchPaths(changes.map(\.path))
     if try completed(changes, identifier: identifier) { return }
     let entries = try changes.map { change in
@@ -33,8 +35,9 @@ struct WorkspaceTextRecovery {
                              content: Data(change.content.utf8))
       }
     }
-    let pending = WorkspaceTextRecord(identifier: identifier, entries: entries)
+    let pending = WorkspaceTextRecord(identifier: identifier, entries: entries, expectedRoot: expectedRoot)
     try afterStage(.prepared)
+    try expectedRoot?.requireMatch(root)
     try FileManager.default.createDirectory(at: journal.deletingLastPathComponent(), withIntermediateDirectories: true)
     if let verifySingleReplay {
       try repeatRevision(pending, observer: observer, verify: verifySingleReplay)
@@ -53,6 +56,7 @@ struct WorkspaceTextRecovery {
     guard let data = try existingData(journal) else { return recoveredEntry }
     let pending = try WorkspaceTextRecord.read(data)
     try requireWorkspaceMutationRoot(root)
+    try pending.expectedRoot?.requireMatch(root)
     try validateTextBatchPaths(pending.entries.map(\.path))
     try complete(pending)
     return true
@@ -77,9 +81,13 @@ struct WorkspaceTextRecovery {
       try withDestination(entry.path) { try requireExpected(entry, destination: $0) }
     }
     for entry in pending.entries {
-      try withDestination(entry.path) { try replace(entry, destination: $0, observer: observer) }
+      try withDestination(entry.path) { destination in
+        try pending.expectedRoot?.requireMatch(root)
+        try replace(entry, destination: destination, observer: observer)
+      }
       try afterReplace()
     }
+    try pending.expectedRoot?.requireMatch(root)
     try recordCompletion(pending)
   }
 

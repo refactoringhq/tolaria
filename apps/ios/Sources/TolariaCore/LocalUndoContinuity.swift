@@ -6,7 +6,7 @@ import Foundation
 struct LocalUndoContinuity: Codable {
     private struct Link: Codable {
         let record: UUID
-        let pathKey: String
+        var pathKey: String
         let original: LocalVersionIdentity
         let current: LocalVersionIdentity
         let batch: Bool?
@@ -44,6 +44,30 @@ struct LocalUndoContinuity: Codable {
     func current(_ original: LocalVersionIdentity, at path: String) -> LocalVersionIdentity {
         let key = textRecoveryDigest(Data(path.utf8))
         return links.first { $0.original == original && $0.pathKey == key }?.current ?? original
+    }
+
+    /// A rename can move a witnessed draft replacement without rewriting
+    /// its text. Carry only the proofs whose exact file reached the endpoint.
+    mutating func relocate(_ plan: VaultOperationPlan, undo: Bool, root: URL) {
+        guard !links.isEmpty, !plan.moved.isEmpty else { return }
+        let keys = Set(links.map(\.pathKey))
+        for (oldPath, path) in plan.moved {
+            let source = textRecoveryDigest(Data((undo ? path : oldPath).utf8))
+            guard keys.contains(source) else { continue }
+            let destination = undo ? oldPath : path
+            guard let url = try? workspaceFileURL(root: root, path: destination),
+                  let file = LocalVersionIdentity(url) else { continue }
+            moveLinks(for: file, from: source, to: textRecoveryDigest(Data(destination.utf8)))
+        }
+    }
+
+    private mutating func moveLinks(for file: LocalVersionIdentity, from source: String, to destination: String) {
+        for index in links.indices {
+            let link = links[index]
+            guard link.pathKey == source, link.current == file else { continue }
+            if links.contains(where: { $0.pathKey == destination && $0.original == link.original }) { continue }
+            links[index].pathKey = destination
+        }
     }
 
     mutating func record(_ draft: LocalUndoDraft) {

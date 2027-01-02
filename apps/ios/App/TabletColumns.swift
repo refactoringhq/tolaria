@@ -124,7 +124,7 @@ struct TabletColumns<Detail: View>: View {
             .accessibilityHidden(!sidebarVisible)
             .allowsHitTesting(sidebarVisible)
             NavigationStack {
-                NoteList(tablet: true)
+                LibraryPane(tablet: true)
                     .modifier(PaneExposure(position: current, before: slide.canFitBoth ? .infinity : slide.extent))
                     .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                     .environment(\.tabletListVisible, listVisible)

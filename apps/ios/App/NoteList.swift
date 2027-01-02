@@ -17,6 +17,7 @@ struct NoteList: View {
     @State private var customizing = false
     @State private var editMode: EditMode = .inactive
     @State private var marked = MarkedNotes()
+    @State private var moving: SelectionMove?
     @State private var heldPath: String?
     @State private var swipes = NoteSwipeState()
 
@@ -35,7 +36,7 @@ struct NoteList: View {
         return model.board == nil
     }
 
-    private var presentingSheet: Bool { editingView != nil || editingType != nil || customizing }
+    private var presentingSheet: Bool { editingView != nil || editingType != nil || customizing || moving != nil }
     private var acceptsArrows: Bool { deletion == nil && !presentingSheet }
 
     private func filtered(_ rows: [Note]) -> [Note] {
@@ -175,6 +176,7 @@ struct NoteList: View {
         .environment(\.editMode, $editMode)
         .sensoryFeedback(.selection, trigger: marked.paths.count) { previous, current in current > previous }
         .modifier(ListSearchVisibility(searching: $searching))
+        .modifier(SelectionMovePresentation(moving: $moving, selected: { selected }, finish: finish))
         .modifier(TabletListTracking(tablet: tablet, query: $query, sortByTitle: sortByTitle))
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
@@ -339,8 +341,7 @@ private extension NoteList {
         let restoring = !paths.isEmpty && paths.allSatisfy { model.library[$0]?.archived == true }
         let dialog = NoteDeletionDialog(deletion: $deletion, source: .selection, finish: finish)
         let request = model.active.flatMap { marked.admission(for: paths, vault: $0.id) }
-        let star = SelectionFavoriteButton(request: request, finish: finish)
-        return SelectionBar(hasSelection: !paths.isEmpty, restoring: restoring, star: star,
+        return SelectionBar(moving: $moving, request: request, restoring: restoring, finish: finish,
                             apply: apply, confirmation: dialog) {
             deletion = NoteListDeletion(marked, order: selected, in: model, stale: finish)
         }

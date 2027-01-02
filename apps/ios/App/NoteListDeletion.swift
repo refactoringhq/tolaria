@@ -17,7 +17,7 @@ struct NoteListDeletion {
         guard let vault = model.active?.id else { return nil }
         source = .row(note.path)
         request = ListAdmission(vault: vault, notes: [note])
-        title = tr("command.note.deleteNote")
+        title = tr("mobile.native.moveToTrash")
         message = note.title
     }
 
@@ -31,7 +31,7 @@ struct NoteListDeletion {
         }
         source = .selection
         self.request = request
-        title = tr("noteList.bulk.delete")
+        title = tr("mobile.native.moveToTrash")
         message = tr("noteList.bulk.selectedCount")
             .replacingOccurrences(of: "{count}", with: request.notes.count.formatted())
     }

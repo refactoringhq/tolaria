@@ -7,6 +7,7 @@ enum ListEdit {
     case bulk(ListAdmission, VaultBulkAction)
     case delete(ListAdmission)
     case move(NoteMove)
+    case moveNotes(NoteBatchMove)
     case reorder(FavoriteMove)
 
     enum Step {
@@ -19,6 +20,7 @@ enum ListEdit {
         switch self {
         case .reorder(let move): move.target
         case .move(let move): move.target
+        case .moveNotes(let move): move.target
         case .flag(let edit): ListAdmission(vault: edit.vault, notes: [edit.note])
         case .bulk(let request, _), .delete(let request): request
         }
@@ -41,9 +43,9 @@ enum ListEdit {
         switch self {
         case .reorder(let move): return try move.plan(in: active, library: library)
         case .move(let move): return try move.plan(in: active, library: library)
+        case .moveNotes(let move): return try move.plan(in: active, library: library)
         case .flag(let edit):
-            guard let operation = try edit.operation(in: active, library: library) else { return .unchanged }
-            return .submit(operation)
+            return try edit.operation(in: active, library: library).map(Step.submit) ?? .unchanged
         case .delete(let request):
             guard let operation = request.deletion(in: active, library: library) else { throw FlagEdit.Changed() }
             return .submit(operation)
@@ -58,6 +60,7 @@ enum ListEdit {
             _ = try move.verifiedChanges(change, library: library)
             return .finished(nil)
         case .move(let move): return try move.recovered(change, library: library)
+        case .moveNotes(let move): return try move.recovered(change, library: library)
         case .flag(let edit):
             return try edit.recovered(change, library: library)
         case .delete(let request):

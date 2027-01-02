@@ -47,7 +47,7 @@ struct SavedViewSection: View {
         let scope = model.destination(for: view)
         let duplicate = views.contains { $0.path != view.path && $0.name == view.name }
         return DeferredListRow {
-            let selected = model.scope == scope
+            let selected = !model.browsingTrash && model.scope == scope
             Button {
                 model.show(scope)
             } label: {

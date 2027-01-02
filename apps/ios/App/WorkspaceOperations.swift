@@ -102,7 +102,7 @@ extension Workspace {
         }
         guard let write else { return }
         switch write.edit {
-        case .flag, .bulk, .delete, .reorder: reconcileDismissedWrite(write)
+        case .flag, .bulk, .delete, .reorder, .moveNotes: reconcileDismissedWrite(write)
         case .move(let move): dismissMove(move, write: write)
         }
     }
@@ -144,9 +144,7 @@ extension Workspace {
         let recovered = try await recoverOperations()
         try await refresh(for: write, recovered: recovered)
         guard let change = lastOperation, change.completedSubmission == record else { throw FlagEdit.Changed() }
-        if case .reorder(let move) = write.edit {
-            _ = try move.verifiedChanges(change, library: library)
-        }
+        try write.verifyDismissal(change, library: library)
         listRequests.writes.advance(after: write.edit, in: self)
     }
 
@@ -347,7 +345,7 @@ extension Workspace {
 private extension VaultOperation {
     var affectsPaths: Bool {
         switch self {
-        case .editType, .move, .delete, .bulk, .savedView: true
+        case .editType, .move, .moveNotes, .delete, .bulk, .savedView: true
         case .revision(let change): change.title != nil
         case .createFolder, .favorites: false
         }

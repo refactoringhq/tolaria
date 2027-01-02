@@ -97,7 +97,7 @@ struct NoteActionPreview: View {
                 readingCopy = true
             }
             if !note.invalidFrontmatter { filing }
-            action("delete", "command.note.deleteNote", icon: "trash", destructive: true) { choose(delete) }
+            action("delete", "mobile.native.moveToTrash", icon: "trash", destructive: true) { choose(delete) }
         }
         .disabled(readingCopy)
         .buttonStyle(.plain)

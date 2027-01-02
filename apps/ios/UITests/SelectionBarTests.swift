@@ -4,7 +4,7 @@ import XCTest
 final class SelectionBarTests: XCTestCase {
     let app = XCUIApplication()
 
-    private let actions = ["Organize selected notes", "Archive selected notes", "Permanently delete selected notes"]
+    private let actions = ["Organize selected notes", "Archive selected notes", "Move to Trash"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false

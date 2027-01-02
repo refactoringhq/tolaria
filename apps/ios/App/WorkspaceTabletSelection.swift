@@ -26,7 +26,7 @@ extension Workspace {
     /// A preview tap, creation or incoming link already owns the destination.
     /// Only fill an untouched split view once, when the live vault is ready.
     func openInitialTabletNote() {
-        guard active != nil, startupFailure == nil, failed == nil, !busy,
+        guard !browsingTrash, active != nil, startupFailure == nil, failed == nil, !busy,
               editor == nil, presented == nil, incoming == nil, !listRequests.hasPendingNavigation,
               let first = firstRow(TabletListSelection(query: "", sortByTitle: false)) else { return }
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in

@@ -15,6 +15,7 @@ struct ListWrite {
         workspace.feedback = notice
         switch edit {
         case .delete: workspace.state.telemetry.capture(.noteDeleted)
+        case .moveNotes: workspace.state.telemetry.capture(.selectionMoved)
         case .flag(let flag):
             workspace.listRequests.writes.advance(after: edit, in: workspace)
             if let filing { await workspace.followOrganization(flag, filing: filing) }
@@ -22,6 +23,14 @@ struct ListWrite {
         case .move: break
         }
         completion()
+    }
+
+    func verifyDismissal(_ change: VaultChange, library: Library) throws {
+        switch edit {
+        case .reorder(let move): _ = try move.verifiedChanges(change, library: library)
+        case .moveNotes(let move): _ = try move.recovered(change, library: library)
+        default: break
+        }
     }
 
     func retry(after error: Error) throws -> Self {

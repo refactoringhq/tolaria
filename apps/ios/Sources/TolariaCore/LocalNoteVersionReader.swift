@@ -48,8 +48,8 @@ private struct LocalNoteVersionReader {
             }
             let index = try workspaceFileURL(root: directory, path: "history.json")
             guard FileManager.default.fileExists(atPath: index.path) else { return nil }
-            // Up to 100 draft replacement identities can accompany the 100 undo/redo identifiers.
-            guard let data = try LocalVersionFile.read(index, limit: 64 * 1024) else {
+            // Alongside 100 undo records the index can retain thousands of local Trash identifiers.
+            guard let data = try LocalVersionFile.read(index, limit: 2 * 1024 * 1024) else {
                 throw CocoaError(.fileReadTooLarge)
             }
             return data

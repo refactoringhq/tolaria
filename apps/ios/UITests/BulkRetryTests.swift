@@ -4,7 +4,7 @@ import XCTest
 final class BulkRetryTests: XCTestCase {
     let app = XCUIApplication()
 
-    private let remove = "Permanently delete selected notes"
+    private let remove = "Move to Trash"
 
     func testRetryOrganizesTheOriginalPairAndUndoRestoresBoth() throws {
         try retryPair(deleting: false)

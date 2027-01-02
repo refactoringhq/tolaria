@@ -44,25 +44,13 @@ struct SelectionFavoriteButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .disabled(request == nil || model.busy || model.syncing || !model.listRequests.writes.isEmpty)
+        .disabled(request == nil || !model.canApplySelection)
         .accessibilityLabel(tr(removing ? "mobile.swipe.unfavorite" : "mobile.swipe.favorite"))
         .accessibilityIdentifier("selection.favorite")
     }
 
-    private func capture() -> ListAdmission? {
-        guard let editor = model.editor else { return request }
-        return request?.replacingDraft(at: editor.note.path) { original in
-            guard editor.represents(original), !editor.hasConflict else {
-                model.failed = "mobile.sync.stale"
-                return nil
-            }
-            guard editor.finishComposition() else { return nil }
-            return editor.currentNote()
-        }
-    }
-
     private func apply() {
-        guard !model.busy, !model.syncing, model.listRequests.writes.isEmpty, let request = capture() else { return }
+        guard model.canApplySelection, let request = request?.capturingDraft(in: model) else { return }
         let desired = !removing
         model.execute({
             guard request.current(in: model.active?.id, library: model.library) else {
@@ -73,5 +61,23 @@ struct SelectionFavoriteButton: View {
             model.state.telemetry.capture(.selectionFavorites)
             finish()
         })
+    }
+}
+
+extension Workspace {
+    var canApplySelection: Bool { !busy && !syncing && failed == nil && listRequests.writes.isEmpty }
+}
+
+extension ListAdmission {
+    @MainActor func capturingDraft(in model: Workspace) -> Self? {
+        guard let editor = model.editor else { return self }
+        return replacingDraft(at: editor.note.path) { original in
+            guard editor.represents(original), !editor.hasConflict else {
+                model.failed = "mobile.sync.stale"
+                return nil
+            }
+            guard editor.finishComposition() else { return nil }
+            return editor.currentNote()
+        }
     }
 }

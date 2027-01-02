@@ -28,8 +28,10 @@ struct WorkspaceTextRecord: Codable {
   let version: Int
   let identifier: String?
   let entries: [PendingWorkspaceText]
+  let expectedRoot: WorkspaceDirectoryIdentity?
 
-  init(identifier: String?, entries: [PendingWorkspaceText]) {
+  init(identifier: String?, entries: [PendingWorkspaceText], expectedRoot: WorkspaceDirectoryIdentity? = nil) {
+    self.expectedRoot = expectedRoot
     version = 2
     self.identifier = identifier
     self.entries = entries
@@ -39,7 +41,8 @@ struct WorkspaceTextRecord: Codable {
     let decoder = JSONDecoder()
     if try textRecordVersion(data) == 1 {
       let old = try decoder.decode(LegacyPendingText.self, from: data)
-      return .init(identifier: old.identifier, entries: [.init(path: old.path, before: old.before, content: old.content)])
+      let entry = PendingWorkspaceText(path: old.path, before: old.before, content: old.content)
+      return .init(identifier: old.identifier, entries: [entry])
     }
     let record = try decoder.decode(WorkspaceTextRecord.self, from: data)
     guard record.version == 2, record.identifier != nil else { throw WorkspaceTextRecoveryError.invalidRecord }
@@ -97,5 +100,33 @@ func validateTextBatchPaths(_ paths: [String]) throws {
       parent += parent.isEmpty ? String(part) : "/" + part
       if unique.contains(parent) { throw WorkspaceTextRecoveryError.invalidRecord }
     }
+  }
+}
+
+/// A path can be reused after a checkout is removed. Reject a different directory before replay.
+struct WorkspaceDirectoryIdentity: Hashable, Codable, Sendable {
+  private let volume: UInt64
+  private let number: UInt64
+  private let created: Date?
+
+  init(_ root: URL) throws {
+    let values = try FileManager.default.attributesOfItem(atPath: root.path)
+    guard values[.type] as? FileAttributeType == .typeDirectory,
+        let volume = values[.systemNumber] as? NSNumber,
+        let number = values[.systemFileNumber] as? NSNumber, number.uint64Value > 0 else {
+      throw CocoaError(.fileReadUnknown)
+    }
+    self.volume = volume.uint64Value
+    self.number = number.uint64Value
+    #if canImport(Darwin)
+    guard let birth = values[.creationDate] as? Date else { throw CocoaError(.fileReadUnknown) }
+    created = birth
+    #else
+    created = nil
+    #endif
+  }
+
+  func requireMatch(_ root: URL) throws {
+    guard try Self(root) == self else { throw WorkspaceFileError.externalChange }
   }
 }

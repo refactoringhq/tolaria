@@ -61,6 +61,9 @@ struct VaultOperationPlan: Codable {
     var preferences: PreferenceRevision?
     var restoredCopyIdentity: LocalVersionIdentity?
     var requiresUndoProof: Bool?
+    var trash: TrashDelta?
+    var relocationRoot: WorkspaceDirectoryIdentity?
+    var batchRoot: WorkspaceDirectoryIdentity?
     // Only an inspector save may pair settings with a file revision.
     private(set) var propertyPath: String?
     var transfers: [VaultTransfer] = []
@@ -104,6 +107,8 @@ struct VaultOperationPlan: Codable {
             created.insert(path)
         case .move(let source, let destination, let preview):
             try move(source, to: destination, catalog: catalog, preview: preview)
+        case .moveNotes(let paths, let folder):
+            try moveNotes(paths, to: folder, catalog: catalog)
         case .delete(let path, let preview, let expected):
             try remove(path, catalog: catalog, preview: preview, expected: expected)
         case .revision(let request):
@@ -179,6 +184,7 @@ struct VaultOperationPlan: Codable {
         _ source: String, to destination: String, catalog: VaultOperationCatalog, preview: PreparedFile? = nil
     ) throws {
         let file = try catalog.existing(source)
+        relocationRoot = try WorkspaceDirectoryIdentity(catalog.root)
         if source.utf8.elementsEqual(destination.utf8) { return }
         guard !destination.lowercased().hasPrefix(source.lowercased() + "/") else {
             throw WorkspaceFileError.invalidPath

@@ -10,6 +10,9 @@ struct TelemetryEvent: Sendable {
 
     static let noteAutoNamed = Self("mobile_note_auto_named")
     static let selectionFavorites = Self("mobile_selection_favorites_changed")
+    static let selectionMoved = Self("mobile_selection_moved")
+    static let trashRestored = Self("mobile_trash_restored")
+    static let trashPurged = Self("mobile_trash_purged")
     static let noteCreated = Self("note_created")
     static let noteDeleted = Self("note_deleted")
     static let fileDeleted = Self("mobile_file_deleted")

@@ -7,6 +7,7 @@ struct QuickOpenBar: View {
     let submit: (String) -> Void
     let cancel: () -> Void
     let removeFilter: () -> Void
+    let focusRevision: Int
 
     private var fieldFill: Color {
         scheme == .dark ? Color(uiColor: .tertiarySystemGroupedBackground) : Color(uiColor: .secondarySystemBackground)
@@ -16,7 +17,7 @@ struct QuickOpenBar: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 PhosphorMark("magnifying-glass", size: 18).foregroundStyle(.secondary)
-                QuickOpenField(query: $query, submit: submit, removeFilter: removeFilter)
+                QuickOpenField(query: $query, submit: submit, removeFilter: removeFilter, focusRevision: focusRevision)
                     .frame(height: max(44, inputHeight))
             }
             .padding(.leading, 14)
@@ -63,6 +64,7 @@ private struct QuickOpenField: UIViewRepresentable {
     @Binding var query: String
     let submit: (String) -> Void
     let removeFilter: () -> Void
+    let focusRevision: Int
 
     func makeUIView(context: Context) -> SearchInput {
         let field = SearchInput()
@@ -90,6 +92,10 @@ private struct QuickOpenField: UIViewRepresentable {
         field.submit = submit
         field.removeFilter = removeFilter
         if field.markedTextRange == nil && field.text != query { field.text = query }
+        if field.focusRevision != focusRevision {
+            field.focusRevision = focusRevision
+            if !UIAccessibility.isVoiceOverRunning { field.requestFocus() }
+        }
     }
 }
 
@@ -97,6 +103,7 @@ private final class SearchInput: UISearchTextField, UISearchTextFieldDelegate {
     var input: Binding<String>?
     var submit: ((String) -> Void)?
     var removeFilter: (() -> Void)?
+    var focusRevision = 0
 
     override func leftViewRect(forBounds bounds: CGRect) -> CGRect { .zero }
 
@@ -127,6 +134,10 @@ private final class SearchInput: UISearchTextField, UISearchTextFieldDelegate {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard window != nil else { return }
+        requestFocus()
+    }
+
+    func requestFocus() {
         DispatchQueue.main.async { [weak self] in
             guard let self, window != nil else { return }
             becomeFirstResponder()

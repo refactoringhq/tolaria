@@ -53,7 +53,8 @@ struct VaultLinkRewrite {
                 let encoded = quoting.encode(replacement, at: range.location)
                 replacements[token.range.location] = encoded
                 result.replaceCharacters(in: range, with: encoded)
-            } else if let path = MarkdownPath(token, quoting: quoting), let next = relocated(path, from: note) {
+            } else if let path = MarkdownPath(token, quoting: quoting, source: source),
+                      let next = try relocated(path, from: note) {
                 result.replaceCharacters(in: path.range, with: quoting.encode(next, at: path.range.location))
             }
         }
@@ -109,7 +110,8 @@ struct VaultLinkRewrite {
     }
 
     private func relativeWiki(_ name: String, from note: Note) throws -> String? {
-        guard let old = original.bodyTarget(name, from: note.path)?.path ?? resolvedFile(name, from: note),
+        let file = resolvedFile(name, from: note.path, in: filePaths)
+        guard let old = original.bodyTarget(name, from: note.path)?.path ?? file,
               moved[old] != nil || moved[note.path] != nil else { return nil }
         let destination = moved[old] ?? old
         let origin = moved[note.path] ?? note.path
@@ -183,26 +185,49 @@ struct VaultLinkRewrite {
         return scoped
     }
 
-    private func resolvedFile(_ encoded: String, from note: Note) -> String? {
+    private func resolvedFile(_ encoded: String, from source: String, in paths: Set<String>) -> String? {
         if encoded.hasPrefix("/"), let path = encoded.removingPercentEncoding,
-           let absolute = absolute(path, from: note), filePaths.contains(absolute) { return absolute }
-        return AssetReference.candidates(for: encoded, from: note.path).first(where: filePaths.contains)
+           let absolute = absolute(path), paths.contains(absolute) { return absolute }
+        return AssetReference.candidates(for: encoded, from: source).first(where: paths.contains)
     }
 
-    private func relocated(_ link: MarkdownPath, from note: Note) -> String? {
-        guard let old = resolvedFile(link.encoded, from: note) else { return nil }
-        let path = link.decoded
+    private func relocated(_ link: MarkdownPath, from note: Note) throws -> String? {
+        let file = resolvedFile(link.encoded, from: note.path, in: filePaths)
+        guard let old = link.target(link.encoded, file: file, in: original, from: note.path) else { return nil }
         let destination = moved[old] ?? old
         let newOrigin = moved[note.path] ?? note.path
-        guard destination != old || newOrigin != note.path else { return nil }
+        // A new sibling can shadow a root fallback without moving either
+        // endpoint. Keep a working title or untouched path byte-for-byte.
+        let current = projectedTarget(link.encoded, link: link, from: newOrigin)
+        let unchanged = destination == old && newOrigin == note.path
+        if current == destination, file != old || unchanged { return nil }
         let relative = link.rebased(to: destination, from: VaultLinkOrigin(newOrigin))
-        guard relative != path else { return nil }
-        let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()#?%"))
-        return relative.addingPercentEncoding(withAllowedCharacters: allowed)
+        if current == destination, relative == link.decoded { return nil }
+        return try verifiedPath(relative, link: link, to: destination, from: newOrigin)
     }
 
-    private func absolute(_ path: String, from note: Note) -> String? {
-        var parts = path.hasPrefix("/") ? [] : Array(note.path.split(separator: "/").dropLast())
+    private func projectedTarget(_ path: String, link: MarkdownPath, from origin: String) -> String? {
+        let file = resolvedFile(path, from: origin, in: projectedPaths)
+        return link.target(path, file: file, in: projected, from: origin)
+    }
+
+    private func verifiedPath(_ relative: String, link: MarkdownPath,
+                              to destination: String, from origin: String) throws -> String {
+        let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()#?%"))
+        guard let encoded = relative.addingPercentEncoding(withAllowedCharacters: allowed) else {
+            throw WorkspaceFileError.invalidPath
+        }
+        if projectedTarget(encoded, link: link, from: origin) == destination { return encoded }
+        let explicit = "./" + encoded
+        guard !encoded.isExplicitRelative, !encoded.hasPrefix("/"),
+              projectedTarget(explicit, link: link, from: origin) == destination else {
+            throw WorkspaceFileError.invalidPath
+        }
+        return explicit
+    }
+
+    private func absolute(_ path: String) -> String? {
+        var parts = [Substring]()
         for part in path.split(separator: "/") where part != "." {
             if part == ".." {
                 guard parts.popLast() != nil else { return nil }
@@ -264,6 +289,16 @@ private struct MarkdownPath {
     let range: NSRange
     let encoded: String
     let decoded: String
+    private let image: Bool
+    private let query: String
+
+    // The editor tries a note before a file for a regular link, but image
+    // embeds always use the asset inventory. Explicit ./ avoids title lookup.
+    func target(_ path: String, file: String?, in links: NeighborhoodLinks, from origin: String) -> String? {
+        guard !image, file?.isMarkdownPath != true,
+              !AssetReference.candidates(for: path, from: origin).isEmpty else { return file }
+        return links.resolveDocument(path + query, from: origin)?.path ?? file
+    }
 
     func rebased(to destination: String, from origin: VaultLinkOrigin) -> String {
         if decoded.hasPrefix("/") { return "/" + destination }
@@ -272,7 +307,7 @@ private struct MarkdownPath {
         return origin.relativePath(to: destination, explicit: explicit)
     }
 
-    init?(_ token: MarkdownToken, quoting: LinkQuoting) {
+    init?(_ token: MarkdownToken, quoting: LinkQuoting, source: NSString) {
         guard let raw = token.target else { return nil }
         let start = NSMaxRange(token.range) - 1 - raw.utf16.count
         let target = ReadingImage.destination(quoting.decode(raw, at: start))
@@ -283,5 +318,7 @@ private struct MarkdownPath {
         range = NSRange(location: start + span.lowerBound.utf16Offset(in: raw), length: original.utf16.count)
         encoded = stem
         decoded = path
+        query = String(target.dropFirst(stem.count).prefix { $0 != "#" })
+        image = token.range.location > 0 && source.character(at: token.range.location - 1) == 33
     }
 }

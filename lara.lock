@@ -1597,3 +1597,25 @@ files:
     mobile.native.noFavorites: 9fdd47653bf2c32dead58e60bc285986
     mobile.native.noFavoritesHint: 6e863355763ad545658c18b24d6b0511
     mobile.native.seeAllNotes: ce4a4bfe2df8222d7cd9e6f38872e265
+    mobile.native.searchLinked: bec6fc2cd3711e7e2290d1653216add6
+    mobile.native.searchUnlinked: 6212f732094a4ccbe6ed0f9c367916d4
+    mobile.native.searchParent: ffc449798d5fdf307476c5da3822408b
+    mobile.native.searchRelationships: ea96be9e75d8d3d690aedae5040edf2f
+    mobile.native.searchTasks: ef615563c8e8ea902c7fcac3cd2c4246
+    mobile.native.searchImages: fff0d600f8a0b5e19e88bfb821dd1157
+    mobile.native.searchLinks: bd908db5ccb07777ced8023dffc802f4
+    mobile.native.searchReset: 268d1dca05a4dd6c3d647a4de01bf9d5
+    mobile.native.searchIncludes: b3733659cbf8c4c1da209dcf37cf2eb9
+    mobile.native.moveToFolder: 57a313c301329fbfc4be6d1b84aa41b9
+    mobile.native.moveToTrash: 7a289ea949902e8fa53efb4b3b4ccea0
+    mobile.native.trash: a7e253cd8dd95da3e20daf45519a8dc2
+    mobile.native.trashEmpty: 1a07dc25685d91bc73981e4116ac65ae
+    mobile.native.trashHint: 2a815bcb7fff26dba4b97942230a578d
+    mobile.native.trashDelete: 8fb41b3911b7f22a4e1d2dbfd77bc403
+    mobile.native.trashWarning: 9386734d1517817fc84d7da78a7a8b19
+    mobile.native.trashUnavailable: 1e11a8d7df01ebbc303f648be361de60
+    mobile.native.trashRestoreError: 9929bf2c4d65212b24a1ea4b56fb1876
+    mobile.native.trashConflict: dae6af79ca9c58f57cc317a3112f6199
+    mobile.native.trashRoot: 5e4c67279de7715924f2a29b66947b2d
+    mobile.native.trashLocation: d2f609b0f8227a27228cceae3f6baaf6
+    mobile.native.trashReadOnly: bc630505a8dcbc0644f5d4fda4332e18

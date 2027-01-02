@@ -48,7 +48,7 @@ final class NoteSwipeFlowTests: XCTestCase {
         XCTAssertTrue(star.waitForExistence(timeout: 4))
         XCTAssertTrue(file.isHittable)
         XCTAssertEqual(file.label, "Mark as Organized")
-        XCTAssertFalse(app.buttons["Delete Note"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Move to Trash"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Archive Note"].firstMatch.exists)
         XCTAssertGreaterThanOrEqual(star.frame.width, 44)
         XCTAssertGreaterThanOrEqual(file.frame.width, 44)
@@ -86,13 +86,13 @@ final class NoteSwipeFlowTests: XCTestCase {
         let row = app.buttons[notes.firstMatch.identifier].firstMatch
         drag(row, fraction: 0.42, speed: 310)
         checkTray()
-        let trash = app.buttons["Delete Note"].firstMatch
+        let trash = app.buttons["Move to Trash"].firstMatch
         let origin = trash.frame
         trash.tap()
-        let confirmation = app.buttons["Delete Note"].firstMatch
+        let confirmation = app.buttons["Move to Trash"].firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         capture("Delete still requires confirmation")
-        checkDeleteAnchor(in: app, title: "Delete Note", source: origin)
+        checkDeleteAnchor(in: app, title: "Move to Trash", source: origin)
         if UIDevice.current.userInterfaceIdiom == .pad {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
         } else {
@@ -130,13 +130,13 @@ final class NoteSwipeFlowTests: XCTestCase {
         let row = app.buttons[path].firstMatch
         drag(row, fraction: 0.76, speed: 450)
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Delete Note"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Move to Trash"].firstMatch.exists)
         show("Archive")
         XCTAssertTrue(row.waitForExistence(timeout: 6))
         capture("Inbox note archived by full swipe")
         drag(row, fraction: 0.76, speed: 450)
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Delete Note"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Move to Trash"].firstMatch.exists)
         show("Inbox")
         XCTAssertTrue(row.waitForExistence(timeout: 6))
         XCTAssertEqual(app.buttons.matching(identifier: path).count, 1)
@@ -186,7 +186,7 @@ final class NoteSwipeFlowTests: XCTestCase {
         let favorite = app.buttons.matching(NSPredicate(
             format: "label IN %@", ["Remove from Favorites", "Add to Favorites"]
         )).firstMatch
-        let remove = app.buttons["Delete Note"].firstMatch
+        let remove = app.buttons["Move to Trash"].firstMatch
         let primary = inboxAction
         XCTAssertTrue(primary.waitForExistence(timeout: 4))
         for button in tablet ? [remove, primary] : [favorite, remove, primary] {

@@ -9,6 +9,7 @@ struct VaultOperationCatalog {
     let files: [String: VaultFile]
     let folders: Set<String>
     let paths: Set<String>
+    private let occupied: Set<String>
 
     init(_ snapshot: VaultSnapshot, root: URL, alias: String?) throws {
         self.root = root
@@ -16,6 +17,7 @@ struct VaultOperationCatalog {
         files = Dictionary(snapshot.files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         folders = Set(snapshot.folders)
         paths = Set(files.keys).union(folders)
+        occupied = Set(paths.map { $0.lowercased() })
         guard files.count == snapshot.files.count else { throw WorkspaceFileError.invalidPath }
         try verifyInventory()
     }
@@ -65,7 +67,7 @@ struct VaultOperationCatalog {
         guard parent.isEmpty || folders.contains(parent), valid else {
             throw WorkspaceFileError.invalidPath
         }
-        guard !paths.contains(where: { $0.lowercased() == path.lowercased() }),
+        guard !occupied.contains(path.lowercased()),
               !FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteFileExists) }
         return url
     }

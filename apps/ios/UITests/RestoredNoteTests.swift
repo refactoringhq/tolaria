@@ -21,13 +21,13 @@ final class RestoredNoteTests: XCTestCase {
         let more = app.buttons["note.more"].firstMatch
         let origin = more.frame
         more.tap()
-        let remove = app.buttons["Delete Note"].firstMatch
+        let remove = app.buttons["Move to Trash"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 4))
         capture("Menu actions")
         remove.tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 4))
         capture("Confirm from the editor menu")
-        checkDeleteAnchor(in: app, title: "Delete Note", source: origin)
+        checkDeleteAnchor(in: app, title: "Move to Trash", source: origin)
         remove.tap()
         let undo = app.buttons["workspace.undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
@@ -68,7 +68,7 @@ final class RestoredNoteTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(match).firstMatch.waitForExistence(timeout: 5))
         field.typeText("\n")
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
-        let remove = app.buttons["Delete Note"].firstMatch
+        let remove = app.buttons["Move to Trash"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         capture("Confirm from the palette")
         if app.frame.width >= 700 {
