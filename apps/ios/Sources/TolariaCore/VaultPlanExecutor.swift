@@ -13,6 +13,7 @@ struct VaultPlanExecutor {
     var submission: UUID?
     var continuity = LocalUndoContinuity()
     var repeatedDraft: LocalUndoDraft?
+    var repeatedBatch: LocalUndoBatch?
 
     private var restoredIdentity: LocalVersionIdentity? {
         guard let original = plan.restoredCopyIdentity, let path = plan.created.first else { return nil }
@@ -25,10 +26,13 @@ struct VaultPlanExecutor {
 
     mutating func prepareRepeat(_ id: UUID, in directory: URL, step: Int, continuity: LocalUndoContinuity?) throws {
         self.continuity = continuity ?? LocalUndoContinuity()
-        if step == 0 { repeatedDraft = try LocalUndoDraft(record: id, directory: directory, executor: self) }
+        guard step == 0 else { return }
+        repeatedDraft = try LocalUndoDraft(record: id, directory: directory, executor: self)
+        repeatedBatch = LocalUndoBatch(self)
     }
 
     var updatedContinuity: LocalUndoContinuity? {
+        if let repeatedBatch { return repeatedBatch.updating(continuity, undo: undo) }
         guard let repeatedDraft else { return nil }
         var update = continuity
         update.record(repeatedDraft)
@@ -180,14 +184,17 @@ struct VaultPlanExecutor {
             if stage == .prepared { try verifyPendingText() }
         }
         let capture = repeatedDraft?.capture ?? submissionCapture
+        let batch = repeatedBatch ?? LocalUndoBatch(self)
         if let draft = repeatedDraft {
             writer.verifySingleReplay = {
                 guard draft.unchanged else { throw SupersededFile() }
             }
         }
-        try writer.publishPreservingDates(changes, identifier: identifier.uuidString, observer: capture?.observe)
+        try writer.publishPreservingDates(changes, identifier: identifier.uuidString,
+                                          observer: capture?.observe ?? batch?.observe)
         if let submission {
             capture?.publish(record: submission, in: record.deletingLastPathComponent(), undoOnly: true)
+            batch?.publish()
         }
     }
 

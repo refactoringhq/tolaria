@@ -9,6 +9,7 @@ struct LocalUndoContinuity: Codable {
         let pathKey: String
         let original: LocalVersionIdentity
         let current: LocalVersionIdentity
+        let batch: Bool?
 
         var valid: Bool {
             pathKey.utf8.count == 64 && pathKey.allSatisfy(\.isHexDigit) &&
@@ -47,18 +48,33 @@ struct LocalUndoContinuity: Codable {
 
     mutating func record(_ draft: LocalUndoDraft) {
         guard let proof = draft.capture.proof(record: draft.record), proof.before == draft.expected else { return }
-        let key = textRecoveryDigest(Data(draft.path.utf8))
-        let previous = current(draft.target, at: draft.path)
+        record(proof, path: draft.path, target: draft.target)
+    }
+
+    mutating func record(_ proof: LocalVersionProof, path: String, target: LocalVersionIdentity, batch: Bool = false) {
+        let key = textRecoveryDigest(Data(path.utf8))
+        let previous = current(target, at: path)
         // A new edit following Undo may use a replacement as its own starting point.
         // Keep both references connected without building an unbounded chain.
         let matching = links.filter { $0.pathKey == key && $0.current == previous }
         links.removeAll { $0.pathKey == key && $0.current == previous }
         var originals = matching.map(\.original)
-        if !originals.contains(draft.target) { originals.append(draft.target) }
+        if !originals.contains(target) { originals.append(target) }
         for original in originals {
-            links.append(Link(record: proof.record, pathKey: key, original: original, current: proof.after))
+            let existing = matching.first { $0.original == original }
+            let member = batch && (existing == nil || existing?.batch == true)
+            links.append(Link(record: proof.record, pathKey: key, original: original,
+                              current: proof.after, batch: member ? true : nil))
         }
-        links = Array(links.suffix(100))
+        trim()
+    }
+
+    private mutating func trim() {
+        // One batch can contain as many entries as the entire history. Keep direct
+        // Undo evidence for independent drafts ahead of opportunistic batch links.
+        while links.count > 100 {
+            links.remove(at: links.firstIndex { $0.batch == true } ?? 0)
+        }
     }
 }
 

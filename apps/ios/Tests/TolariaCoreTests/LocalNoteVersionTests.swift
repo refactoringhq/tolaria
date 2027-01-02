@@ -272,3 +272,51 @@ final class LocalNoteVersionTests: XCTestCase {
         Note(path: path, source: text, modified: .distantPast)
     }
 }
+
+extension LocalNoteVersionTests {
+    func testBatchUndoPreservesAnEarlierDraftAndRedoKeepsBothMembers() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(path, original)
+        try fixture.save("Other.md", "Other")
+        try await fixture.disk.save(DraftWrite(path: path, content: "Typed", expected: original))
+        try await fixture.run(.bulk(paths: [path, "Other.md"], action: .archive))
+        let archived = try fixture.bytes(path)
+        try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes("Other.md"), Data("Other".utf8))
+        try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes(path), Data(original.utf8))
+        try await fixture.operations.redo()
+        try await fixture.operations.redo()
+        XCTAssertEqual(try fixture.bytes(path), archived)
+    }
+
+    func testUnrelatedHundredFileBatchCannotEvictTheNextVerifiedDraftUndo() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(path, original)
+        try await fixture.disk.save(DraftWrite(path: path, content: "Typed", expected: original))
+        let others = (1...100).map { "Other/Note \($0).md" }
+        for other in others { try fixture.save(other, "Other") }
+        try await fixture.run(.bulk(paths: others, action: .archive))
+        try await fixture.disk.save(DraftWrite(path: path, content: "Latest", expected: "Typed"))
+        try await fixture.operations.undo()
+        try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes(path), Data("Typed".utf8))
+        try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes(path), Data(original.utf8))
+    }
+
+    func testBatchUndoCannotBridgeAcrossAByteIdenticalExternalReplacement() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(path, "Private")
+        try fixture.save("Other.md", "Other")
+        try await fixture.disk.save(DraftWrite(path: path, content: "Typed", expected: "Private"))
+        try await fixture.run(.bulk(paths: [path, "Other.md"], action: .archive))
+        try fixture.bytes(path).write(to: fixture.root.appending(path: path), options: .atomic)
+        try await fixture.operations.undo()
+        await expectVaultError { try await fixture.operations.undo() }
+        XCTAssertEqual(try fixture.bytes(path), Data("Typed".utf8))
+    }
+}

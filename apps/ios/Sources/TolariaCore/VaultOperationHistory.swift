@@ -188,9 +188,7 @@ final class VaultOperationHistory {
         }
     }
 
-    private func submit(
-        tracking: Bool = false, _ construct: (URL) throws -> VaultOperationPlan
-    ) throws -> VaultChange {
+    private func submit(tracking: Bool = false, _ construct: (URL) throws -> VaultOperationPlan) throws -> VaultChange {
         let request = VaultPendingAction(record: UUID(), direction: .submit)
         let record = try folder(request.record)
         try FileManager.default.createDirectory(at: record, withIntermediateDirectories: true)
@@ -257,8 +255,11 @@ final class VaultOperationHistory {
                 try save(published, at: engine.record)
                 return try finish(cursor, recording: ledger)
             }
+            if let update = engine.updatedContinuity {
+                state.continuity = update
+                try publish(cursor)
+            }
             try afterStep(cursor.step)
-            if let update = engine.updatedContinuity { state.continuity = update }
             cursor.step += 1
             try publish(cursor)
         }
@@ -348,8 +349,7 @@ final class VaultOperationHistory {
 
 extension VaultOperationHistory {
     private func executor(_ request: VaultPendingAction, plan: VaultOperationPlan) throws -> VaultPlanExecutor {
-        let url = try folder(request.record)
-        var engine = VaultPlanExecutor(store: store, record: url, plan: plan,
+        var engine = VaultPlanExecutor(store: store, record: try folder(request.record), plan: plan,
                                        undo: request.direction == .undo, settings: settings)
         engine.submission = request.direction == .submit ? request.record : nil
         guard engine.submission == nil else { return engine }
