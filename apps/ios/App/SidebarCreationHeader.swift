@@ -109,7 +109,8 @@ private struct HeaderButton: UIViewRepresentable {
 
     func updateUIView(_ button: UIButton, context: Context) {
         var config = UIButton.Configuration.plain()
-        config.contentInsets = .zero
+        // Align split-view headings with row icons while retaining the leading tap area.
+        config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: split ? 14 : 0, bottom: 0, trailing: 0)
         config.image = UIImage.phosphor(symbol, size: hint == nil ? 20 : 15)
         if hint != nil {
             config.title = title
@@ -120,7 +121,7 @@ private struct HeaderButton: UIViewRepresentable {
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var style = incoming
                 let size = UIFont.preferredFont(forTextStyle: split ? .footnote : .body).pointSize
-                style.font = .systemFont(ofSize: size, weight: split ? .medium : .semibold)
+                style.font = .systemFont(ofSize: size, weight: .semibold)
                 return style
             }
         }

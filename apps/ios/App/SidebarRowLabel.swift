@@ -54,7 +54,7 @@ struct SidebarRowLabel<Icon: View>: View {
     }
 
     private var mark: some View {
-        icon().scaleEffect(split ? 0.8 : 1).frame(minWidth: 24).accessibilityHidden(true)
+        icon().scaleEffect(split ? 0.95 : 1).frame(minWidth: 24).accessibilityHidden(true)
     }
 
     @ViewBuilder private var accessory: some View {

@@ -325,6 +325,7 @@ private struct LinkPreviewPage: View {
 private extension Workspace {
     func retryRead(_ retry: ReadRetry) {
         guard retry.vault == active?.id, let note = library[retry.path] else { return }
+        if let link = retry.headingLink { return retryHeading(link) }
         if retry.neighborhood { return showNeighborhood(note.path, split: true) }
         retry.resume(in: navigationTrail, open: { open(note, query: $0, linked: retry.linked) },
                      travel: { travel(backward: $0, steps: retry.steps) })

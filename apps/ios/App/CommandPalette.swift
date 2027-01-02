@@ -53,8 +53,8 @@ struct CommandPalette: View {
                 model.presented = nil
             }
             Button(tr("common.cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(tr("mobile.native.deleteFolder"))
+        } message: { request in
+            Text(request.warning)
         }
         .sheet(item: $customizing, onDismiss: { model.presented = nil }, content: { target in
             switch target {

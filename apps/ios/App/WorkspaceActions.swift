@@ -60,8 +60,8 @@ extension Workspace {
                        comparing request: NoteComparisonRequest? = nil) {
         guard let disk, let operations else { return }
         if let folder, !folders.contains(folder) { return }
-        let type = requested ?? defaultType
-        if TypeName(type).isDefinition && title.isEmpty {
+        let fallback = defaultType
+        if TypeName(requested ?? fallback).isDefinition && title.isEmpty {
             presented = .newType
             return
         }
@@ -71,6 +71,8 @@ extension Workspace {
             try await prepareDraftReplacement()
             try await recoverOperations()
             let destination = folder.map(CollectionScope.folder) ?? scope
+            let type = SavedViewDefaults.creationType(requested: requested, view: currentView, library: library,
+                                                      catalog: typeCatalog, fallback: fallback)
             let note = try NoteFactory.make(title: title, type: type, folder: folder ?? currentFolder,
                                             notes: library.notes, now: Date(),
                                             organized: writingWorkflow?.filesNewNote(in: destination) == true)
@@ -285,8 +287,14 @@ extension Workspace {
         if switching, let disk {
             display(EditorSession(note: note, disk: disk))
         } else {
-            try await read(note, linked: linked)
+            do {
+                try await read(note, linked: linked)
+            } catch {
+                if link.fragment != nil { failedRead?.headingLink = link }
+                throw error
+            }
         }
+        if let fragment = link.fragment { editor?.tools.requestHeading(fragment) }
         history.visit(Location(scope: scope, path: note.path, archived: showArchived), linked: linked)
     }
 }

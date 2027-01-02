@@ -12,11 +12,17 @@ final class ToolbarTargetTests: XCTestCase {
         app.launch()
         let row = app.buttons["note.Current.md"].firstMatch
         guard row.waitForExistence(timeout: 20) else { return XCTFail("Missing fixture") }
-        if tablet { check([button("tablet.toggleSidebar"), button("tablet.toggleList")]) }
+        if tablet {
+            let hide = button("tablet.hideSidebar")
+            check([hide.isHittable ? hide : button("tablet.toggleSidebar"), button("tablet.toggleList")])
+        }
         let switcher = app.showVaultSidebar()
         capture("Sidebar controls")
         check([button("sidebar.settings"), switcher])
-        if tablet { check([button("tablet.hideSidebar")]) }
+        if tablet {
+            check([button("tablet.hideSidebar")])
+            XCTAssertTrue(button("tablet.toggleSidebar").waitForNonExistence(timeout: 2))
+        }
         app.showInboxFromSidebar()
         XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
         row.tap()

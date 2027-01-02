@@ -7,6 +7,7 @@ struct ReadRetry {
     var neighborhood = false
     var steps = 1
     var linked = false
+    var headingLink: NoteLink?
 
     func resume(in history: NavigationHistory, open: (String) -> Void, travel: (Bool) -> Void) {
         guard let backward else { return open(query) }

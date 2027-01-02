@@ -384,8 +384,8 @@ extension NoteScreen {
         if let url = URL(string: link), let scheme = url.scheme?.lowercased() {
             if scheme == "tolaria" { model.receive(url, from: editor) }
             if ["http", "https", "mailto"].contains(scheme) || url.isTelephoneLink { openURL(url) }
-        } else if let note = model.referenceLinks.resolveDocument(link, from: editor.note.path) {
-            model.open(note, linked: true)
+        } else if let target = model.referenceLinks.destinationForReading(link, from: editor.note.path) {
+            model.openDocument(target, from: editor)
         } else if let file = AssetReference.resolve(link, from: editor.note.path, assets: model.assets) {
             model.linkedAsset = file
         } else {

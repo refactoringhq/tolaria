@@ -46,7 +46,8 @@ struct VaultTransfer: Codable {
         self.destination = destination
     }
 
-    func requireUnchanged(_ preview: PreparedFile?) throws {
+    func requireUnchanged(_ preview: PreparedFile?, folder: Bool) throws {
+        guard before.directory == folder else { throw WorkspaceFileError.externalChange }
         guard let preview else { return }
         guard case .file(let path) = source, let asset = AssetReference(path), !asset.metadata,
               asset.name == preview.url.lastPathComponent, try workspaceEntryFingerprint(preview.url) == before else {
@@ -95,7 +96,7 @@ struct VaultOperationPlan: Codable {
         case .savedView, .favorites, .editType:
             try applyMetadata(action, catalog: catalog, record: record)
         case .createFolder(let path):
-            _ = try catalog.destination(path)
+            _ = try catalog.destination(path, folder: true)
             let id = UUID()
             let folder = try workspaceFileURL(root: record, path: id.uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -166,7 +167,7 @@ struct VaultOperationPlan: Codable {
     ) throws {
         try move(note.path, to: destination, catalog: catalog)
         let revised = Note(path: note.path, source: content, modified: note.modified)
-        let rewritten = VaultLinkRewrite(catalog: catalog, moved: moved).replacingLinks(in: revised)
+        let rewritten = try VaultLinkRewrite(catalog: catalog, moved: moved).replacingLinks(in: revised)
         guard !Note(path: destination, source: rewritten, modified: note.modified).invalidFrontmatter else {
             throw NotePropertyError.invalidHeader
         }
@@ -183,11 +184,13 @@ struct VaultOperationPlan: Codable {
             throw WorkspaceFileError.invalidPath
         }
         if preview != nil, AssetReference(destination)?.metadata != false { throw WorkspaceFileError.invalidPath }
-        _ = try catalog.destination(destination)
+        let folder = catalog.folders.contains(source)
+        _ = try catalog.destination(destination, folder: folder)
+        let scope = try catalog.checkedSubtree(source)
         let transfer = try VaultTransfer(from: .file(source), to: .file(destination), observing: file)
-        try transfer.requireUnchanged(preview)
+        try transfer.requireUnchanged(preview, folder: folder)
         transfers = [transfer]
-        for path in catalog.subtree(source) {
+        for path in scope {
             moved[path] = destination + path.dropFirst(source.count)
         }
         edits = try VaultLinkRewrite(catalog: catalog, moved: moved).edits()
@@ -197,8 +200,9 @@ struct VaultOperationPlan: Codable {
         _ path: String, catalog: VaultOperationCatalog, preview: PreparedFile? = nil, expected: Data? = nil
     ) throws {
         let file = try catalog.existing(path)
+        let scope = try catalog.checkedSubtree(path)
         let transfer = try VaultTransfer(from: .file(path), to: .archive(UUID()), observing: file)
-        try transfer.requireUnchanged(preview)
+        try transfer.requireUnchanged(preview, folder: catalog.folders.contains(path))
         if let expected {
             guard let entry = catalog.files[path], entry.path.utf8.elementsEqual(path.utf8),
                   entry.source?.utf8.elementsEqual(expected) == true, !transfer.before.directory,
@@ -207,7 +211,7 @@ struct VaultOperationPlan: Codable {
             }
         }
         transfers.append(transfer)
-        deleted.formUnion(catalog.subtree(path))
+        deleted.formUnion(scope)
     }
 
     private mutating func bulk(_ paths: [String], action: VaultBulkAction, catalog: VaultOperationCatalog) throws {

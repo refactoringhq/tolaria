@@ -53,7 +53,7 @@ struct ListAppearanceSettings: View {
     }
 
     @ViewBuilder private var editorOptions: some View {
-        setting("mobile.native.font", icon: "text-aa", tint: .blue, width: 150) {
+        setting("mobile.native.font", icon: "text-aa", tint: .blue, width: tablet ? 130 : 176) {
             Picker(tr("mobile.native.font"), selection: typography.familySelection) {
                 Text(tr("settings.theme.system")).tag(MarkdownTypography.Family.system)
                 Text(tr("mobile.native.serif")).tag(MarkdownTypography.Family.serif)
@@ -94,7 +94,7 @@ struct ListAppearanceSettings: View {
 
     private var theme: some View {
         let system = MobileSettings.Theme.system
-        return setting("settings.theme.label", icon: "circle-half", tint: .gray, width: tablet ? 216 : 176) {
+        return setting("settings.theme.label", icon: "circle-half", tint: .gray, width: tablet ? 185 : 176) {
             Picker(tr("settings.theme.label"), selection: model.state.binding(\.theme)) {
                 if !tablet { Text(tr("settings.theme.system")).tag(system) }
                 Text(tr("settings.theme.light")).tag(MobileSettings.Theme.light)

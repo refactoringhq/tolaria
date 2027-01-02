@@ -130,8 +130,10 @@ struct TabletColumns<Detail: View>: View {
                     .environment(\.tabletListVisible, listVisible)
                     .environment(\.tabletListMoving, travel.position != nil)
                     .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            toggle(sidebarVisible ? .notes : .library, id: "tablet.toggleSidebar")
+                        if !sidebarVisible {
+                            ToolbarItem(placement: .topBarLeading) {
+                                toggle(.library, id: "tablet.toggleSidebar")
+                            }
                         }
                     }
             }

@@ -10,11 +10,12 @@ struct WorkspaceSettingsLinks: View {
                     PrimaryListDestination(scope: .all)
                         .navigationBarBackButtonHidden()
                 } label: {
-                    SettingsLabel(tr("mobile.native.vaultContent"), "gear-six", .blue)
+                    SettingsLabel(tr("mobile.native.vaultContent"), "files", Phosphor.color("#155dff"))
                 }
                 .accessibilityIdentifier("settings.vaultContent")
                 NavigationLink { WritingWorkflowSettings() } label: {
-                    SettingsLabel(tr("mobile.native.writingWorkflow"), "pencil-line", .orange)
+                    SettingsLabel(tr("mobile.native.writingWorkflow"), "clock-counter-clockwise",
+                                  Phosphor.color("#d47200"))
                 }
                 .accessibilityIdentifier("settings.writingWorkflow")
             }

@@ -18,6 +18,7 @@ struct NoteOutline {
 
     private let snapshot: String
     private let rootOffset: Int
+    private let syntheticRoot: Bool
     private let multilineSpans: [ClosedRange<Int>]
     let raw: Bool
     let items: [Item]
@@ -38,6 +39,7 @@ struct NoteOutline {
             Self.item(row, at: offset + lines[row.line].offset)
         }
         let root = Self.root(title: title, body: body, first: rows.first)
+        syntheticRoot = !root.items.isEmpty && !root.duplicate
         rootOffset = root.duplicate ? rows.first?.id ?? offset : offset
         blocks = root.items + rows.dropFirst(root.duplicate ? 1 : 0)
         items = blocks.filter { $0.level > 0 }
@@ -91,6 +93,18 @@ struct NoteOutline {
     }
 
     private func offset(of item: Item) -> Int { item.id < 0 ? rootOffset : item.id }
+
+    func heading(for fragment: String) -> Item? {
+        let name = fragment.folded
+        guard !name.isEmpty else { return nil }
+        // A collapsed opening H1 is a real heading. A filename-only row is a fallback.
+        let headings = items.dropFirst(syntheticRoot ? 1 : 0)
+        if let literal = headings.first(where: { $0.title.folded == name }) { return literal }
+        let words = name.replacingOccurrences(of: "-", with: " ")
+        if let slug = headings.first(where: { $0.title.folded == words }) { return slug }
+        guard syntheticRoot, let root = items.first else { return nil }
+        return [name, words].contains(root.title.folded) ? root : nil
+    }
 
     func location(of item: Item, in text: String) -> Int? {
         guard snapshot.utf8.elementsEqual(text.utf8), blocks.contains(item) else { return nil }

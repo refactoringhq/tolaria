@@ -15,6 +15,7 @@ final class NoteEditorTools: ObservableObject {
     var showingOutline: Bool { outlineSheet || outlinePopover }
     @Published var blockSession: MarkdownBlockSession?
     @Published var linkSession: MarkdownLinkSession?
+    @Published var headingRequest: HeadingRequest?
     @Published var query = "" {
         didSet { if !query.utf8.elementsEqual(oldValue.utf8) { search() } }
     }
@@ -198,6 +199,7 @@ private struct NoteEditorPanels: ViewModifier {
                 if tools.searching { NoteFindBar(tools: tools) }
             }
             .defersVaultChange(while: tools.editingForm)
+            .task(id: tools.headingRequest?.id) { await tools.followHeading(in: model) }
             .sheet(item: $tools.blockSession, onDismiss: model.processIncomingLink) { session in
                 MarkdownBlockSheet(session: session).workspaceSheet()
             }

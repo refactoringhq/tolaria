@@ -104,6 +104,6 @@ final class InlineCodeTests: XCTestCase {
         let catalog = try VaultOperationCatalog(snapshot, root: fixture.root, alias: "Lab")
         let change = VaultLinkRewrite(catalog: catalog, moved: ["A.md": "B.md"])
         XCTAssertTrue(NotePreview(literal).links.isEmpty)
-        XCTAssertEqual(change.replacingLinks(in: reference), literal + "[[B]]")
+        XCTAssertEqual(try change.replacingLinks(in: reference), literal + "[[B]]")
     }
 }

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct ExportFolderLink: View {
     var body: some View {
         NavigationLink { ExportFolderSettings() } label: {
-            SettingsLabel(tr("mobile.native.exportFolder"), "folder-open", .blue)
+            SettingsLabel(tr("mobile.native.exportFolder"), "file-arrow-down", Phosphor.color("#009170"))
         }
         .accessibilityIdentifier("settings.exportFolder")
     }

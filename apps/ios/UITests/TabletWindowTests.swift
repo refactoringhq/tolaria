@@ -74,20 +74,25 @@ final class TabletWindowTests: XCTestCase {
 
 @MainActor
 extension XCUIApplication {
+    // The full iPad layout can show either sidebar control, or just the editor.
+    private var tabletPaneControl: XCUIElement {
+        let controls = ["tablet.toggleSidebar", "tablet.hideSidebar", "tablet.toggleList"]
+        return buttons.matching(NSPredicate(format: "identifier IN %@", controls)).firstMatch
+    }
+
     func pairWithCalendar() {
         chooseWindowMode("Split View")
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let calendar = home.icons["Create Tolaria split view with Calendar"].firstMatch
         XCTAssertTrue(calendar.wait(for: \.isHittable, toEqual: true, timeout: 6))
         calendar.tap()
-        XCTAssertTrue(buttons["tablet.toggleSidebar"].firstMatch.waitForNonExistence(timeout: 7))
+        XCTAssertTrue(tabletPaneControl.waitForNonExistence(timeout: 7))
     }
 
     func restoreFullWindow() {
-        let sidebar = buttons["tablet.toggleSidebar"].firstMatch
-        guard !sidebar.exists else { return }
+        guard !tabletPaneControl.exists else { return }
         chooseWindowMode("Full Screen")
-        XCTAssertTrue(sidebar.waitForExistence(timeout: 8))
+        XCTAssertTrue(tabletPaneControl.waitForExistence(timeout: 8))
     }
 
     private func chooseWindowMode(_ title: String) {

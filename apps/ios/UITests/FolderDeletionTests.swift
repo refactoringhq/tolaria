@@ -9,7 +9,9 @@ final class FolderDeletionTests: XCTestCase {
     private var folder: XCUIElement { app.buttons["sidebar.Field"].firstMatch }
     private var stop: XCUIElement { app.buttons["note.Field/Maps/Stop.md"].firstMatch }
     private var keep: XCUIElement { app.buttons["note.Field notes/Keep.md"].firstMatch }
-    private var message: XCUIElement { app.staticTexts[warning].firstMatch }
+    private var message: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", warning)).firstMatch
+    }
 
     private func start() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_FOLDER_FIXTURE"] == "1")
@@ -38,6 +40,9 @@ final class FolderDeletionTests: XCTestCase {
         folder.press(forDuration: 0.8)
         tap(delete)
         XCTAssertTrue(message.waitForExistence(timeout: 6))
+        for count in ["Notes 1", "Files 1", "Folders 2"] {
+            XCTAssertTrue(message.label.contains(count), message.label)
+        }
         capture("Confirm Field in the sidebar")
         XCTAssertFalse(app.staticTexts["1 selected"].exists)
         XCTAssertTrue(app.staticTexts["Field"].firstMatch.exists)
@@ -50,6 +55,27 @@ final class FolderDeletionTests: XCTestCase {
                 XCTAssertLessThan(abs(confirm.midY - source.midY), 190, detail)
             }
         }
+    }
+
+    func testChangingTheParentPreviewsThePathWithoutMovingOnCancel() throws {
+        try start()
+        folder.press(forDuration: 0.8)
+        tap("Rename folder")
+        tap("folder.parent")
+        let sibling = app.buttons["folder.parent.Field notes"].firstMatch
+        XCTAssertTrue(sibling.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["folder.parent.Field"].firstMatch.isEnabled)
+        XCTAssertFalse(app.buttons["folder.parent.Field/Maps"].firstMatch.isEnabled)
+        sibling.tap()
+        let preview = app.staticTexts["folder.destination"].firstMatch
+        XCTAssertTrue(preview.wait(for: \.label, toEqual: "Field notes/Field", timeout: 5))
+        let save = app.buttons["file.confirmName"].firstMatch
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["folder.linkedNotes"].firstMatch.exists)
+        capture("Proposed folder destination")
+        tap("Cancel")
+        XCTAssertTrue(folder.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["sidebar.Field notes/Field"].firstMatch.exists)
     }
 
     func testCancelKeepsTheFolderAndSiblingAfterRelaunch() throws {

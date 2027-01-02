@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(UniformTypeIdentifiers)
+import UniformTypeIdentifiers
+#endif
 
 struct VaultOperationCatalog {
     let root: URL
@@ -54,10 +57,12 @@ struct VaultOperationCatalog {
         return try workspaceFileURL(root: root, path: path)
     }
 
-    func destination(_ path: String) throws -> URL {
+    func destination(_ path: String, folder: Bool = false) throws -> URL {
         let url = try workspaceFileURL(root: root, path: path)
         let parent = (path as NSString).deletingLastPathComponent
-        guard parent.isEmpty || folders.contains(parent), Self.validName(url.lastPathComponent) else {
+        let name = url.lastPathComponent
+        let valid = folder ? Self.validFolderName(name) : Self.validName(name)
+        guard parent.isEmpty || folders.contains(parent), valid else {
             throw WorkspaceFileError.invalidPath
         }
         guard !paths.contains(where: { $0.lowercased() == path.lowercased() }),
@@ -65,13 +70,28 @@ struct VaultOperationCatalog {
         return url
     }
 
-    func subtree(_ path: String) -> [String] {
-        paths.filter { $0 == path || $0.hasPrefix(path + "/") }.sorted()
+    func checkedSubtree(_ path: String) throws -> Set<String> {
+        guard folders.contains(path) else { return [path] }
+        let prefix = path + "/"
+        let children = paths.filter { $0.hasPrefix(prefix) }
+        var inventory = VaultFolderGuard(folders: folders, remaining: children)
+        try inventory.verify(path, in: root)
+        return children.union([path])
     }
 
     func note(_ path: String) -> Note? {
         guard path.isMarkdownPath, let file = files[path], let source = file.source else { return nil }
         return Note(path: path, source: source, modified: file.modified, created: file.created)
+    }
+
+    static func validFolderName(_ name: String) -> Bool {
+        // WorkspaceFileIndex skips node_modules and package descendants.
+        guard !name.isEmpty, validName(name), name.lowercased() != "node_modules" else { return false }
+        #if canImport(UniformTypeIdentifiers)
+        let suffix = (name as NSString).pathExtension
+        if !suffix.isEmpty, UTType(filenameExtension: suffix)?.conforms(to: .package) == true { return false }
+        #endif
+        return true
     }
 
     static func validName(_ name: String) -> Bool {

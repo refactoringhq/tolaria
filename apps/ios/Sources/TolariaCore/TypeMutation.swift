@@ -191,7 +191,7 @@ extension VaultOperationPlan {
         transfers.append(try VaultTransfer(from: .file(original.path), to: .file(revision.path), observing: file))
         moved[original.path] = revision.path
         let edited = Note(path: original.path, source: revision.source, modified: revision.modified)
-        let rewritten = VaultLinkRewrite(catalog: catalog, moved: moved).replacingLinks(in: edited)
+        let rewritten = try VaultLinkRewrite(catalog: catalog, moved: moved).replacingLinks(in: edited)
         stage(original, content: rewritten, path: revision.path)
     }
 
@@ -200,7 +200,7 @@ extension VaultOperationPlan {
         let collection = TypeCollection(notes: notes)
         let rewriter = VaultLinkRewrite(catalog: catalog, moved: moved)
         for note in notes where note.path != rename.before?.path {
-            let rewritten = moved.isEmpty ? note.source : rewriter.replacingLinks(in: note)
+            let rewritten = moved.isEmpty ? note.source : try rewriter.replacingLinks(in: note)
             let content = try rename.revisedContent(note, rewritten: rewritten, collection: collection)
             stage(note, content: content, path: note.path)
         }

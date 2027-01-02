@@ -265,18 +265,23 @@ struct Sidebar: View {
 struct FolderDeletion {
     let path: String
     private let vault: Vault
+    private let contents: FolderContents
+
+    var warning: String { tr("mobile.native.deleteFolder") + "\n\n" + contents.summary }
 
     @MainActor init?(_ path: String, in model: Workspace) {
         guard let vault = model.active, !model.busy, !model.syncing, model.folders.contains(path) else { return nil }
         self.vault = vault
         self.path = path
+        contents = model.folderInventory.contents(of: path)
     }
 
     @MainActor func submit(in model: Workspace) {
         guard model.active == vault else { return }
         model.cancelNoteSelection()
         model.execute {
-            guard model.active == vault, model.folders.contains(path) else { throw WorkspaceFileError.externalChange }
+            guard model.active == vault, model.folders.contains(path),
+                  model.folderInventory.contents(of: path) == contents else { throw WorkspaceFileError.externalChange }
             return .delete(path: path)
         }
     }
@@ -301,8 +306,8 @@ private struct FolderDeletionDialog: ViewModifier {
         content.confirmationDialog(Text(verbatim: path), isPresented: presented, titleVisibility: .visible,
                                    presenting: choice) { request in
             Button(tr("sidebar.action.deleteFolder"), role: .destructive) { request.submit(in: model) }
-        } message: { _ in
-            Text(tr("mobile.native.deleteFolder"))
+        } message: { request in
+            Text(request.warning)
         }
         .onDisappear(perform: dismiss)
     }

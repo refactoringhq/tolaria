@@ -31,9 +31,9 @@ final class VaultReferenceIntegrityTests: XCTestCase {
         let ref = note("Ref.md", "[[Lab/A#topic|keep]] [[Lab/A.md]] [[A]]")
         let store = try inventory([root, folder, ref])
         let first = VaultLinkRewrite(catalog: store, moved: [root.path: "B.md"])
-        XCTAssertEqual(first.replacingLinks(in: ref), "[[Lab/A#topic|keep]] [[Lab/A.md]] [[B]]")
+        XCTAssertEqual(try first.replacingLinks(in: ref), "[[Lab/A#topic|keep]] [[Lab/A.md]] [[B]]")
         let second = VaultLinkRewrite(catalog: store, moved: [folder.path: "Lab/Next.md"])
-        XCTAssertEqual(second.replacingLinks(in: ref), "[[Lab/Next#topic|keep]] [[Lab/Next]] [[A]]")
+        XCTAssertEqual(try second.replacingLinks(in: ref), "[[Lab/Next#topic|keep]] [[Lab/Next]] [[A]]")
     }
 
     func testScopedLinksKeepAliasOnlyIfItStillResolvesToMovedTarget() throws {
@@ -41,11 +41,11 @@ final class VaultReferenceIntegrityTests: XCTestCase {
         let ref = note("Ref.md", "[[lAb/A#section|Shown]]")
         let store = try inventory([root, ref])
         let first = VaultLinkRewrite(catalog: store, moved: [root.path: "New.md"])
-        XCTAssertEqual(first.replacingLinks(in: ref), "[[lAb/New#section|Shown]]")
+        XCTAssertEqual(try first.replacingLinks(in: ref), "[[lAb/New#section|Shown]]")
         let other = note("Lab/New.md", "# Another")
         let next = try inventory([root, ref, other])
         let collision = VaultLinkRewrite(catalog: next, moved: [root.path: "New.md"])
-        XCTAssertEqual(collision.replacingLinks(in: ref), "[[New#section|Shown]]")
+        XCTAssertEqual(try collision.replacingLinks(in: ref), "[[New#section|Shown]]")
     }
 
     func testSelectingDoubleExtensionUsesUnambiguousFullPath() throws {

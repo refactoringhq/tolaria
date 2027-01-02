@@ -179,13 +179,15 @@ struct NavigationHistory {
 struct NoteLink: Equatable {
     let vault: String
     let path: String
+    let fragment: String?
     var sourceSession: UUID?
 
-    init?(vault: String, path: String) {
+    init?(vault: String, path: String, fragment: String? = nil) {
         guard !vault.isEmpty, vault.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }),
               path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy(Self.safe) else { return nil }
         self.vault = vault.lowercased()
         self.path = path
+        self.fragment = fragment?.isEmpty == false ? fragment : nil
     }
 
     init?(url: URL) {
@@ -194,7 +196,7 @@ struct NoteLink: Equatable {
               parts.user == nil, parts.password == nil, parts.port == nil,
               parts.percentEncodedPath.hasPrefix("/"),
               !parts.percentEncodedPath.lowercased().contains("%2f") else { return nil }
-        self.init(vault: host, path: String(parts.path.dropFirst()))
+        self.init(vault: host, path: String(parts.path.dropFirst()), fragment: parts.fragment)
     }
 
     var url: URL? {
@@ -202,6 +204,7 @@ struct NoteLink: Equatable {
         parts.scheme = "tolaria"
         parts.host = vault
         parts.path = "/" + path
+        parts.fragment = fragment
         return parts.url
     }
 

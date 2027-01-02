@@ -7,7 +7,13 @@ struct FileActionPanel: View {
     var matchingTitle: String?
     @State private var name = ""
     @State private var filename: NoteFilename?
-    @State private var occupied: Set<String> = []
+    @State private var selectedParent: String?
+    @State private var inventory: FolderInventory?
+    @State private var contents: FolderContents?
+    @State private var vault: Vault?
+    @State private var prepared = false
+    @State private var reviewed: FolderReview?
+    @State private var linkedNotes: Int?
 
     var body: some View {
         Form {
@@ -18,17 +24,21 @@ struct FileActionPanel: View {
                 folderEntry("sidebar.folder.name")
             case .rename(_, true):
                 folderEntry("sidebar.folder.newName")
-                    .onAppear { name = action.filename }
             case .rename(_, false):
                 entry("noteList.rename.nameLabel")
                 matchTitle
             }
         }
         .onAppear {
-            guard case .rename(let path, false) = action, filename == nil else { return }
+            guard !prepared else { return }
+            prepared = true
+            vault = model.active
+            guard case .rename(let path, let directory) = action else { return }
+            if directory { name = action.filename; return }
             name = action.filename
             filename = model.filename(for: path)
         }
+        .task(id: review) { await updateReview(review) }
         .releaseNoteKeyboard(model.editor)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(action.title)
@@ -68,8 +78,8 @@ struct FileActionPanel: View {
     }
 
     private var detents: Set<PresentationDetent> {
-        if case .move = action { return [.medium, .large] }
-        return [.medium]
+        if case .rename(_, false) = action { return [.medium] }
+        return [.medium, .large]
     }
 
     private var showError: Binding<Bool> {
@@ -85,36 +95,104 @@ struct FileActionPanel: View {
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var unchanged: Bool {
-        guard case .rename(_, true) = action else { return false }
-        return trimmed == action.filename
+    private var parent: String { selectedParent ?? action.folder }
+    private var source: String? {
+        guard case .rename(let path, true) = action else { return nil }
+        return path
     }
+
+    private var unchanged: Bool { source != nil && trimmed == action.filename && parent == action.folder }
+    private var destination: String? { inventory?.destination(parent: parent, name: trimmed, moving: source) }
 
     private var error: String? {
         if let filename { return filename.validate(trimmed).errorKey }
         guard !trimmed.isEmpty, !unchanged else { return nil }
-        guard VaultOperationCatalog.validName(trimmed) else { return "mobile.native.invalidFolderName" }
-        return occupied.contains(trimmed.lowercased()) ? "workspace.action.nameAlreadyExists" : nil
+        guard VaultOperationCatalog.validFolderName(trimmed) else { return "mobile.native.invalidFolderName" }
+        guard let inventory, model.active == vault, inventory.allows(parent, moving: source) else {
+            return "mobile.sync.stale"
+        }
+        return destination == nil ? "workspace.action.nameAlreadyExists" : nil
     }
 
-    private var valid: Bool { !trimmed.isEmpty && !unchanged && error == nil }
+    private var valid: Bool {
+        guard !trimmed.isEmpty, !unchanged, error == nil else { return false }
+        return source == nil || (review != nil && reviewed == review && linkedNotes != nil)
+    }
 
-    private func folderEntry(_ key: String) -> some View {
+    private var review: FolderReview? {
+        guard let source, let destination, vault == model.active else { return nil }
+        return FolderReview(move: FolderMoveImpact(source: source, destination: destination),
+                            notes: model.libraryRevision, assets: model.assetRevision)
+    }
+
+    private func updateReview(_ request: FolderReview?) async {
+        guard !Task.isCancelled else { return }
+        reviewed = nil
+        linkedNotes = nil
+        guard let request else { return }
+        let count = try? await request.count(in: model.library, assets: model.assets, alias: vault?.alias)
+        guard !Task.isCancelled, request == review else { return }
+        linkedNotes = count
+        reviewed = request
+    }
+
+    @ViewBuilder private var linkSummary: some View {
+        if let review {
+            LabeledContent(tr("mobile.native.linkedNotes")) {
+                if reviewed != review {
+                    ProgressView()
+                } else if let linkedNotes {
+                    Text(linkedNotes.formatted()).monospacedDigit()
+                } else {
+                    Text(tr("mobile.native.historyConflict")).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("folder.linkedNotes")
+        }
+    }
+
+    @ViewBuilder private func folderEntry(_ key: String) -> some View {
         entry(key)
             .onChange(of: model.libraryRevision, initial: true) { loadNames() }
             .onChange(of: model.assetRevision) { loadNames() }
             .onChange(of: model.folders) { loadNames() }
+        if let inventory {
+            Section {
+                NavigationLink {
+                    FolderLocations(inventory: inventory, source: source, current: parent) { selectedParent = $0 }
+                } label: {
+                    LabeledContent(tr("mobile.properties.folder")) {
+                        Text(verbatim: parent.isEmpty ? vault?.label ?? tr("menu.vault") : parent)
+                            .lineLimit(2).truncationMode(.middle)
+                    }
+                }
+                .accessibilityIdentifier("folder.parent")
+            } footer: {
+                if let contents { Text(contents.summary) }
+            }
+        }
+        if let destination {
+            Section(tr("mobile.native.preview")) {
+                Label {
+                    Text(verbatim: destination).textSelection(.enabled).accessibilityIdentifier("folder.destination")
+                } icon: { PhosphorMark("folder", size: 21).foregroundStyle(.blue) }
+                .accessibilityElement(children: .contain)
+                linkSummary
+            }
+        }
     }
 
-    // Index siblings on inventory changes so typing never scans the vault.
     private func loadNames() {
-        let parent = action.folder.lowercased()
-        let paths = model.library.notes.map(\.path) + model.assets + model.folders
-        occupied = Set(paths.compactMap { path -> String? in
-            let item = path as NSString
-            guard item.deletingLastPathComponent.lowercased() == parent else { return nil }
-            return item.lastPathComponent.lowercased()
-        })
+        let index = model.folderInventory
+        inventory = index
+        contents = source.map(index.contents(of:))
+    }
+
+    private func submitFolder() {
+        guard let vault, let destination, valid else { return }
+        let proposal = FolderProposal(source: source, contents: contents, vault: vault,
+                                      parent: parent, name: trimmed, destination: destination, review: reviewed)
+        model.execute({ try proposal.operation(in: model) }, completion: { dismiss() })
     }
 
     private func entry(_ key: String) -> some View {
@@ -142,8 +220,10 @@ struct FileActionPanel: View {
         } else if case .move(let path, let destination, nil) = action.operation(input),
                   case .move = action {
             model.relocateNote(path, to: destination) { dismiss() }
-        } else {
+        } else if case .move = action {
             model.execute({ action.operation(input) }, completion: { dismiss() })
+        } else {
+            submitFolder()
         }
     }
 }
@@ -206,7 +286,7 @@ struct MoveDestinations: View {
     }
 }
 
-private struct FolderChoice: View {
+struct FolderChoice: View {
     let name: String
     let root: Bool
     let current: Bool
