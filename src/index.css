@@ -509,6 +509,21 @@ html[data-always-show-scrollbars] [data-slot="scroll-area-scrollbar"] {
   display: flex;
 }
 
+/* Arabic in the left-to-right layout: order each text by its own first strong letter, but keep it aligned left. */
+@layer base {
+  html:lang(ar),
+  :where(:lang(ar)):where(input, textarea) {
+    text-align: left;
+  }
+
+  :where(:lang(ar)):where(
+    :not(pre, pre *, code, select, select *, .ProseMirror, .ProseMirror *, .cm-editor, .cm-editor *)
+  ),
+  :where(:lang(ar))::placeholder {
+    unicode-bidi: plaintext;
+  }
+}
+
 /* --- Base layer --- */
 @layer base {
   * {
