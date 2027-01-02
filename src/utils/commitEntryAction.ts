@@ -1,4 +1,6 @@
-type RunAutomaticCheckpoint = (options?: { savePendingBeforeCommit?: boolean }) => Promise<boolean>
+import type { CheckpointOutcome } from './autoGitWork'
+
+type RunAutomaticCheckpoint = (options?: { savePendingBeforeCommit?: boolean }) => Promise<CheckpointOutcome>
 type OpenCommitDialog = () => Promise<void>
 
 interface CommitEntryActionConfig {

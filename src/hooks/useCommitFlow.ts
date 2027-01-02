@@ -6,6 +6,7 @@ import {
   useState,
   type MutableRefObject,
 } from 'react'
+import type { CheckpointOutcome } from '../utils/autoGitWork'
 import type { GitAuthorIdentity } from '../types'
 import { createTranslator, type AppLocale } from '../lib/i18n'
 import { errorMessage } from '../utils/vaultErrors'
@@ -31,7 +32,7 @@ export type { CommitMode } from './useCommitFlowTypes'
     ) {
       const { aiFeaturesEnabled, autoGitAiCommitMessagesEnabled, commitMessageTarget, commitMessageTargetReady, checkpointInFlightRef, savePending, loadModifiedFiles, loadModifiedFilesForVaultPath, resolveRemoteStatusForVaultPath, setToastMessage, onPushRejected, automaticVaultPaths, vaultPath, t } = options
   return useCallback(
-    async ({ savePendingBeforeCommit = false }: AutomaticCheckpointOptions = {}): Promise<boolean> => {
+    async ({ savePendingBeforeCommit, retryPush, blockedPushes }: AutomaticCheckpointOptions = {}): Promise<CheckpointOutcome> => {
     if (checkpointInFlightRef.current) return false
     checkpointInFlightRef.current = true
 
@@ -40,11 +41,11 @@ export type { CommitMode } from './useCommitFlowTypes'
         await savePending()
       }
 
-        const targetVaultPaths = checkpointVaultPaths({
-          automaticVaultPaths,
-          vaultPath,
-        })
+      const targetVaultPaths = checkpointVaultPaths({ automaticVaultPaths, vaultPath, retryPush })
+      if (targetVaultPaths.length === 0) return true
       const runConfig = {
+        retryPush,
+        blockedPushes,
         aiFeaturesEnabled,
         autoGitAiCommitMessagesEnabled,
         commitMessageTarget,

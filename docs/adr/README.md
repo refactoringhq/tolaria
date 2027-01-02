@@ -52,6 +52,10 @@ proposed → active → superseded
 - When superseded: update `status: superseded` and add `superseded_by: "NNNN"`
 - ARCHITECTURE.md reflects the current state (active decisions only)
 
+## Proposals under review
+
+- [PR-1409](proposals/pr-1409-desktop-autogit-push-retry.md) — Retry desktop AutoGit pushes after network failures
+
 ## Index
 
 | ID | Title | Status |
