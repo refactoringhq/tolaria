@@ -1,4 +1,5 @@
 import type { GitHttpRequest, HttpClient } from 'isomorphic-git'
+import { isDroppedConnection } from '../droppedConnection'
 
 type FetchReply = Pick<Response, 'body' | 'arrayBuffer' | 'headers' | 'url' | 'status' | 'statusText'>
 type GitFetchOptions = Pick<RequestInit, 'method' | 'headers' | 'redirect' | 'credentials'> & {
@@ -50,15 +51,6 @@ async function fetchGitResponse(request: GitFetch, url: string, options: GitFetc
 function isGitRead(url: string, method?: string) {
   const path = new URL(url).pathname
   return (method === 'GET' && path.endsWith('/info/refs')) || (method === 'POST' && path.endsWith('/git-upload-pack'))
-}
-
-function isDroppedConnection(error: unknown) {
-  return (
-    error instanceof Error &&
-    /connection (reset|closed|shutdown)|unexpected end of stream|broken pipe|socket closed|network request failed|failed to fetch/i.test(
-      error.message
-    )
-  )
 }
 
 function requestLifetime(signal?: AbortSignal) {
