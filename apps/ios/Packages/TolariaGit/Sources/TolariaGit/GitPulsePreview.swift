@@ -30,9 +30,16 @@ extension GitRepository {
         let size = git_blob_rawsize(blob)
         guard size > 0 else { return .text("", truncated: false) }
         guard size <= 32_000, let content = git_blob_rawcontent(blob) else { return nil }
-        let bytes = Data(bytes: content, count: Int(size))
-        guard let text = String(data: bytes, encoding: .utf8) else { return .binary }
-        return .text(text, truncated: false)
+        return exactPreview(Data(bytes: content, count: Int(size)))
+    }
+
+    private func exactPreview(_ bytes: Data) -> GitPreview {
+        guard !bytes.contains(0), let text = String(data: bytes, encoding: .utf8) else { return .binary }
+        // Foundation can consume the leading UTF-8 BOM. A reviewed revision
+        // must always encode back to the exact Git object, including that mark.
+        if text.utf8.elementsEqual(bytes) { return .text(text, truncated: false) }
+        let marked = "\u{FEFF}" + text
+        return marked.utf8.elementsEqual(bytes) ? .text(marked, truncated: false) : .binary
     }
 
     private func fitsPreview(_ id: inout git_oid) throws -> Bool {

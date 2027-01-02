@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "版本已作为本地编辑还原。",
   "mobile.git.restoreFailed": "无法验证还原。在重试之前，请先检查您的本地更改。",
   "mobile.git.restoreManual": "关闭 AutoGit 以将版本还原为本地编辑。",
-  "mobile.git.workingChanges": "查看本地更改"
+  "mobile.git.workingChanges": "查看本地更改",
+  "mobile.native.paper": "纸张",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "导出副本",
+  "mobile.native.exportDraft": "将草稿导出为 Markdown",
+  "mobile.native.invitationAccess": "邀请和访问权限",
+  "mobile.native.invitationOpen": "打开邀请",
+  "mobile.native.invitationHelp": "在您的电子邮件或消息中打开原始邀请链接。在浏览器中，使用受邀账户登录，并在接受之前查看已共享的内容。",
+  "mobile.native.sharingTrouble": "无法打开共享笔记？",
+  "mobile.native.sharingHelp": "请检查您在浏览器中正在使用哪个账户。如果笔记缺失或链接已过期，请向所有者索取新的邀请。",
+  "mobile.native.sharingCheckAccount": "检查您的账户"
 }

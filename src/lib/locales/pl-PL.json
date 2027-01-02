@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Wersja została przywrócona jako lokalna zmiana.",
   "mobile.git.restoreFailed": "Nie udało się zweryfikować przywrócenia. Przejrzyj swoje lokalne zmiany, zanim spróbujesz ponownie.",
   "mobile.git.restoreManual": "Wyłącz AutoGit, aby przywrócić wersję jako zmianę lokalną.",
-  "mobile.git.workingChanges": "Wyświetl zmiany lokalne"
+  "mobile.git.workingChanges": "Wyświetl zmiany lokalne",
+  "mobile.native.paper": "Papier",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Eksportuj kopię",
+  "mobile.native.exportDraft": "Eksportuj wersję roboczą jako Markdown",
+  "mobile.native.invitationAccess": "Zaproszenia i dostęp",
+  "mobile.native.invitationOpen": "Otwórz zaproszenie",
+  "mobile.native.invitationHelp": "Otwórz oryginalny link z zaproszeniem w e-mailu lub wiadomościach. W przeglądarce zaloguj się na konto, na które wysłano zaproszenie, i zanim je zaakceptujesz, sprawdź, co zostało udostępnione.",
+  "mobile.native.sharingTrouble": "Nie możesz otworzyć udostępnionej notatki?",
+  "mobile.native.sharingHelp": "Sprawdź, którego konta używasz w przeglądarce. Jeśli notatki brakuje lub link wygasł, poproś właściciela o nowe zaproszenie.",
+  "mobile.native.sharingCheckAccount": "Sprawdź swoje konto"
 }

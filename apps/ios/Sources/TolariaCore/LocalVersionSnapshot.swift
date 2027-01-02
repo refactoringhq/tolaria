@@ -24,7 +24,7 @@ struct LocalVersionSnapshot: Sendable {
         plan.relocationRoot = root
         plan.edits = [VaultRevision(note: current, content: prior.source, path: current.path)]
         try plan.stageReplacement(in: vault, record: record)
-        try bind(plan, id: id, directory: directory)
+        try plan.bindLocalVersion(identity, id: id, directory: directory)
         return plan
     }
 
@@ -51,12 +51,14 @@ struct LocalVersionSnapshot: Sendable {
         }
         return try VaultOperationHistory.settledUndoIDs(in: data)
     }
+}
 
+extension VaultOperationPlan {
     // The pair is known before publication. The history index makes its proof
     // visible only after a verified exchange, including on interrupted replay.
-    private func bind(_ plan: VaultOperationPlan, id: UUID, directory: URL) throws {
-        guard let pair = plan.replacement?.entries.first, pair.original == identity,
-              try JSONEncoder().encode(plan).count <= 2 * 1024 * 1024 else { throw WorkspaceFileError.externalChange }
+    func bindLocalVersion(_ identity: LocalVersionIdentity?, id: UUID, directory: URL) throws {
+        guard edits.count == 1, let pair = replacement?.entries.first, pair.original == identity,
+              try JSONEncoder().encode(self).count <= 2 * 1024 * 1024 else { throw WorkspaceFileError.externalChange }
         let proof = LocalVersionProof(record: id, before: pair.original, after: pair.revised)
         let destination = try LocalVersionProof.file(id, in: directory)
         try JSONEncoder().encode(proof).write(to: destination, options: .withoutOverwriting)

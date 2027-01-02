@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Version restored as a local edit.",
   "mobile.git.restoreFailed": "Couldn’t verify the restore. Review your local changes before trying again.",
   "mobile.git.restoreManual": "Turn off AutoGit to restore a version as a local edit.",
-  "mobile.git.workingChanges": "View local changes"
+  "mobile.git.workingChanges": "View local changes",
+  "mobile.native.paper": "Paper",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Export a copy",
+  "mobile.native.exportDraft": "Export draft as Markdown",
+  "mobile.native.invitationAccess": "Invitations and access",
+  "mobile.native.invitationOpen": "Open an invitation",
+  "mobile.native.invitationHelp": "Open the original invitation link in your email or messages. In your browser, sign in with the invited account and review what’s shared before you accept.",
+  "mobile.native.sharingTrouble": "Can’t open a shared note?",
+  "mobile.native.sharingHelp": "Check which account you’re using in your browser. If the note is missing or the link has expired, ask the owner for a new invitation.",
+  "mobile.native.sharingCheckAccount": "Check your account"
 }

@@ -6,6 +6,32 @@ final class GitPulseFlowTests: XCTestCase {
 
     /// The disposable checkout has one changed file in HEAD and a different worktree version.
     func testPulseOpensTheCommittedRevisionWithoutIncludingUncommittedText() throws {
+        try openCommittedNote()
+        XCTAssertTrue(app.staticTexts["First harbor"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Second harbor"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Work in progress"].firstMatch.exists)
+        capture("Committed versions")
+    }
+
+    func testRestoreConfirmedRevisionAsALocalEdit() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_OFFLINE_PULSE_RESTORE"] == "1")
+        try openCommittedNote()
+        let restore = app.buttons["pulse.restore"].firstMatch
+        XCTAssertTrue(restore.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        restore.tap()
+        let prompt = app.alerts.firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 8))
+        capture("Confirm local restore")
+        prompt.buttons["Cancel"].tap()
+        XCTAssertTrue(restore.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        restore.tap()
+        XCTAssertTrue(prompt.waitForExistence(timeout: 8))
+        prompt.buttons["Restore"].tap()
+        XCTAssertTrue(app.staticTexts["pulse.restored"].firstMatch.waitForExistence(timeout: 15))
+        capture("Restored without committing")
+    }
+
+    private func openCommittedNote() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_OFFLINE_PULSE_FIXTURE"] == "1")
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -27,10 +53,6 @@ final class GitPulseFlowTests: XCTestCase {
         let file = app.buttons["pulse.file"].firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 5))
         file.tap()
-        XCTAssertTrue(app.staticTexts["First harbor"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Second harbor"].firstMatch.exists)
-        XCTAssertFalse(app.staticTexts["Work in progress"].firstMatch.exists)
-        capture("Committed versions")
     }
 
     private func capture(_ name: String) {

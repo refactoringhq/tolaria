@@ -67,8 +67,15 @@ struct MarkdownCopyNotice: View {
 }
 
 struct NoteExportPreview: View {
+    private struct RenderRequest: Equatable {
+        let attempt: Int
+        let paper: NativePDF.Paper
+    }
+
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var paper = NativePDF.Paper.isoA4
+    @State private var openedVaultID: String?
     @State private var document: PreparedFile?
     @State private var failed = false
     @State private var attempt = 0
@@ -76,18 +83,20 @@ struct NoteExportPreview: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let document {
-                    if export.format == .pdf {
-                        LocalPDF(file: document)
-                    } else {
-                        LiteralText(text: String(data: export.bytes, encoding: .utf8) ?? "")
+            VStack(spacing: 0) {
+                if export.format == .pdf {
+                    Picker(tr("mobile.native.paper"), selection: $paper) {
+                        Text(tr("mobile.native.paperA4")).tag(NativePDF.Paper.isoA4)
+                        Text(tr("mobile.native.paperLetter")).tag(NativePDF.Paper.letter)
                     }
-                } else if failed {
-                    FileRetry { attempt += 1 }
-                } else {
-                    ProgressView()
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.bar)
+                    .accessibilityIdentifier("export.paper")
+                    Divider()
                 }
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .navigationTitle(export.filename)
             .navigationBarTitleDisplayMode(.inline)
@@ -97,21 +106,42 @@ struct NoteExportPreview: View {
                 }
                 if let document {
                     ToolbarItemGroup(placement: .topBarTrailing) {
-                        FileExportActions(file: document)
+                        FileExportActions(file: document, vaultID: openedVaultID)
                     }
                 }
             }
-            .task(id: attempt) { await prepare() }
+            .onAppear { if openedVaultID == nil { openedVaultID = model.active?.id } }
+            .onChange(of: model.active?.id) {
+                if let openedVaultID, model.active?.id != openedVaultID { dismiss() }
+            }
+            .onChange(of: paper) { model.state.telemetry.capture(.pdfPaperChanged) }
+            .task(id: RenderRequest(attempt: attempt, paper: paper)) { await prepare() }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let document {
+            if export.format == .pdf {
+                LocalPDF(file: document)
+            } else {
+                LiteralText(text: String(data: export.bytes, encoding: .utf8) ?? "")
+            }
+        } else if failed {
+            FileRetry { attempt += 1 }
+        } else {
+            ProgressView()
         }
     }
 
     private func prepare() async {
+        document = nil
         failed = false
         let vault = model.active
         let assets = model.assets
+        let selected = paper
         do {
             let item = try await ReaderWork.run { [export] in
-                let bytes = try export.render(assets: assets) { asset in
+                let bytes = try export.render(paper: selected, assets: assets) { asset in
                     guard let vault, !Task.isCancelled else { return nil }
                     return AssetImage.load(asset, root: vault.root)
                 }
@@ -119,11 +149,12 @@ struct NoteExportPreview: View {
                 return try PreparedFile(name: export.filename, bytes: bytes)
             }
             guard model.active?.id == vault?.id else { return dismiss() }
+            guard paper == selected else { return }
             document = item
         } catch is CancellationError {
             return
         } catch {
-            failed = true
+            if paper == selected { failed = true }
         }
     }
 }
@@ -142,24 +173,27 @@ enum ReaderWork {
 }
 
 struct FileExportActions: View {
-    @AppStorage(ExportFolderAccess.key) private var bookmark = Data()
+    @Environment(Workspace.self) private var model
     @State private var directory: ExportFolderAccess?
     @State private var preparing = false
     @State private var saving = false
     @State private var failed = false
     let file: PreparedFile
+    var vaultID: String?
     var showShare = true
 
     var body: some View {
         Button(tr("common.save"), phosphor: "file-arrow-down") { preparing = true }
             .accessibilityIdentifier("file.export")
             .disabled(preparing)
+            .defersVaultChange(while: preparing || saving)
             .task(id: preparing) {
                 guard preparing else { return }
                 defer { preparing = false }
-                let data = bookmark
+                let target = vaultID ?? model.active?.id
+                let data = target.map { ExportFolderAccess.load(for: $0) } ?? Data()
                 let access = try? await ReaderWork.run { ExportFolderAccess(data) }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, model.active?.id == target else { return }
                 directory = access
                 saving = true
             }

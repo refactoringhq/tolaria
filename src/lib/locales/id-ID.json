@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Versi dipulihkan sebagai pengeditan lokal.",
   "mobile.git.restoreFailed": "Tidak dapat memverifikasi pemulihan. Tinjau perubahan lokal Anda sebelum mencoba lagi.",
   "mobile.git.restoreManual": "Nonaktifkan AutoGit untuk memulihkan versi sebagai pengeditan lokal.",
-  "mobile.git.workingChanges": "Lihat perubahan lokal"
+  "mobile.git.workingChanges": "Lihat perubahan lokal",
+  "mobile.native.paper": "Kertas",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Ekspor salinan",
+  "mobile.native.exportDraft": "Ekspor draf sebagai Markdown",
+  "mobile.native.invitationAccess": "Undangan dan akses",
+  "mobile.native.invitationOpen": "Buka undangan",
+  "mobile.native.invitationHelp": "Buka tautan undangan asli di email atau pesan Anda. Di browser Anda, masuk dengan akun yang diundang dan tinjau apa saja yang dibagikan sebelum Anda menyetujui.",
+  "mobile.native.sharingTrouble": "Tidak bisa membuka catatan bersama?",
+  "mobile.native.sharingHelp": "Periksa akun mana yang Anda gunakan di browser Anda. Jika catatan tidak ada atau tautan sudah kedaluwarsa, minta undangan baru kepada pemiliknya.",
+  "mobile.native.sharingCheckAccount": "Periksa akun Anda"
 }

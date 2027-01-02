@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Viersija adnoŭlena jak lakalnaja praŭka.",
   "mobile.git.restoreFailed": "Nie ŭdałosia pravieryć adnaŭleńnie. Pierad paŭtornaj sprobaj prahledźcie lakalnyja źmieny.",
   "mobile.git.restoreManual": "Vyklučycie AutoGit, kab adnavić viersiju jak lakalnuju praŭku.",
-  "mobile.git.workingChanges": "Prahladzieć lakalnyja źmieny"
+  "mobile.git.workingChanges": "Prahladzieć lakalnyja źmieny",
+  "mobile.native.paper": "Papiera",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Ekspartavać kopiju",
+  "mobile.native.exportDraft": "Ekspartavać čarnavik u Markdown",
+  "mobile.native.invitationAccess": "Zaprašeńni i dostup",
+  "mobile.native.invitationOpen": "Adkryć zaprašeńnie",
+  "mobile.native.invitationHelp": "Adkryjcie spasyłku z zaprašeńnia ŭ pošcie abo paviedamleńniach. U braŭziery ŭvajdzicie ŭ zaprošany kont i praviercie, što vam dastupna, pierad tym jak pryniać zaprašeńnie.",
+  "mobile.native.sharingTrouble": "Nie ŭdajecca adkryć supolnuju natatku?",
+  "mobile.native.sharingHelp": "Praviercie, jaki kont vy vykarystoŭvajecie ŭ braŭziery. Kali natatki niama ci termin dziejańnia spasyłki skončyŭsia, paprasicie va ŭładalnika novaje zaprašeńnie.",
+  "mobile.native.sharingCheckAccount": "Pravieryć svoj kont"
 }

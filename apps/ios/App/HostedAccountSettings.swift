@@ -31,6 +31,10 @@ struct HostedAccountSettings: View {
             Section {
                 BrowserRow(destination: .recovery, title: tr("mobile.native.hostedRecovery"),
                            icon: "key", color: .orange)
+                NavigationLink { InvitationAccess() } label: {
+                    SettingsLabel(tr("mobile.native.invitationAccess"), "users", Phosphor.color("#009879"))
+                }
+                .accessibilityIdentifier("account.invitations")
                 NavigationLink { PrivacySettings() } label: {
                     SettingsLabel(tr("mobile.native.privacy"), "shield-check", .green)
                 }
@@ -147,5 +151,47 @@ private struct BrowserAction<Label: View>: View {
                 failed = true
             }
         }
+    }
+}
+
+/// A browser launch conveys no information about the recipient or their grants.
+private struct InvitationAccess: View {
+    @State private var expanded = false
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(tr("mobile.native.invitationOpen"), phosphor: "envelope-open")
+                        .font(.headline)
+                    Text(tr("mobile.native.invitationHelp"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 8)
+                BrowserRow(destination: .shared, title: tr("sharing.sharedWithMe.title"),
+                           icon: "users", color: Phosphor.color("#009879"))
+            }
+            .settingsRows()
+            Section {
+                DisclosureGroup(isExpanded: $expanded) {
+                    Text(tr("mobile.native.sharingHelp"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("access.guidance")
+                } label: {
+                    Text(tr("mobile.native.sharingTrouble"))
+                        .accessibilityIdentifier("access.trouble")
+                }
+                BrowserRow(destination: .manage, title: tr("mobile.native.sharingCheckAccount"),
+                           icon: "user-circle", color: Phosphor.color("#9050DD"))
+            }
+            .settingsRows()
+        }
+        .listSectionSpacing(12)
+        .navigationTitle(tr("mobile.native.invitationAccess"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

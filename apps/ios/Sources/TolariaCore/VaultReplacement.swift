@@ -50,7 +50,7 @@ struct VaultReplacement: Sendable {
         }
     }
 
-    fileprivate func verify(_ slots: ReplacementSlots?, selection: Set<String>) throws {
+    private func verify(_ slots: ReplacementSlots?, selection: Set<String>) throws {
         let eligible = changes.filter { selection.contains($0.path) }
         guard let slots, slots.entries.count == eligible.count,
               zip(slots.entries, eligible).allSatisfy({ $0.original == $1.identity }) else {
@@ -58,7 +58,7 @@ struct VaultReplacement: Sendable {
         }
     }
 
-    fileprivate func plan(_ selection: Set<String>, at path: URL) throws -> VaultOperationPlan {
+    func stagedPlan(for selection: Set<String>, in path: URL, record: URL) throws -> VaultOperationPlan {
         try root.requireMatch(path)
         let edits = changes.filter { selection.contains($0.path) }.map(\.revision)
         guard !edits.isEmpty, edits.count == selection.count,
@@ -71,6 +71,8 @@ struct VaultReplacement: Sendable {
         var plan = VaultOperationPlan()
         plan.relocationRoot = root
         plan.edits = edits
+        try plan.stageReplacement(in: path, record: record)
+        try verify(plan.replacement, selection: selection)
         return plan
     }
 }
@@ -80,10 +82,7 @@ extension VaultOperations {
         try Task.checkCancellation()
         return try coordinate { history in
             try history.submit(tracking: true, id: review.id) { record in
-                var plan = try review.plan(selected, at: history.store.root)
-                try plan.stageReplacement(in: history.store.root, record: record)
-                try review.verify(plan.replacement, selection: selected)
-                return plan
+                try review.stagedPlan(for: selected, in: history.store.root, record: record)
             }
         }
     }

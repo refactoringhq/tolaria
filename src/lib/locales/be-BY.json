@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Версія адноўлена як лакальнае рэдагаванне.",
   "mobile.git.restoreFailed": "Не ўдалося праверыць аднаўленне. Перагледзьце свае лакальныя змены, перш чым спрабаваць яшчэ раз.",
   "mobile.git.restoreManual": "Адключыце AutoGit, каб аднавіць версію як лакальнае рэдагаванне.",
-  "mobile.git.workingChanges": "Праглядзець лакальныя змены"
+  "mobile.git.workingChanges": "Праглядзець лакальныя змены",
+  "mobile.native.paper": "Папера",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Экспартаваць копію",
+  "mobile.native.exportDraft": "Экспартаваць чарнавік у фармаце Markdown",
+  "mobile.native.invitationAccess": "Запрашэнні і доступ",
+  "mobile.native.invitationOpen": "Адкрыць запрашэнне",
+  "mobile.native.invitationHelp": "Адкрыйце арыгінальную спасылку на запрашэнне ў сваёй электроннай пошце або паведамленнях. У сваім браўзеры ўвайдзіце ў сістэму з дапамогай запрашанага ўліковага запісу і праглядзіце, што было агульнадаступным, перш чым прыняць запрашэнне.",
+  "mobile.native.sharingTrouble": "Не атрымліваецца адкрыць агульную нататку?",
+  "mobile.native.sharingHelp": "Праверце, які ўліковы запіс вы выкарыстоўваеце ў сваім браўзеры. Калі нататкі няма або тэрмін дзеяння спасылкі скончыўся, папрасіце ўладальніка даслаць новае запрашэнне.",
+  "mobile.native.sharingCheckAccount": "Праверце свой уліковы запіс"
 }

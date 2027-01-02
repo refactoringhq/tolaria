@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Verzia bola obnovená ako lokálna úprava.",
   "mobile.git.restoreFailed": "Obnovenie sa nepodarilo overiť. Pred ďalším pokusom si skontrolujte svoje lokálne zmeny.",
   "mobile.git.restoreManual": "Ak chcete obnoviť verziu ako lokálnu úpravu, vypnite AutoGit.",
-  "mobile.git.workingChanges": "Zobraziť lokálne zmeny"
+  "mobile.git.workingChanges": "Zobraziť lokálne zmeny",
+  "mobile.native.paper": "Papier",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Exportovať kópiu",
+  "mobile.native.exportDraft": "Exportovať koncept ako Markdown",
+  "mobile.native.invitationAccess": "Pozvánky a prístup",
+  "mobile.native.invitationOpen": "Otvoriť pozvánku",
+  "mobile.native.invitationHelp": "Otvorte pôvodný odkaz na pozvánku vo svojom e-maile alebo v správach. V prehliadači sa prihláste pomocou pozvaného účtu a pred prijatím si pozrite, čo je zdieľané.",
+  "mobile.native.sharingTrouble": "Nedarí sa vám otvoriť zdieľanú poznámku?",
+  "mobile.native.sharingHelp": "Skontrolujte, ktorý účet používate vo svojom prehliadači. Ak poznámka chýba alebo odkaz vypršal, požiadajte vlastníka o novú pozvánku.",
+  "mobile.native.sharingCheckAccount": "Skontrolujte svoj účet"
 }

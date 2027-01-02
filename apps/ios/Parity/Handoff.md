@@ -19,8 +19,9 @@ The universal target already builds for both device families. The current refere
 - The library pass at `5074608f2` includes a first-run introduction and setup, device-local Quick Find privacy controls, scoped Trash search and selection restore, Markdown import with review and image preview controls. Start with [the setup and import fixtures](Verification.md#setup-import-and-image-fixtures). Verify the rollback receipt and check that a retry creates only one copy.
 - At `d511389fc`, in Git vaults with AutoGit off, open Sync → Commit changes. Check the selection, individual diffs, protected-file review and local-only path for partial commits. Follow [the manual Git fixtures](Verification.md#manual-git-fixtures). Local test remotes do not verify a hosted GitHub session.
 - Use [the Organize and recovery fixtures](Verification.md#organize-search-and-recovery) for the latest list, onboarding, search and restore changes. Verify recovered text before and after purging a sibling. Organize → Edit history shows both action stacks. Test column creation in Budget.csv and check that formatting stays a preview. Local restore and Git history are separate.
-- Welcome and Settings now open Tolaria’s hosted account pages. Browser authentication stays in the browser. No receipt proves a successful login, invitation or revocation.
-- Open work includes independent iPadOS windows, Git restore workflows, native account and invitation support and device verification. Board, calendar, graph and AI are deferred by request. Use disposable fixtures for cloud, migration and device checks. No new signed preview has been delivered.
+- Welcome and Settings now open Tolaria’s hosted account pages, with Settings → Account → Invitations and access covering browser invitation acceptance and troubleshooting. Browser authentication stays in the browser. No receipt proves a successful login, invitation or revocation.
+- The latest pass adds Git Pulse line diffs and confirmed offline local restore (with manual-Git mode, synchronous branch/index verification inside `workspaceMutationLock`, NUL/binary/LFS guards, Undo and preserved Version History), A4 / US Letter PDF paper selection, per-vault default export folders with vault-switch guards, Markdown export/copy right inside `DraftFailureBar`, and the iPad Quick Find header fix so `"Filters"` stays labeled and `"Relationships"` never truncates.
+- Open work includes independent multi-scene iPadOS windows (kept single-scene for safe React Native rollback), native account/invitation session APIs, real GitHub/iCloud/disk-full checks and physical device/signed migration verification. Board, calendar, graph and AI are deferred by request. No new signed preview has been delivered.
 
 On `mobile-native-ui` through `15a45e9be`:
 - Mapped 21 screens across 4 swimlanes plus missing flows, empty states, and interactive interaction demos in [Tolaria-iOS-Flow-Board.html](Prototypes/Tolaria-iOS-Flow-Board.html).
@@ -68,7 +69,7 @@ The [latest SE run](Verification.md#large-vault-startup-and-the-first-inbox-tap)
 
 ## Coverage and design references
 
-The [inventory](README.md) maps **218 requirements**. It records intended behavior and implementation paths. Use the [verification record](Verification.md) for proof and limitations. The Apple-platform Swift suites currently pass 1,440 tests (1,253 core, 89 Git, 98 workspace-access; up from 1,209 at the 509 handoff). The native branch has no server-side Codacy analysis. Local checks and the main-branch dashboard measure different sources.
+The [inventory](README.md) maps **218 requirements**. It records intended behavior and implementation paths. Use the [verification record](Verification.md) for proof and limitations. The Apple-platform Swift suites currently pass 1,902 tests (1,678 core, 126 Git, 98 workspace-access; up from 1,209 at the 509 handoff). The native branch has no server-side Codacy analysis. Local checks and the main-branch dashboard measure different sources.
 
 | Reference | Scope |
 | --- | --- |

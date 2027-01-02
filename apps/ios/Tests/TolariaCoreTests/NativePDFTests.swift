@@ -84,4 +84,16 @@ final class NativePDFTests: XCTestCase {
         XCTAssertTrue(text.contains("Missing"))
         XCTAssertFalse(text.contains("example.invalid"))
     }
+
+    func testPaperSizeChangesPageDimensionsAndRepaginatesWithoutDroppingContent() throws {
+        let lines = (1...39).map { "Line \($0)" }.joined(separator: "\n") + "\nFinal tail line"
+        let export = NoteExport(path: "Pages.md", source: lines, format: .pdf)
+        let isoA4 = try XCTUnwrap(PDFDocument(data: try export.render(paper: .isoA4)))
+        let letter = try XCTUnwrap(PDFDocument(data: try export.render(paper: .letter)))
+        XCTAssertEqual(isoA4.page(at: 0)?.bounds(for: .mediaBox).size, CGSize(width: 595, height: 842))
+        XCTAssertEqual(letter.page(at: 0)?.bounds(for: .mediaBox).size, CGSize(width: 612, height: 792))
+        XCTAssertGreaterThanOrEqual(letter.pageCount, isoA4.pageCount)
+        XCTAssertTrue(isoA4.page(at: isoA4.pageCount - 1)?.string?.contains("Final tail line") == true)
+        XCTAssertTrue(letter.page(at: letter.pageCount - 1)?.string?.contains("Final tail line") == true)
+    }
 }

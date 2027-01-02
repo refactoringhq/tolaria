@@ -3,20 +3,31 @@ import Foundation
 
 /// Core Text draws only local glyphs and explicitly supplied raster images.
 final class NativePDF {
-    private static let width: CGFloat = 595
-    private static let height: CGFloat = 842
+    enum Paper: String, CaseIterable, Hashable, Sendable {
+        case isoA4
+        case letter
+
+        var width: CGFloat { self == .isoA4 ? 595 : 612 }
+        var height: CGFloat { self == .isoA4 ? 842 : 792 }
+        var maximumImageHeight: CGFloat { self == .isoA4 ? 510 : 460 }
+    }
+
     private static let margin: CGFloat = 52
-    private static let printable = width - margin * 2
+    private let paper: Paper
     private let output = NSMutableData()
     private let context: CGContext
-    private var cursor = height - margin
+    private var cursor: CGFloat
     private var number = 1
 
-    init(title: String) throws {
-        var paper = CGRect(x: 0, y: 0, width: Self.width, height: Self.height)
+    private var printable: CGFloat { paper.width - Self.margin * 2 }
+
+    init(title: String, paper: Paper = .isoA4) throws {
+        self.paper = paper
+        cursor = paper.height - Self.margin
+        var box = CGRect(x: 0, y: 0, width: paper.width, height: paper.height)
         let metadata: [CFString: Any] = [kCGPDFContextTitle: title]
         guard let consumer = CGDataConsumer(data: output),
-              let document = CGContext(consumer: consumer, mediaBox: &paper, metadata as CFDictionary) else {
+              let document = CGContext(consumer: consumer, mediaBox: &box, metadata as CFDictionary) else {
             throw CocoaError(.fileWriteUnknown)
         }
         context = document
@@ -27,7 +38,7 @@ final class NativePDF {
         if line.style == .rule {
             advance(16)
             context.setFillColor(PDFInk.divider)
-            context.fill(CGRect(x: Self.margin, y: cursor + 8, width: Self.printable, height: 1))
+            context.fill(CGRect(x: Self.margin, y: cursor + 8, width: printable, height: 1))
             return
         }
         guard !line.text.isEmpty else {
@@ -44,7 +55,7 @@ final class NativePDF {
         if case .heading = line.style { cursor -= 8 }
         while offset < text.length {
             try Task.checkCancellation()
-            let capacity = Self.printable - line.indent * 2
+            let capacity = printable - line.indent * 2
             let count = CTTypesetterSuggestLineBreak(typesetter, offset, capacity)
             guard count > 0 else { throw CocoaError(.fileWriteUnknown) }
             let run = CTTypesetterCreateLine(typesetter, CFRange(location: offset, length: count))
@@ -55,10 +66,10 @@ final class NativePDF {
     }
 
     func picture(_ image: CGImage) {
-        let scale = min(Self.printable / CGFloat(image.width), 510 / CGFloat(image.height), 1)
+        let scale = min(printable / CGFloat(image.width), paper.maximumImageHeight / CGFloat(image.height), 1)
         let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
         advance(size.height + 16)
-        let left = (Self.width - size.width) / 2
+        let left = (paper.width - size.width) / 2
         context.draw(image, in: CGRect(origin: CGPoint(x: left, y: cursor + 8), size: size))
     }
 
@@ -75,7 +86,7 @@ final class NativePDF {
             context.endPDFPage()
             context.beginPDFPage(nil)
             number += 1
-            cursor = Self.height - Self.margin
+            cursor = paper.height - Self.margin
         }
         cursor -= amount
     }
@@ -88,7 +99,7 @@ final class NativePDF {
             context.fill(CGRect(x: Self.margin, y: cursor, width: 2, height: height))
         } else if line.style == .code {
             context.setFillColor(PDFInk.paper)
-            context.fill(CGRect(x: Self.margin, y: cursor, width: Self.printable, height: height))
+            context.fill(CGRect(x: Self.margin, y: cursor, width: printable, height: height))
         }
         context.textPosition = CGPoint(x: Self.margin + line.indent, y: cursor + line.size * 0.32)
         PDFDecorations.draw(run, in: context)
@@ -98,7 +109,7 @@ final class NativePDF {
         let label = ExportLine(text: String(number), style: .caption)
         let run = CTLineCreateWithAttributedString(PDFInk.styled(label))
         let width = CGFloat(CTLineGetTypographicBounds(run, nil, nil, nil))
-        context.textPosition = CGPoint(x: (Self.width - width) / 2, y: 26)
+        context.textPosition = CGPoint(x: (paper.width - width) / 2, y: 26)
         CTLineDraw(run, context)
     }
 }

@@ -23,4 +23,19 @@ final class ExportFolderTests: XCTestCase {
         XCTAssertThrowsError(try ExportFolderAccess.bookmark(for: url))
         XCTAssertNil(ExportFolderAccess(try url.bookmarkData(options: .minimalBookmark)))
     }
+
+    func testRememberedDirectoryIsIsolatedPerVaultAndClearedOnReset() throws {
+        let suite = "tolaria.test.export-folder.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let bookmark = try ExportFolderAccess.bookmark(for: directory)
+        ExportFolderAccess.save(bookmark, for: "alpha", defaults: defaults)
+        XCTAssertEqual(ExportFolderAccess.load(for: "alpha", defaults: defaults), bookmark)
+        XCTAssertTrue(ExportFolderAccess.load(for: "beta", defaults: defaults).isEmpty)
+        ExportFolderAccess.save(Data(), for: "alpha", defaults: defaults)
+        XCTAssertTrue(ExportFolderAccess.load(for: "alpha", defaults: defaults).isEmpty)
+    }
 }

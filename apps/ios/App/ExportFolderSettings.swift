@@ -11,12 +11,30 @@ struct ExportFolderLink: View {
 }
 
 private struct ExportFolderSettings: View {
+    private struct Lookup: Equatable {
+        let vaultID: String?
+        let data: Data
+    }
+
+    private struct Selection: Equatable {
+        let vaultID: String
+        let url: URL
+    }
+
     @Environment(Workspace.self) private var model
-    @AppStorage(ExportFolderAccess.key) private var bookmark = Data()
+    @State private var bookmark = Data()
     @State private var choosing = false
-    @State private var selected: URL?
+    @State private var choosingVaultID: String?
+    @State private var selected: Selection?
+    @State private var resolvedLookup: Lookup?
     @State private var name: String?
     @State private var failed = false
+
+    private var vaultID: String? { model.active?.id }
+    private var currentLookup: Lookup { Lookup(vaultID: vaultID, data: bookmark) }
+    private var askingEachTime: Bool {
+        bookmark.isEmpty || (resolvedLookup == currentLookup && name == nil)
+    }
 
     var body: some View {
         Form {
@@ -25,16 +43,20 @@ private struct ExportFolderSettings: View {
                     HStack {
                         Text(tr("mobile.native.askEachTime"))
                         Spacer()
-                        if name == nil { PhosphorMark("check", size: 17).foregroundStyle(Color.accentColor) }
+                        if askingEachTime { PhosphorMark("check", size: 17).foregroundStyle(Color.accentColor) }
                     }
                 }
-                .disabled(bookmark.isEmpty)
+                .disabled(bookmark.isEmpty || vaultID == nil)
                 .accessibilityIdentifier("exportFolder.ask")
-                Button { choosing = true } label: {
+                Button {
+                    choosingVaultID = vaultID
+                    choosing = vaultID != nil
+                } label: {
                     LabeledContent(tr("mobile.native.chooseFolder")) {
                         if let name { Text(name).lineLimit(1).truncationMode(.middle) }
                     }
                 }
+                .disabled(vaultID == nil)
                 .accessibilityIdentifier("exportFolder.choose")
             } footer: {
                 Text(tr("mobile.native.exportFolderHelp"))
@@ -42,38 +64,63 @@ private struct ExportFolderSettings: View {
         }
         .navigationTitle(tr("mobile.native.exportFolder"))
         .navigationBarTitleDisplayMode(.inline)
+        .defersVaultChange(while: choosing || selected != nil)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+            let target = choosingVaultID
+            choosingVaultID = nil
+            guard let target, target == vaultID else { return }
             switch result {
-            case .success(let folder): selected = folder
+            case .success(let folder): selected = Selection(vaultID: target, url: folder)
             case .failure(let error): failed = (error as? CocoaError)?.code != .userCancelled
             }
         }
+        .onAppear { reloadBookmark() }
+        .onChange(of: vaultID) { reloadBookmark() }
         .task(id: selected) { await rememberSelection() }
-        .task(id: bookmark) {
-            let data = bookmark
-            let label = try? await ReaderWork.run { ExportFolderAccess(data)?.url.lastPathComponent }
-            if !Task.isCancelled { name = label }
-        }
+        .task(id: currentLookup) { await resolveLabel() }
         .alert(tr("mobile.vaults.saveFailed"), isPresented: $failed) {
             Button(tr("common.cancel"), role: .cancel) {}
         }
         .disabled(selected != nil)
     }
 
+    private func reloadBookmark() {
+        bookmark = vaultID.map { ExportFolderAccess.load(for: $0) } ?? Data()
+        name = nil
+        resolvedLookup = bookmark.isEmpty ? currentLookup : nil
+    }
+
+    private func resolveLabel() async {
+        let lookup = currentLookup
+        let label = try? await ReaderWork.run { ExportFolderAccess(lookup.data)?.url.lastPathComponent }
+        if !Task.isCancelled, currentLookup == lookup {
+            name = label
+            resolvedLookup = lookup
+        }
+    }
+
     private func rememberSelection() async {
-        guard let selected else { return }
-        defer { self.selected = nil }
+        guard let selection = selected else { return }
+        defer { selected = nil }
         do {
-            save(try await ReaderWork.run { try ExportFolderAccess.bookmark(for: selected) })
+            let data = try await ReaderWork.run { try ExportFolderAccess.bookmark(for: selection.url) }
+            guard vaultID == selection.vaultID else { return }
+            save(data, for: selection.vaultID)
         } catch is CancellationError {
             return
         } catch {
-            failed = true
+            if vaultID == selection.vaultID { failed = true }
         }
     }
 
     private func save(_ data: Data) {
+        guard let target = vaultID else { return }
+        save(data, for: target)
+    }
+
+    private func save(_ data: Data, for target: String) {
         guard data != bookmark else { return }
+        ExportFolderAccess.save(data, for: target)
         bookmark = data
         model.state.telemetry.capture(.setting(.exportFolder))
     }

@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "버전이 로컬 편집으로 복원되었습니다.",
   "mobile.git.restoreFailed": "복원을 확인할 수 없습니다. 다시 시도하기 전에 로컬 변경 사항을 검토하세요.",
   "mobile.git.restoreManual": "버전을 로컬 편집으로 복원하려면 AutoGit을 비활성화하세요.",
-  "mobile.git.workingChanges": "로컬 변경 사항 보기"
+  "mobile.git.workingChanges": "로컬 변경 사항 보기",
+  "mobile.native.paper": "용지",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "사본 내보내기",
+  "mobile.native.exportDraft": "초안을 Markdown으로 내보내기",
+  "mobile.native.invitationAccess": "초대 및 액세스",
+  "mobile.native.invitationOpen": "초대 열기",
+  "mobile.native.invitationHelp": "이메일이나 메시지에서 원래 초대 링크를 여세요. 브라우저에서 초대받은 계정으로 로그인한 후, 수락하기 전에 공유된 내용을 검토하세요.",
+  "mobile.native.sharingTrouble": "공유된 노트를 열 수 없나요?",
+  "mobile.native.sharingHelp": "브라우저에서 사용 중인 계정이 무엇인지 확인하세요. 노트가 없거나 링크가 만료된 경우, 소유자에게 새 초대장을 요청하세요.",
+  "mobile.native.sharingCheckAccount": "계정 확인하기"
 }

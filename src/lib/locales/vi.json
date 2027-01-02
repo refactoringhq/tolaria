@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Phiên bản đã được khôi phục dưới dạng chỉnh sửa cục bộ.",
   "mobile.git.restoreFailed": "Không thể xác minh quá trình khôi phục. Vui lòng xem lại các thay đổi cục bộ của bạn trước khi thử lại.",
   "mobile.git.restoreManual": "Tắt AutoGit để khôi phục một phiên bản dưới dạng chỉnh sửa cục bộ.",
-  "mobile.git.workingChanges": "Xem các thay đổi cục bộ"
+  "mobile.git.workingChanges": "Xem các thay đổi cục bộ",
+  "mobile.native.paper": "Giấy",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Xuất một bản sao",
+  "mobile.native.exportDraft": "Xuất bản nháp dưới dạng Markdown",
+  "mobile.native.invitationAccess": "Lời mời và quyền truy cập",
+  "mobile.native.invitationOpen": "Mở lời mời",
+  "mobile.native.invitationHelp": "Mở liên kết lời mời ban đầu trong email hoặc tin nhắn của bạn. Trong trình duyệt của bạn, hãy đăng nhập bằng tài khoản được mời và xem lại nội dung được chia sẻ trước khi chấp nhận.",
+  "mobile.native.sharingTrouble": "Bạn không thể mở ghi chú được chia sẻ?",
+  "mobile.native.sharingHelp": "Kiểm tra xem bạn đang sử dụng tài khoản nào trong trình duyệt. Nếu ghi chú bị thiếu hoặc liên kết đã hết hạn, hãy yêu cầu chủ sở hữu gửi lời mời mới.",
+  "mobile.native.sharingCheckAccount": "Kiểm tra tài khoản của bạn"
 }

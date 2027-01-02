@@ -34,12 +34,13 @@ struct NoteExport: Identifiable, Sendable {
     }
 
     func render(
+        paper: NativePDF.Paper = .isoA4,
         assets: [String] = [],
         image: (AssetReference) -> CGImage? = { _ in nil }
     ) throws -> Data {
         if format == .markdown { return bytes }
         guard !unclosed else { throw CocoaError(.fileReadCorruptFile) }
-        let renderer = try NativePDF(title: title)
+        let renderer = try NativePDF(title: title, paper: paper)
         var parser = ExportLineParser(literal: sheet)
         for raw in body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             try Task.checkCancellation()

@@ -7,9 +7,10 @@ struct CommitChangesButton: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var presented = false
     let vault: Vault
+    var title = "mobile.git.commitChanges"
 
     var body: some View {
-        Button(tr("mobile.git.commitChanges"), phosphor: "git-commit") { presented = true }
+        Button(tr(title), phosphor: "git-commit") { presented = true }
             .accessibilityIdentifier("git.changes")
             .sheet(isPresented: $presented) {
                 NavigationStack {

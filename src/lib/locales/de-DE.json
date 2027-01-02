@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Version als lokale Bearbeitung wiederhergestellt.",
   "mobile.git.restoreFailed": "Die Wiederherstellung konnte nicht verifiziert werden. Überprüfen Sie Ihre lokalen Änderungen, bevor Sie es erneut versuchen.",
   "mobile.git.restoreManual": "Deaktivieren Sie AutoGit, um eine Version als lokale Bearbeitung wiederherzustellen.",
-  "mobile.git.workingChanges": "Lokale Änderungen anzeigen"
+  "mobile.git.workingChanges": "Lokale Änderungen anzeigen",
+  "mobile.native.paper": "Papier",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Eine Kopie exportieren",
+  "mobile.native.exportDraft": "Entwurf als Markdown exportieren",
+  "mobile.native.invitationAccess": "Einladungen und Zugriff",
+  "mobile.native.invitationOpen": "Eine Einladung öffnen",
+  "mobile.native.invitationHelp": "Öffnen Sie den ursprünglichen Einladungslink in Ihrer E-Mail oder in Ihren Nachrichten. Melden Sie sich in Ihrem Browser mit dem eingeladenen Konto an und prüfen Sie, was freigegeben wurde, bevor Sie zustimmen.",
+  "mobile.native.sharingTrouble": "Können Sie eine freigegebene Notiz nicht öffnen?",
+  "mobile.native.sharingHelp": "Überprüfen Sie, welches Konto Sie in Ihrem Browser verwenden. Wenn die Notiz fehlt oder der Link abgelaufen ist, bitten Sie den Eigentümer um eine neue Einladung.",
+  "mobile.native.sharingCheckAccount": "Überprüfen Sie Ihr Konto"
 }

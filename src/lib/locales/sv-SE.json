@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Versionen har återställts som en lokal ändring.",
   "mobile.git.restoreFailed": "Det gick inte att verifiera återställningen. Granska dina lokala ändringar innan du försöker igen.",
   "mobile.git.restoreManual": "Stäng av AutoGit för att återställa en version som en lokal redigering.",
-  "mobile.git.workingChanges": "Visa lokala ändringar"
+  "mobile.git.workingChanges": "Visa lokala ändringar",
+  "mobile.native.paper": "Papper",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Exportera en kopia",
+  "mobile.native.exportDraft": "Exportera utkast som Markdown",
+  "mobile.native.invitationAccess": "Inbjudningar och åtkomst",
+  "mobile.native.invitationOpen": "Öppna en inbjudan",
+  "mobile.native.invitationHelp": "Öppna den ursprungliga inbjudningslänken i din e-post eller dina meddelanden. Logga in med det inbjudna kontot i din webbläsare och granska vad som delas innan du accepterar.",
+  "mobile.native.sharingTrouble": "Kan du inte öppna en delad anteckning?",
+  "mobile.native.sharingHelp": "Kontrollera vilket konto du använder i din webbläsare. Om anteckningen saknas eller länken har gått ut ska du be ägaren om en ny inbjudan.",
+  "mobile.native.sharingCheckAccount": "Kontrollera ditt konto"
 }

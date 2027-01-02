@@ -43,6 +43,12 @@ struct GitPulsePanel: View {
                         }
                     }
                 }
+                if model.manualGit && model.state.gitModeReady && model.gitReview == nil {
+                    Section {
+                        CommitChangesButton(vault: vault, title: "mobile.git.workingChanges")
+                            .disabled(model.busy || model.uploadReview != nil)
+                    }
+                }
             }
         }
         .navigationTitle(tr("mobile.git.pulse"))
@@ -132,6 +138,11 @@ private struct CommittedFile: View {
         } content: { preview in
             GitPreviewList(path: file.path, kind: file.kind, preview: preview)
                 .accessibilityIdentifier("pulse.preview")
+                .safeAreaInset(edge: .bottom) {
+                    if case .text(let source, truncated: false) = preview.after {
+                        PulseRestoreControl(vault: vault, file: file, source: source)
+                    }
+                }
         }
         .navigationTitle(tr("mobile.native.preview"))
     }
@@ -142,17 +153,36 @@ struct GitPreviewList: View {
     let kind: GitPulse.File.Kind
     let preview: GitPulse.Preview
 
+    @State private var comparison: VersionComparison?
+    @State private var fullText = false
+
     var body: some View {
         List {
             Section { Text(verbatim: path).font(.subheadline) }
-            if kind != .added {
-                Section(tr("mobile.git.pulseBefore")) { source(preview.before) }
+            if comparison != nil {
+                Picker(tr("mobile.native.preview"), selection: $fullText) {
+                    Text(tr("menu.go.changes")).tag(false)
+                    Text(tr("mobile.native.preview")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             }
-            if kind != .deleted {
-                Section(tr("mobile.git.pulseAfter")) { source(preview.after) }
+            if let comparison, !fullText {
+                PulseDiff(changes: comparison)
+            } else {
+                if kind != .added {
+                    Section(tr("mobile.git.pulseBefore")) { source(preview.before) }
+                }
+                if kind != .deleted {
+                    Section(tr("mobile.git.pulseAfter")) { source(preview.after) }
+                }
             }
         }
         .textSelection(.enabled)
+        .task {
+            comparison = try? await ReaderWork.run { [preview] in preview.comparison() }
+        }
     }
 
     @ViewBuilder private func source(_ value: GitPreview?) -> some View {

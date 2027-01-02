@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "版本已還原為本機編輯。",
   "mobile.git.restoreFailed": "無法驗證還原。在重試之前，請先檢查您的本機變更。",
   "mobile.git.restoreManual": "關閉 AutoGit 以將版本還原為本機編輯。",
-  "mobile.git.workingChanges": "檢視本機變更"
+  "mobile.git.workingChanges": "檢視本機變更",
+  "mobile.native.paper": "紙張",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "匯出副本",
+  "mobile.native.exportDraft": "將草稿匯出為 Markdown",
+  "mobile.native.invitationAccess": "邀請與存取權限",
+  "mobile.native.invitationOpen": "開啟邀請",
+  "mobile.native.invitationHelp": "在您的電子郵件或訊息中開啟原始邀請連結。在瀏覽器中，請使用受邀帳戶登入，並在接受之前先查看分享的內容。",
+  "mobile.native.sharingTrouble": "無法開啟共用記事？",
+  "mobile.native.sharingHelp": "檢查您在瀏覽器中使用的帳戶。如果找不到該筆記或連結已過期，請向擁有者索取新的邀請。",
+  "mobile.native.sharingCheckAccount": "檢查您的帳戶"
 }

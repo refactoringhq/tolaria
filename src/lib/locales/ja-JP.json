@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "バージョンがローカル編集として復元されました。",
   "mobile.git.restoreFailed": "復元の確認ができませんでした。再試行する前に、ローカルの変更を確認してください。",
   "mobile.git.restoreManual": "バージョンをローカル編集として復元するには、AutoGitをオフにしてください。",
-  "mobile.git.workingChanges": "ローカルの変更を表示"
+  "mobile.git.workingChanges": "ローカルの変更を表示",
+  "mobile.native.paper": "用紙",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "USレター",
+  "mobile.native.exportCopy": "コピーをエクスポート",
+  "mobile.native.exportDraft": "ドラフトをMarkdownとしてエクスポート",
+  "mobile.native.invitationAccess": "招待とアクセス",
+  "mobile.native.invitationOpen": "招待を開く",
+  "mobile.native.invitationHelp": "メールまたはメッセージにある元の招待リンクを開きます。ブラウザーで招待されたアカウントにサインインし、承認する前に共有されている内容を確認してください。",
+  "mobile.native.sharingTrouble": "共有ノートを開けませんか？",
+  "mobile.native.sharingHelp": "ブラウザーでどのstdioアカウントを使用しているかを確認してください。ノートが見つからない場合、またはリンクの有効期限が切れている場合は、オーナーに新しい招待を依頼してください。",
+  "mobile.native.sharingCheckAccount": "アカウントを確認する"
 }

@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Versión restaurada como edición local.",
   "mobile.git.restoreFailed": "No se pudo verificar la restauración. Revise sus cambios locales antes de volver a intentarlo.",
   "mobile.git.restoreManual": "Desactiva AutoGit para restaurar una versión como una edición local.",
-  "mobile.git.workingChanges": "Ver cambios locales"
+  "mobile.git.workingChanges": "Ver cambios locales",
+  "mobile.native.paper": "Papel",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "Carta EE. UU.",
+  "mobile.native.exportCopy": "Exportar una copia",
+  "mobile.native.exportDraft": "Exportar borrador como Markdown",
+  "mobile.native.invitationAccess": "Invitaciones y acceso",
+  "mobile.native.invitationOpen": "Abrir una invitación",
+  "mobile.native.invitationHelp": "Abra el enlace de invitación original en su correo electrónico o en sus mensajes. En tu navegador, inicia sesión con la cuenta invitada y revisa lo que se comparte antes de aceptar.",
+  "mobile.native.sharingTrouble": "¿No puedes abrir una nota compartida?",
+  "mobile.native.sharingHelp": "Compruebe qué cuenta está usando en su navegador. Si la nota no aparece o el enlace venció, pídele al propietario una nueva invitación.",
+  "mobile.native.sharingCheckAccount": "Verifique su cuenta"
 }

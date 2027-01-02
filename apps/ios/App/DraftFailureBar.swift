@@ -42,7 +42,8 @@ struct DraftFailureBar: View {
                 Image(phosphor: "warning").foregroundStyle(.red).accessibilityHidden(true)
                 Text(message).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
+                exportMenu
                 retryButton
                 if editor.hasConflict {
                     Button(tr("mobile.sync.keepBoth"), action: keepBoth)
@@ -57,6 +58,25 @@ struct DraftFailureBar: View {
         .frame(maxWidth: .infinity)
         .background(.bar)
         .onAppear { announceFailure() }
+    }
+
+    private var exportMenu: some View {
+        Menu {
+            Button(tr("mobile.native.exportDraft"), phosphor: "file-arrow-down") {
+                guard let draft = model.snapshotForExport(editor, format: .markdown) else { return }
+                editor.export = draft
+                model.state.telemetry.capture(.draftExported)
+            }
+            Button(tr("mobile.native.copyMarkdown"), phosphor: "clipboard-text") {
+                model.copyMarkdown(editor)
+            }
+        } label: {
+            PhosphorMark("export", size: 20)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(tr("mobile.native.exportCopy"))
+        .accessibilityIdentifier("note.recoverCopy")
     }
 
     private var retryButton: some View {

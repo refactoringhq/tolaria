@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Версия восстановлена как локальное изменение.",
   "mobile.git.restoreFailed": "Не удалось проверить восстановление. Просмотрите свои локальные изменения, прежде чем повторить попытку.",
   "mobile.git.restoreManual": "Отключите AutoGit, чтобы восстановить версию как локальное изменение.",
-  "mobile.git.workingChanges": "Просмотреть локальные изменения"
+  "mobile.git.workingChanges": "Просмотреть локальные изменения",
+  "mobile.native.paper": "Бумага",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Экспортировать копию",
+  "mobile.native.exportDraft": "Экспортировать черновик в формате Markdown",
+  "mobile.native.invitationAccess": "Приглашения и доступ",
+  "mobile.native.invitationOpen": "Открыть приглашение",
+  "mobile.native.invitationHelp": "Откройте исходную ссылку на приглашение в своем почтовом ящике или сообщениях. Войдите в браузере с помощью учетной записи, на которую пришло приглашение, и перед тем, как принять его, просмотрите, что именно предоставляется в общий доступ.",
+  "mobile.native.sharingTrouble": "Не удается открыть общую заметку?",
+  "mobile.native.sharingHelp": "Проверьте, какую учетную запись вы используете в браузере. Если заметка отсутствует или срок действия ссылки истек, попросите владельца отправить новое приглашение.",
+  "mobile.native.sharingCheckAccount": "Проверьте свою учетную запись"
 }

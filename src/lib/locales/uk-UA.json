@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Версію відновлено як локальне редагування.",
   "mobile.git.restoreFailed": "Не вдалося перевірити відновлення. Перегляньте свої локальні зміни, перш ніж спробувати ще раз.",
   "mobile.git.restoreManual": "Вимкніть AutoGit, щоб відновити версію як локальне редагування.",
-  "mobile.git.workingChanges": "Переглянути локальні зміни"
+  "mobile.git.workingChanges": "Переглянути локальні зміни",
+  "mobile.native.paper": "Папір",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Експортувати копію",
+  "mobile.native.exportDraft": "Експортувати чернетку як Markdown",
+  "mobile.native.invitationAccess": "Запрошення та доступ",
+  "mobile.native.invitationOpen": "Відкрити запрошення",
+  "mobile.native.invitationHelp": "Відкрийте початкове посилання із запрошенням у своїй електронній пошті або повідомленнях. У браузері увійдіть в обліковий запис, на який надіслано запрошення, і перегляньте, що саме надається в доступ, перш ніж приймати запрошення.",
+  "mobile.native.sharingTrouble": "Не вдається відкрити спільну нотатку?",
+  "mobile.native.sharingHelp": "Перевірте, який обліковий запис ви використовуєте у своєму браузері. Якщо нотатки немає або термін дії посилання закінчився, попросіть власника надіслати нове запрошення.",
+  "mobile.native.sharingCheckAccount": "Перевірте свій обліковий запис"
 }

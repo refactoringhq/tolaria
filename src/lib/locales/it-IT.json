@@ -1751,5 +1751,16 @@
   "mobile.git.restored": "Versione ripristinata come modifica locale.",
   "mobile.git.restoreFailed": "Impossibile verificare il ripristino. Controlla le tue modifiche locali prima di riprovare.",
   "mobile.git.restoreManual": "Disattiva AutoGit per ripristinare una versione come modifica locale.",
-  "mobile.git.workingChanges": "Visualizza le modifiche locali"
+  "mobile.git.workingChanges": "Visualizza le modifiche locali",
+  "mobile.native.paper": "Carta",
+  "mobile.native.paperA4": "A4",
+  "mobile.native.paperLetter": "US Letter",
+  "mobile.native.exportCopy": "Esporta una copia",
+  "mobile.native.exportDraft": "Esporta bozza come Markdown",
+  "mobile.native.invitationAccess": "Inviti e accesso",
+  "mobile.native.invitationOpen": "Apri un invito",
+  "mobile.native.invitationHelp": "Apri il link dell'invito originale nella tua e-mail o nei tuoi messaggi. Nel browser, accedi con l'account invitato e controlla cosa viene condiviso prima di accettare.",
+  "mobile.native.sharingTrouble": "Non riesci ad aprire una nota condivisa?",
+  "mobile.native.sharingHelp": "Verifica quale account stai utilizzando nel browser. Se la nota non è presente o il link è scaduto, chiedi al proprietario un nuovo invito.",
+  "mobile.native.sharingCheckAccount": "Controlla il tuo account"
 }

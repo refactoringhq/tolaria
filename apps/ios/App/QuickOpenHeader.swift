@@ -29,7 +29,6 @@ struct QuickOpenHeader: View {
                 if options.count <= 5 && !textSize.isAccessibilitySize {
                     row(options, labelFilters: true, labelLinks: true)
                     row(options, labelFilters: true, labelLinks: false)
-                    row(options, labelFilters: false, labelLinks: false)
                 }
                 HStack(spacing: 6) {
                     filterButton(labeled: !textSize.isAccessibilitySize).layoutPriority(1)
@@ -54,7 +53,7 @@ struct QuickOpenHeader: View {
         HStack(spacing: 5) {
             filterButton(labeled: labelFilters)
             ForEach(tokens, id: \.self) { token in
-                chip(token, selected: filters.contains(token))
+                chip(token, selected: filters.contains(token), compact: false)
             }
             Spacer(minLength: 0)
             relationships(labeled: labelLinks)
@@ -66,7 +65,7 @@ struct QuickOpenHeader: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 6) {
                     ForEach(tokens, id: \.self) { choice in
-                        chip(choice, selected: filters.contains(choice)).id(choice)
+                        chip(choice, selected: filters.contains(choice), compact: true).id(choice)
                     }
                 }
             }
@@ -84,7 +83,11 @@ struct QuickOpenHeader: View {
         } label: {
             HStack(spacing: 5) {
                 PhosphorMark("funnel", size: 17, filled: !filters.isEmpty)
-                if labeled { Text(tr("viewDialog.filtersLabel")).lineLimit(1) }
+                if labeled {
+                    Text(tr("viewDialog.filtersLabel"))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             .foregroundStyle(blue)
             .padding(.horizontal, 7)
@@ -94,6 +97,7 @@ struct QuickOpenHeader: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel(tr("viewDialog.filtersLabel"))
         .accessibilityValue(filters.isEmpty ? "" : filters.count.formatted())
         .accessibilityIdentifier("search.filters")
@@ -114,7 +118,7 @@ struct QuickOpenHeader: View {
             HStack(spacing: 4) {
                 PhosphorMark(current?.symbol ?? "link", size: 17)
                 if labeled {
-                    Text(title).lineLimit(1)
+                    Text(title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 }
                 PhosphorMark("caret-down", size: 12)
             }
@@ -123,19 +127,20 @@ struct QuickOpenHeader: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel(title)
         .accessibilityValue(current.map { QuickOpenToken.relationship($0).title } ?? tr("noteList.filter.all"))
         .accessibilityIdentifier("search.relationships")
         .help(title)
     }
 
-    private func chip(_ option: QuickOpenToken, selected: Bool) -> some View {
+    private func chip(_ option: QuickOpenToken, selected: Bool, compact: Bool) -> some View {
         Button {
             filters.toggle(option)
         } label: {
             HStack(spacing: 5) {
                 option.icon
-                Text(option.title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 200)
+                chipLabel(option.title, compact: compact)
                 if selected { PhosphorMark("x", size: 13) }
             }
             .foregroundStyle(selected ? blue : Color.primary)
@@ -149,6 +154,14 @@ struct QuickOpenHeader: View {
         .accessibilityLabel(option.title)
         .accessibilityIdentifier(option.identifier)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private func chipLabel(_ title: String, compact: Bool) -> some View {
+        if compact {
+            Text(title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 200)
+        } else {
+            Text(title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+        }
     }
 }
 

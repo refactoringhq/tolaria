@@ -19,6 +19,8 @@ struct TelemetryEvent: Sendable {
     static let fileDeleted = Self("mobile_file_deleted")
     static let csvColumnAdded = Self("mobile_csv_column_added")
     static let csvFormatted = Self("mobile_csv_formatted")
+    static let pdfPaperChanged = Self("mobile_pdf_paper_changed")
+    static let draftExported = Self("mobile_draft_export_previewed")
     static let historyViewed = Self("mobile_edit_history_viewed")
     static let csvEdited = Self("mobile_csv_edited")
     static let preferencesRecovered = Self("mobile_vault_preferences_recovered")

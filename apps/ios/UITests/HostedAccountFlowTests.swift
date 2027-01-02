@@ -37,6 +37,22 @@ final class HostedAccountFlowTests: XCTestCase {
         XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
+    func testInvitationGuidanceKeepsTheSharedInboxAndAccountInTheBrowser() {
+        item("settings.account").tap()
+        let help = item("account.invitations")
+        XCTAssertTrue(help.waitForExistence(timeout: 6))
+        if !help.isHittable { app.swipeUp() }
+        help.tap()
+        XCTAssertTrue(item("access.trouble").waitForExistence(timeout: 6))
+        XCTAssertEqual(item("settings.shared").value as? String, "Opens in your browser")
+        item("access.trouble").tap()
+        XCTAssertTrue(item("access.guidance").waitForExistence(timeout: 4))
+        XCTAssertEqual(item("account.manage").value as? String, "Opens in your browser")
+        XCTAssertFalse(app.textFields.firstMatch.exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        capture("Invitations and access")
+    }
+
     private func item(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
