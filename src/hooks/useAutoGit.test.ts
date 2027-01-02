@@ -88,6 +88,26 @@ describe('useAutoGit', () => {
     expect(onCheckpoint).toHaveBeenCalledWith('inactive')
   })
 
+  it.each([
+    { trigger: 'idle', seconds: 90 },
+    { trigger: 'inactive', seconds: 30 },
+  ])('keeps the $trigger deadline during frequent refresh callback changes', async ({ trigger, seconds }) => {
+    hasFocus = trigger === 'idle'
+    const thresholds = { idleThresholdSeconds: 90, inactiveThresholdSeconds: 30 }
+    const { onCheckpoint, rerender } = renderAutoGit(thresholds)
+    const refreshPendingChanges = vi.fn().mockResolvedValue(undefined)
+
+    for (let elapsed = 500; elapsed < seconds * 1000; elapsed += 500) {
+      await advanceAutoGitBy(500)
+      rerender({ options: { ...thresholds, refreshPendingChanges: () => refreshPendingChanges() } })
+    }
+
+    expect(onCheckpoint).not.toHaveBeenCalled()
+    await advanceAutoGitBy(500)
+    expect(onCheckpoint).toHaveBeenCalledWith(trigger)
+    expect(refreshPendingChanges).toHaveBeenCalledTimes(seconds / 5)
+  })
+
   it('does not trigger while the editor still has unsaved changes', async () => {
     const { onCheckpoint } = renderAutoGit({ hasUnsavedChanges: true })
 
