@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, type MutableRefObject } from 'react'
+import { type MutableRefObject, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 
 export type AutoGitTrigger = 'idle' | 'inactive'
 
@@ -164,7 +164,15 @@ function usePendingChangesActivity(hasPendingChanges: boolean, recordActivity: (
 }
 
 function maybeRunCheckpoint(options: UseAutoGitOptions, refs: AutoGitRefs, trigger: AutoGitTrigger): void {
-  const { enabled, idleThresholdSeconds, inactiveThresholdSeconds, isGitVault, hasPendingChanges, hasUnsavedChanges, onCheckpoint } = options
+  const {
+    enabled,
+    idleThresholdSeconds,
+    inactiveThresholdSeconds,
+    isGitVault,
+    hasPendingChanges,
+    hasUnsavedChanges,
+    onCheckpoint,
+  } = options
   const lastActivityAt = refs.lastActivityAtRef.current
   const triggerState = refs.lastTriggeredRef.current
   const shouldRun = shouldTriggerCheckpoint({
@@ -196,7 +204,8 @@ function subscribeAutoGitIntervals(
 }
 
 export function useAutoGit(options: UseAutoGitOptions): AutoGitState {
-  const { enabled, hasPendingChanges, refreshPendingChanges } = options
+  const { enabled, hasPendingChanges } = options
+  const refreshPendingChanges = useEffectEvent(() => options.refreshPendingChanges())
   const refs = useAutoGitRefs()
   const { lastActivityAtRef, lastTriggeredRef, appActiveRef } = refs
 
@@ -227,10 +236,13 @@ export function useAutoGit(options: UseAutoGitOptions): AutoGitState {
   useEffect(() => {
     if (!enabled) return
 
-    return subscribeAutoGitIntervals(refreshPendingChanges, () => {
-      maybeTriggerCheckpoint(activeTrigger(appActiveRef.current))
-    })
-  }, [appActiveRef, enabled, refreshPendingChanges])
+    return subscribeAutoGitIntervals(
+      () => refreshPendingChanges(),
+      () => {
+        maybeTriggerCheckpoint(activeTrigger(appActiveRef.current))
+      },
+    )
+  }, [appActiveRef, enabled])
 
   return { recordActivity }
 }
